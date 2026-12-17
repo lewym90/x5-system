@@ -69,6 +69,8 @@ public class Glowna extends Activity {
     private boolean nocPasa;           // stan nieba na pasie, gdy był budowany ekran
     TestWAucie test;                   // prowadzony test (null = nie trwa)
     private boolean naWierzchu = false;
+    private boolean zewnetrzna = false;   // X5 właśnie otworzył inną aplikację (nawigację, radio…) – wtedy pokazujemy przycisk powrotu
+    private View powrot;
 
     // dane
     private Dane.Pogoda pogoda;
@@ -144,6 +146,8 @@ public class Glowna extends Activity {
     @Override protected void onResume() {
         super.onResume();
         naWierzchu = true;
+        zewnetrzna = false;
+        ukryjPowrot();
         pelnyEkran();
         Klawisze.przechwyt = this::obsluzKlawisz;
         if (test != null) test.wrocono();
@@ -159,6 +163,7 @@ public class Glowna extends Activity {
         super.onPause();
         naWierzchu = false;
         Klawisze.przechwyt = null;
+        if (zewnetrzna && !isFinishing()) pokazPowrot();
         h.removeCallbacks(tik);
         if (lm != null) try { lm.removeUpdates(lokalizacja); } catch (Throwable ignored) { }
     }
@@ -167,6 +172,7 @@ public class Glowna extends Activity {
         super.onDestroy();
         serwer.stop();
         odt.stop();
+        ukryjPowrot();
         Sluchacz.zmiana = null;
         zakonczNasluch();
     }
@@ -1364,6 +1370,7 @@ public class Glowna extends Activity {
         else u = "geo:" + la + "," + lo + "?q=" + la + "," + lo + "(Dom)";
         try {
             startActivity(new Intent(Intent.ACTION_VIEW, android.net.Uri.parse(u)).setPackage(p).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+            zewnetrzna = true;
             dopiszDiag("DO DOMU: " + p + " ← " + u.replaceAll("[0-9]+\\.[0-9]+", "…"));
         } catch (Throwable t) { toast("Nawigacja nie przyjęła celu – otwieram ją"); otworzNawigacje(); }
     }
@@ -1433,6 +1440,60 @@ public class Glowna extends Activity {
                 }
             } catch (Throwable ignored) { }
         }, "dom").start();
+    }
+
+    /**
+     * Okrągły przycisk „X5” nad nawigacją i innymi aplikacjami otwartymi z X5 System – stuknięcie wraca na Start.
+     * Można go przeciągnąć w inne miejsce (zapamiętuje). Wymaga zgody „Wyświetlanie nad innymi aplikacjami”.
+     */
+    private void pokazPowrot() {
+        if (powrot != null || !Settings.canDrawOverlays(this)) return;
+        try {
+            Context ac = getApplicationContext();
+            android.view.WindowManager wm = (android.view.WindowManager) ac.getSystemService(WINDOW_SERVICE);
+            int rozm = 84;
+            TextView b = Ui.tekst(ac, "X5", 26, m.ciemny ? 0xFF111111 : 0xFFFFFFFF, Ui.J600);
+            b.setGravity(Gravity.CENTER);
+            GradientDrawable g = new GradientDrawable();
+            g.setShape(GradientDrawable.OVAL); g.setColor(m.akcent); g.setStroke(3, 0xCCFFFFFF);
+            b.setBackground(g);
+            b.setElevation(8);
+            android.util.DisplayMetrics dm = getResources().getDisplayMetrics();
+            SharedPreferences pr = Motyw.prefs(this);
+            android.view.WindowManager.LayoutParams lp = new android.view.WindowManager.LayoutParams(rozm, rozm,
+                    android.view.WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
+                    android.view.WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE | android.view.WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS,
+                    android.graphics.PixelFormat.TRANSLUCENT);
+            lp.gravity = Gravity.TOP | Gravity.START;
+            lp.x = Math.min(pr.getInt("powrot_x", dm.widthPixels - rozm - 16), dm.widthPixels - rozm);
+            lp.y = Math.min(pr.getInt("powrot_y", dm.heightPixels / 2 - rozm / 2), dm.heightPixels - rozm);
+            final float[] start = new float[4];
+            final boolean[] ciagnie = { false };
+            b.setOnTouchListener((v, e) -> {
+                switch (e.getActionMasked()) {
+                    case android.view.MotionEvent.ACTION_DOWN:
+                        start[0] = e.getRawX(); start[1] = e.getRawY(); start[2] = lp.x; start[3] = lp.y; ciagnie[0] = false; return true;
+                    case android.view.MotionEvent.ACTION_MOVE:
+                        float dx = e.getRawX() - start[0], dy = e.getRawY() - start[1];
+                        if (Math.abs(dx) + Math.abs(dy) > 14) ciagnie[0] = true;
+                        if (ciagnie[0]) { lp.x = (int) (start[2] + dx); lp.y = (int) (start[3] + dy); try { wm.updateViewLayout(v, lp); } catch (Throwable ignored) { } }
+                        return true;
+                    case android.view.MotionEvent.ACTION_UP:
+                        if (ciagnie[0]) Motyw.prefs(this).edit().putInt("powrot_x", lp.x).putInt("powrot_y", lp.y).apply();
+                        else { if (!biezacy.equals("test")) pokaz("start"); wrocNaWierzch(); }
+                        return true;
+                }
+                return false;
+            });
+            wm.addView(b, lp);
+            powrot = b;
+        } catch (Throwable t) { powrot = null; }
+    }
+
+    private void ukryjPowrot() {
+        if (powrot == null) return;
+        try { ((android.view.WindowManager) getApplicationContext().getSystemService(WINDOW_SERVICE)).removeView(powrot); } catch (Throwable ignored) { }
+        powrot = null;
     }
 
     /** Przywraca X5 System na ekran (np. po przełączeniu źródła w aplikacji producenta). */
@@ -1544,6 +1605,7 @@ public class Glowna extends Activity {
             if (i == null) return false;
             i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
             startActivity(i);
+            zewnetrzna = true;
             return true;
         } catch (Throwable t) { return false; }
     }
@@ -1551,7 +1613,7 @@ public class Glowna extends Activity {
     void uruchom(String pkg, String nazwa) { if (!uruchomCicho(pkg)) toast("Brak aplikacji: " + nazwa); }
 
     boolean skladnik(String pkg, String klasa) {
-        try { startActivity(new Intent(Intent.ACTION_MAIN).setComponent(new ComponentName(pkg, klasa)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); return true; }
+        try { startActivity(new Intent(Intent.ACTION_MAIN).setComponent(new ComponentName(pkg, klasa)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); zewnetrzna = true; return true; }
         catch (Throwable t) { return false; }
     }
 
