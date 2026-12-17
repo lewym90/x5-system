@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="klawisze_opis">X5 System: przyciski kierownicy i rozpoznanie, która aplikacja jest na ekranie (także gdy X5 System jest w tle, np. w CarPlay). Nie czyta treści ekranu i niczego nie wysyła.</string>
+</resources>

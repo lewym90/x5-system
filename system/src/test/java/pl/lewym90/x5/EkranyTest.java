@@ -72,6 +72,30 @@ public class EkranyTest {
         wywolaj(a, "pokaz", "start"); ShadowLooper.idleMainLooper(); zapisz(a, "start-jasny-bmw");
         a.getSharedPreferences("x5", 0).edit().putString("tryb", "ciemny").putString("tlo", "x5").putInt("kolor", 4).commit();
         wywolaj(a, "pokaz", "ustawienia"); ShadowLooper.idleMainLooper(); zapisz(a, "ustawienia-szmaragd");
+        // diagnostyka: testy statyczne i nasłuch nie mogą się wysypać
+        DiagDodatki.pominDab = true;
+        final StringBuilder wynik = new StringBuilder();
+        Thread t = new Thread(() -> {
+            try {
+                wynik.append(DiagDodatki.statyczne(a.getApplicationContext(), q -> { }));
+                wynik.append(Diagnostyka.testy(a.getApplicationContext(), q -> { }));
+            } catch (Throwable e) { wynik.append("WYJATEK ").append(android.util.Log.getStackTraceString(e)); }
+        });
+        t.start();
+        while (t.isAlive()) { ShadowLooper.idleMainLooper(); Thread.sleep(50); }
+        new File("build/ekrany").mkdirs();
+        try (FileOutputStream o = new FileOutputStream("build/ekrany/raport.txt")) { o.write(wynik.toString().getBytes("UTF-8")); }
+        if (wynik.indexOf("WYJATEK") >= 0) throw new AssertionError(wynik.toString());
+        ustaw(a, "raportDiag", wynik.toString());
+        ustaw(a, "sekcja", "diagnostyka");
+        wywolaj(a, "pokaz", "ustawienia");
+        wywolaj(a, "startNasluchu");
+        ShadowLooper.idleMainLooper();
+        wywolaj(a, "zbuduj");
+        ShadowLooper.idleMainLooper();
+        zapisz(a, "diagnostyka-nasluch");
+        wywolaj(a, "zakonczNasluch");
+        ShadowLooper.idleMainLooper();
         c.pause().stop().destroy();
     }
 }

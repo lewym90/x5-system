@@ -31,7 +31,7 @@ final class Dane {
         k.setRequestProperty("User-Agent", "X5System/1.0 (radio samochodowe; kontakt: github.com/lewym90)");
         try {
             int kod = k.getResponseCode();
-            if (kod != 200) throw new Exception("HTTP " + kod);
+            if (kod < 200 || kod >= 300) throw new Exception("HTTP " + kod);
             try (InputStream in = k.getInputStream()) {
                 ByteArrayOutputStream o = new ByteArrayOutputStream();
                 byte[] b = new byte[16384];

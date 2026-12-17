@@ -96,6 +96,7 @@ public class Glowna extends Activity {
     private final StringBuilder diagLog = new StringBuilder();
     private volatile String raportDiag = "";
     private BroadcastReceiver nasluch;
+    private Runnable nasluchZywy;
     private long nasluchDo = 0;
 
     private static final Map<String, Bitmap> OBRAZY = new HashMap<>();
@@ -196,7 +197,7 @@ public class Glowna extends Activity {
                 if (Sluchacz.nawigacja != null && t - Sluchacz.nawigacjaCzas > 10 * 60_000L) { Sluchacz.nawigacja = null; odswiezNawigacje(); }
             }
             odswiezPostep();
-            if (nasluchDo > 0 && t > nasluchDo) zakonczNasluch();
+            if (nasluchDo > 0 && t > nasluchDo) { zakonczNasluch(); if (biezacy.equals("ustawienia")) zbuduj(); }
             h.postDelayed(this, 1000 - (t % 1000) + 5);
         }
     };
@@ -778,15 +779,17 @@ public class Glowna extends Activity {
     private void panelDiagnostyka(LinearLayout p) {
         tytulSekcji(p, "Diagnostyka", "sprawdza radio, telefon i moduł auta – nic nie zmienia");
         LinearLayout r = Ui.poziom(this, 12);
-        String[] t = { "1. Testy", "2. Nasłuch 2 min", "3. Wyślij raport" };
+        String[] t = { "1. Testy", "2. Zgody", nasluchDo > 0 ? "3. Zakończ" : "3. Nasłuch 5 min", "4. Test radia FM", "5. Wyślij raport" };
         for (int i = 0; i < t.length; i++) {
-            TextView b = Ui.tekst(this, t[i], 19, m.txt, Ui.J500);
+            TextView b = Ui.tekst(this, t[i], 18, m.txt, Ui.J500);
             b.setGravity(Gravity.CENTER);
-            b.setBackground(i == 0 && raportDiag.isEmpty() ? Ui.kafelAkcent(m) : Ui.kafel(m));
+            b.setBackground((i == 0 && raportDiag.isEmpty()) || (i == 2 && nasluchDo > 0) ? Ui.kafelAkcent(m) : Ui.kafel(m));
             final int nr = i;
             b.setOnClickListener(v -> {
                 if (nr == 0) uruchomTesty();
-                else if (nr == 1) startNasluchu();
+                else if (nr == 1) zgody();
+                else if (nr == 2) { if (nasluchDo > 0) { zakonczNasluch(); zbuduj(); } else { startNasluchu(); zbuduj(); } }
+                else if (nr == 3) testRadia();
                 else wyslijRaport();
             });
             r.addView(b, Ui.lpW(0, 58, 1));
@@ -794,6 +797,13 @@ public class Glowna extends Activity {
         p.addView(r, Ui.lp(Ui.MATCH, 58));
         LinearLayout dol = Ui.poziom(this, 18);
         dol.setGravity(Gravity.TOP);
+        if (nasluchDo > 0) {
+            TextView lst = Ui.tekst(this, LISTA_NASLUCHU, 16, m.txt, Ui.J400);
+            lst.setSingleLine(false); lst.setEllipsize(null); lst.setLineSpacing(3, 1);
+            lst.setPadding(16, 12, 16, 12);
+            lst.setBackground(Ui.pelne(m.akcentA(0x14), 14, m.akcentA(0x4D), 1));
+            dol.addView(lst, Ui.lp(520, Ui.MATCH));
+        }
         logScroll = new ScrollView(this);
         tvLog = Ui.tekst(this, diagLog.length() == 0 ? opisDiagnostyki() : diagLog.toString(), 16, m.sub, Ui.J400);
         tvLog.setSingleLine(false); tvLog.setEllipsize(null);
@@ -810,10 +820,58 @@ public class Glowna extends Activity {
     }
 
     private String opisDiagnostyki() {
-        return "Jak zrobić test:\n"
-                + "1. Stuknij „1. Testy” – zgódź się na dostęp do kontaktów i historii połączeń (do raportu trafiają tylko liczby, bez nazwisk i numerów). Trwa ok. 30 s.\n"
-                + "2. Stuknij „2. Nasłuch 2 min” i w tym czasie: otwórz i zamknij drzwi kierowcy, włącz Radio FM i zmień stację, wróć tu, naciśnij każdy przycisk na kierownicy, zadzwoń z iPhone'a przez radio (np. na pocztę głosową) i rozłącz.\n"
-                + "3. Stuknij „3. Wyślij raport”, zeskanuj kod iPhone'em, pobierz plik i wrzuć go do czatu z Claude.";
+        return "Pełny test – za jednym razem sprawdzimy wszystko, czego potrzebujemy do kolejnych wersji:\n"
+                + "1. „1. Testy” – zgódź się na kontakty, historię połączeń i telefon (do raportu trafiają tylko liczby, bez nazwisk i numerów). Około 1 minuty.\n"
+                + "2. „2. Zgody” – włącz po kolei: Klawisze w tle, Nakładkę i Dostęp do powiadomień (każdy otwiera ustawienia – włącz X5 System i wróć).\n"
+                + "3. „3. Nasłuch 5 min” – w tym czasie wykonaj listę, która pojawi się tutaj (przyciski, radio, nawigacja, drzwi, światła, telefon, CarPlay).\n"
+                + "4. „4. Test radia FM” – najpierw włącz Radio FM, wróć tutaj i sprawdź, czy X5 System potrafi zmieniać stacje.\n"
+                + "5. „5. Wyślij raport” – zeskanuj kod iPhone'em, pobierz plik i wrzuć go do czatu z Claude.";
+    }
+
+    private void zgody() {
+        String[] opcje = { "Klawisze w tle (Ułatwienia dostępu)", "Nakładka nad innymi aplikacjami", "Dostęp do powiadomień (muzyka)" };
+        new android.app.AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert)
+                .setTitle("Włącz X5 System na liście, potem wróć")
+                .setItems(opcje, (d, w) -> {
+                    String akcja = w == 0 ? Settings.ACTION_ACCESSIBILITY_SETTINGS : w == 1 ? Settings.ACTION_MANAGE_OVERLAY_PERMISSION : Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS;
+                    Intent i = new Intent(akcja);
+                    if (w == 1) i.setData(android.net.Uri.parse("package:" + getPackageName()));
+                    try { startActivity(i); dopiszDiag("Zgody: otwarto „" + opcje[w] + "”"); }
+                    catch (Throwable e) { dopiszDiag("Zgody: nie da się otworzyć „" + opcje[w] + "”: " + e.getClass().getSimpleName()); toast("To radio nie pozwala otworzyć tych ustawień"); }
+                }).show();
+    }
+
+    private void testRadia() {
+        String[] opcje = { "Następna stacja", "Poprzednia stacja", "Zmień pasmo (FM/AM)" };
+        String[] akcje = { "com.imotor.radio.ACITON_NEXT_STATION", "com.imotor.radio.ACTION_PREV_STATION", "com.imotor.radio.ACTION_SWITCH_BAND" };
+        new android.app.AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert)
+                .setTitle("Najpierw włącz Radio FM. Co sprawdzić?")
+                .setItems(opcje, (d, w) -> {
+                    dopiszDiag("TEST RADIA: " + DiagDodatki.radio(this, akcje[w]));
+                    h.postDelayed(() -> new android.app.AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert)
+                            .setTitle("„" + opcje[w] + "” – czy radio zareagowało?")
+                            .setPositiveButton("Tak, zmieniło się", (x, y) -> dopiszDiag("TEST RADIA – odpowiedź: TAK, " + opcje[w] + " działa"))
+                            .setNegativeButton("Nic się nie stało", (x, y) -> dopiszDiag("TEST RADIA – odpowiedź: NIE, " + opcje[w] + " nie działa"))
+                            .show(), 2500);
+                }).show();
+    }
+
+    private void pokazNakladke() {
+        if (!Settings.canDrawOverlays(this)) { dopiszDiag("NAKŁADKA: brak zgody"); return; }
+        try {
+            android.view.WindowManager wm = (android.view.WindowManager) getSystemService(WINDOW_SERVICE);
+            TextView v = Ui.tekst(this, "  X5 · test nakładki  ", 22, 0xFF111111, Ui.J600);
+            v.setBackground(Ui.pelne(0xFFFF9A2E, 16, 0, 0));
+            v.setPadding(16, 10, 16, 10);
+            android.view.WindowManager.LayoutParams lp = new android.view.WindowManager.LayoutParams(Ui.WRAP, Ui.WRAP,
+                    android.view.WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
+                    android.view.WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE | android.view.WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE,
+                    android.graphics.PixelFormat.TRANSLUCENT);
+            lp.gravity = Gravity.TOP | Gravity.START; lp.x = 24; lp.y = 24;
+            wm.addView(v, lp);
+            dopiszDiag("NAKŁADKA: pokazana nad " + Klawisze.naEkranie + " (pomarańczowy napis w lewym górnym rogu – widziałeś?)");
+            h.postDelayed(() -> { try { wm.removeView(v); } catch (Throwable ignored) { } }, 5000);
+        } catch (Throwable e) { dopiszDiag("NAKŁADKA: BŁĄD " + e); }
     }
 
     // ================================================================== odświeżanie zawartości
@@ -1148,39 +1206,63 @@ public class Glowna extends Activity {
     private void uruchomTesty() {
         boolean k = checkSelfPermission(Manifest.permission.READ_CONTACTS) == PackageManager.PERMISSION_GRANTED;
         boolean c = checkSelfPermission(Manifest.permission.READ_CALL_LOG) == PackageManager.PERMISSION_GRANTED;
-        if ((!k || !c) && !Motyw.prefs(this).getBoolean("pytano_tel", false)) {
-            Motyw.prefs(this).edit().putBoolean("pytano_tel", true).apply();
-            requestPermissions(new String[] { Manifest.permission.READ_CONTACTS, Manifest.permission.READ_CALL_LOG }, 2);
+        boolean tel = checkSelfPermission(Manifest.permission.READ_PHONE_STATE) == PackageManager.PERMISSION_GRANTED;
+        if ((!k || !c || !tel) && !Motyw.prefs(this).getBoolean("pytano_tel2", false)) {
+            Motyw.prefs(this).edit().putBoolean("pytano_tel2", true).apply();
+            requestPermissions(new String[] { Manifest.permission.READ_CONTACTS, Manifest.permission.READ_CALL_LOG, Manifest.permission.READ_PHONE_STATE }, 2);
             return;
         }
         if (tvLog != null && diagLog.length() == 0) tvLog.setText("");
         dopiszDiag("Start testów…");
         new Thread(() -> {
             String r;
-            try { r = Diagnostyka.testy(getApplicationContext(), this::dopiszDiag); }
+            try {
+                String dod;
+                try { dod = DiagDodatki.statyczne(getApplicationContext(), this::dopiszDiag); } catch (Throwable t2) { dod = "BŁĄD testów dodatkowych: " + android.util.Log.getStackTraceString(t2); }
+                r = Diagnostyka.testy(getApplicationContext(), this::dopiszDiag);
+                int i = r.indexOf("\n=== RAPORT PODSTAWOWY");
+                r = i > 0 ? r.substring(0, i) + dod + r.substring(i) : r + dod;
+            }
             catch (Throwable t) { r = "BŁĄD: " + android.util.Log.getStackTraceString(t); }
             raportDiag = r;
-            dopiszDiag("✓ Testy gotowe (" + (r.length() / 1024) + " KB). Teraz „2. Nasłuch 2 min”.");
+            dopiszDiag("✓ Testy gotowe (" + (r.length() / 1024) + " KB). Teraz „2. Zgody”, potem „3. Nasłuch 5 min”.");
         }, "testy").start();
     }
 
+    private static final String LISTA_NASLUCHU = "Zrób po kolei (wracaj: Home → X5 System):\n"
+            + "1) kierownica: ▲, ▼, głosowy, R/T, +, −\n"
+            + "2) Radio → zmień stację → wróć\n"
+            + "3) Muzyka → DAB+ → wróć\n"
+            + "4) Mapy Google → nawigacja do „Lublin” → poczekaj na manewr → wróć\n"
+            + "5) otwórz i zamknij drzwi kierowcy\n"
+            + "6) włącz i wyłącz światła mijania\n"
+            + "7) zadzwoń z iPhone'a (poczta głosowa) → rozłącz\n"
+            + "8) CarPlay → ▲, ▼, głosowy → wróć\n"
+            + "9) jeśli bezpiecznie: wsteczny na kilka sekund\n"
+            + "Gotowe? „3. Zakończ”.";
+
     private void startNasluchu() {
-        if (Raport.AKCJE_PRODUCENTA.isEmpty()) { dopiszDiag("Najpierw zrób „1. Testy”."); return; }
+        if (raportDiag.isEmpty() && Raport.AKCJE_PRODUCENTA.isEmpty()) { dopiszDiag("Najpierw zrób „1. Testy”."); return; }
         zakonczNasluch();
         if (tvLog != null && diagLog.length() == 0) tvLog.setText("");
-        dopiszDiag("=== NASŁUCH 2 MIN – teraz: drzwi, radio FM (zmień stację), przyciski na kierownicy, połączenie z iPhone'a ===");
+        dopiszDiag("=== NASŁUCH 5 MIN – lista kroków po lewej ===");
         nasluch = Diagnostyka.nasluch(this, this::dopiszDiag);
-        nasluchDo = System.currentTimeMillis() + 120_000;
+        nasluchZywy = DiagDodatki.nasluchNaZywo(getApplicationContext(), s -> {
+            dopiszDiag(s);
+            if (s.startsWith("NA EKRANIE: com.carletter")) h.post(this::pokazNakladke);
+        });
+        nasluchDo = System.currentTimeMillis() + 300_000;
     }
 
     private void zakonczNasluch() {
         if (nasluch != null) { try { unregisterReceiver(nasluch); } catch (Throwable ignored) { } nasluch = null; }
+        if (nasluchZywy != null) { nasluchZywy.run(); nasluchZywy = null; }
         if (nasluchDo > 0) {
             nasluchDo = 0;
             StringBuilder s = new StringBuilder("=== KONIEC NASŁUCHU. Powiadomienia z tego czasu: ===\n");
             synchronized (Sluchacz.DZIENNIK) { for (String x : Sluchacz.DZIENNIK) s.append("   ").append(x).append('\n'); }
             dopiszDiag(s.toString());
-            dopiszDiag("Gotowe. Stuknij „3. Wyślij raport”.");
+            dopiszDiag("Gotowe. Teraz „4. Test radia FM”, potem „5. Wyślij raport”.");
         }
     }
 
