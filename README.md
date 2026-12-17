@@ -1,10 +1,17 @@
 # X5 System
 
-## ⬇️ [POBIERZ X5 ZWIAD (stuknij tutaj)](https://github.com/lewym90/x5-system/raw/main/pobierz/x5-zwiad.apk)
+## ⬇️ [POBIERZ X5 SYSTEM (stuknij tutaj)](https://github.com/lewym90/x5-system/raw/main/pobierz/x5-system.apk)
 
-Własny system na ekran radia z Androidem w BMW X5 (E53). Na razie jest tu pierwszy krok:
+Własny system na ekran radia z Androidem w BMW X5 (E53): Start z zegarem, pogodą i stanem drogi, planem z Kalendarza, mapą i muzyką z iPhone'a; Aplikacje; Ustawienia (motyw jasny/ciemny/automatyczny, 6 kolorów, tło górnego pasa); przyciski kierownicy; wbudowana diagnostyka (Zwiad 2).
 
-## X5 Zwiad – aplikacja diagnostyczna
+Wersja 1.0 działa jak zwykła aplikacja (nie zastępuje ekranu fabrycznego). Radio, telefon, korektor i informacje o aucie otwierają aplikacje producenta.
+
+---
+
+## X5 Zwiad (poprzednia aplikacja diagnostyczna)
+
+[Pobierz X5 Zwiad](https://github.com/lewym90/x5-system/raw/main/pobierz/x5-zwiad.apk)
+
 
 Sprawdza radio i przygotowuje raport. **Niczego nie zmienia w systemie**, nie ustawia się jako ekran główny, można ją potem usunąć.
 

@@ -1,0 +1,43 @@
+plugins { id 'com.android.application' }
+
+android {
+    namespace 'pl.lewym90.x5'
+    compileSdk 34
+    defaultConfig {
+        applicationId 'pl.lewym90.x5system'
+        minSdk 24
+        targetSdk 34
+        versionCode 1
+        versionName '1.0'
+    }
+    buildFeatures { buildConfig true }
+    signingConfigs {
+        x5 {
+            storeFile rootProject.file('klucz/x5.jks')
+            storePassword 'x5system'
+            keyAlias 'x5'
+            keyPassword 'x5system'
+        }
+    }
+    buildTypes {
+        release {
+            minifyEnabled false
+            signingConfig signingConfigs.x5
+        }
+    }
+    testOptions { unitTests { includeAndroidResources = true; all { maxHeapSize = '2g'; systemProperty 'robolectric.offline', 'true'; systemProperty 'robolectric.dependency.dir', rootProject.file('build/robo').absolutePath; dependsOn 'kopiujRobo' } } }
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+}
+
+dependencies {
+    implementation 'com.google.zxing:core:3.5.3'
+    testImplementation 'junit:junit:4.13.2'
+    testImplementation 'org.robolectric:robolectric:4.10.3'
+}
+
+configurations { robo; robo2 }
+dependencies { robo 'org.robolectric:android-all-instrumented:11-robolectric-6757853-i4'; robo2 'org.robolectric:android-all-instrumented:13-robolectric-9030017-i4' }
+tasks.register('kopiujRobo', Copy) { from configurations.robo; from configurations.robo2; into rootProject.file('build/robo') }

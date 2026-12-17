@@ -6,4 +6,4 @@ dependencyResolutionManagement {
     repositories { google(); mavenCentral() }
 }
 rootProject.name = "x5-system"
-include ":zwiad"
+include ":zwiad", ":system"
