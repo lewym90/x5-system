@@ -10,6 +10,8 @@ Działa jak zwykła aplikacja (nie zastępuje ekranu fabrycznego). Radio, telefo
 
 **Wersja 1.3:** stuknięcie mapy na Starcie i przycisk głosowy otwierają nawigację (OsmAnd, HERE WeGo albo Mapy Google – do wyboru w Ustawieniach → Nawigacja); gdy prowadzi, w kafelku mapy widać strzałkę, odległość do manewru, ulicę i czas dojazdu. Przycisk „Do domu” na dole. CarPlay i Mapy Google przeniesione do Aplikacji. Nad aplikacjami otwartymi z X5 System (nawigacja, radio…) jest okrągły przycisk „X5” – stuknięcie wraca na Start, można go przeciągnąć. Test w aucie bez kroków CarPlay i telefonu, z krokiem Nawigacja.
 
+**Wersja 1.3.1:** czytelniejsze instrukcje w teście w aucie – ponumerowane kroki, wyróżnione przyciski do stuknięcia, odliczanie przy czekaniu, prostsze pytania.
+
 ---
 
 ## X5 Zwiad (poprzednia aplikacja diagnostyczna – można ją odinstalować)

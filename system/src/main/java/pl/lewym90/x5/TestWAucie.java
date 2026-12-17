@@ -4,7 +4,12 @@ import android.Manifest;
 import android.content.Intent;
 import android.content.SharedPreferences;
 import android.content.pm.PackageManager;
+import android.graphics.drawable.GradientDrawable;
 import android.provider.Settings;
+import android.text.SpannableStringBuilder;
+import android.text.TextPaint;
+import android.text.style.ForegroundColorSpan;
+import android.text.style.MetricAffectingSpan;
 import android.view.Gravity;
 import android.view.KeyEvent;
 import android.view.View;
@@ -41,6 +46,7 @@ final class TestWAucie {
     private final String[] klawOpis = new String[PRZYCISKI.length];
     private TextView tvCzas;
     private long nawiStart = 0;
+    private long czekamDo = 0;                 // odliczanie „X5 System wróci za … s”
 
     TestWAucie(Glowna g, int krok) {
         this.g = g;
@@ -77,7 +83,9 @@ final class TestWAucie {
     void wrocono() { }
 
     void tik() {
-        if (krok == K_AUTO && tvCzas != null) tvCzas.setText("Minęło " + (System.currentTimeMillis() - autoStart) / 1000 + " s");
+        if (tvCzas == null) return;
+        if (krok == K_AUTO) tvCzas.setText("Minęło " + (System.currentTimeMillis() - autoStart) / 1000 + " s  (zwykle około 60 s)");
+        else if (czekamDo > 0) tvCzas.setText("X5 System wróci tu za " + Math.max(0, (czekamDo - System.currentTimeMillis() + 999) / 1000) + " s");
     }
 
     void zgodyTelefonu() { g.h.post(g::zbuduj); }
@@ -146,11 +154,16 @@ final class TestWAucie {
             case K_AUTO: krokAuto(); break;
             case K_KIEROWNICA: krokKierownica(); break;
             case K_FM: krokFm(); break;
-            case K_DAB: krokAplikacja("DAB+", Odtwarzacz.P_DAB, "Stuknij przycisk – włączy się DAB+. Nic nie rób: po 8 sekundach X5 System wróci sam.",
-                    "Włącz DAB+", "Czy DAB+ grało (słychać było stację)?", K_BT, 8000); break;
-            case K_BT: krokAplikacja("Muzyka z iPhone'a", Odtwarzacz.P_BT_APL,
-                    "Najpierw na iPhonie włącz dowolną muzykę (Spotify albo Apple Music). Potem stuknij przycisk – radio przełączy się na iPhone'a, po 6 sekundach X5 System wróci sam.",
-                    "Przełącz na iPhone'a", "Czy słychać muzykę z iPhone'a?", K_NAWI, 6000); break;
+            case K_DAB: krokAplikacja("Radio DAB+", Odtwarzacz.P_DAB, new String[] {
+                            "Stuknij „Włącz DAB+” w prawym dolnym rogu.",
+                            "Otworzy się radio DAB+. Nic nie dotykaj.",
+                            "Po 8 sekundach X5 System sam tu wróci." },
+                    "Włącz DAB+", "Czy było słychać stację DAB+?", K_BT, 8000); break;
+            case K_BT: krokAplikacja("Muzyka z iPhone'a", Odtwarzacz.P_BT_APL, new String[] {
+                            "Na iPhonie włącz dowolną piosenkę (Spotify albo Apple Music).",
+                            "Na radiu stuknij „Przełącz na iPhone'a” w prawym dolnym rogu.",
+                            "Nic nie dotykaj – po 6 sekundach X5 System sam tu wróci." },
+                    "Przełącz na iPhone'a", "Czy z głośników słychać muzykę z iPhone'a?", K_NAWI, 6000); break;
             case K_NAWI: krokNawigacja(); break;
             case K_CAN: krokCan(); break;
             default: krokKoniec();
@@ -161,15 +174,77 @@ final class TestWAucie {
     private void tytul(String t) { tresc.addView(Ui.tekst(g, t, 40, g.m.txt, Ui.J500)); }
 
     private TextView opis(String t, int px) {
-        TextView v = Ui.tekst(g, t, px, g.m.sub, Ui.J400);
+        TextView v = Ui.tekst(g, "", px, g.m.sub, Ui.J400);
         v.setSingleLine(false); v.setEllipsize(null); v.setLineSpacing(6, 1);
+        v.setText(wyroznij(t));
         tresc.addView(v, Ui.lpM(Ui.MATCH, Ui.WRAP, 0, 16, 0, 0));
         return v;
     }
 
+    /** Mała podpowiedź pod instrukcją. */
+    private void uwaga(String t) {
+        TextView v = Ui.tekst(g, "", 19, g.m.dim, Ui.J400);
+        v.setSingleLine(false); v.setEllipsize(null); v.setLineSpacing(4, 1);
+        v.setText(wyroznij("ⓘ  " + t));
+        tresc.addView(v, Ui.lpM(Ui.MATCH, Ui.WRAP, 0, 18, 0, 0));
+    }
+
+    /** Ponumerowane kroki: numer w kółku i jedno polecenie w linii; to, co trzeba stuknąć („…”), jest wyróżnione. */
+    private void instrukcja(String... linie) { instrukcja(tresc, linie); }
+
+    private void instrukcja(LinearLayout gdzie, String... linie) {
+        Motyw m = g.m;
+        LinearLayout l = Ui.pion(g, 12);
+        for (int i = 0; i < linie.length; i++) {
+            LinearLayout w = Ui.poziom(g, 18);
+            w.setGravity(Gravity.CENTER_VERTICAL);
+            TextView n = Ui.tekst(g, String.valueOf(i + 1), 22, m.ciemny ? 0xFF15120F : 0xFFFFFFFF, Ui.J600);
+            n.setGravity(Gravity.CENTER);
+            GradientDrawable k = new GradientDrawable();
+            k.setShape(GradientDrawable.OVAL); k.setColor(m.akcent);
+            n.setBackground(k);
+            w.addView(n, Ui.lp(42, 42));
+            TextView t = Ui.tekst(g, "", 25, m.txt, Ui.J400);
+            t.setSingleLine(false); t.setEllipsize(null); t.setLineSpacing(2, 1);
+            t.setText(wyroznij(linie[i]));
+            w.addView(t, Ui.lpW(0, Ui.WRAP, 1));
+            l.addView(w, Ui.lp(Ui.MATCH, Ui.WRAP));
+        }
+        gdzie.addView(l, Ui.lpM(Ui.MATCH, Ui.WRAP, 0, 22, 0, 0));
+    }
+
+    /** Ekran „czekaj”: duży napis i odliczanie. */
+    private void czekaj(String co) {
+        TextView t = Ui.tekst(g, "Czekaj – nic nie dotykaj", 34, g.m.txt, Ui.J500);
+        tresc.addView(t, Ui.lpM(Ui.MATCH, Ui.WRAP, 0, 40, 0, 0));
+        opis(co, 24);
+        tvCzas = Ui.tekst(g, "", 30, g.m.akcent, Ui.J400);
+        tresc.addView(tvCzas, Ui.lpM(Ui.WRAP, Ui.WRAP, 0, 26, 0, 0));
+        tik();
+    }
+
+    private static final class Gruby extends MetricAffectingSpan {
+        @Override public void updateDrawState(TextPaint p) { p.setTypeface(Ui.J600); }
+        @Override public void updateMeasureState(TextPaint p) { p.setTypeface(Ui.J600); }
+    }
+
+    /** Tekst w cudzysłowie „…” = przycisk albo napis do znalezienia – pogrubiony, w kolorze motywu. */
+    private CharSequence wyroznij(String s) {
+        SpannableStringBuilder b = new SpannableStringBuilder(s);
+        int i = 0;
+        while ((i = s.indexOf('„', i)) >= 0) {
+            int j = s.indexOf('”', i + 1);
+            if (j < 0) break;
+            b.setSpan(new ForegroundColorSpan(g.m.akcent), i, j + 1, 0);
+            b.setSpan(new Gruby(), i, j + 1, 0);
+            i = j + 1;
+        }
+        return b;
+    }
+
     private TextView przycisk(LinearLayout gdzie, String t, boolean glowny, Runnable r) {
         Motyw m = g.m;
-        TextView b = Ui.tekst(g, t, glowny ? 24 : 20, glowny && m.ciemny ? 0xFFF6EEE6 : m.txt, glowny ? Ui.J500 : Ui.J400);
+        TextView b = Ui.tekst(g, glowny ? t + "   →" : t, glowny ? 25 : 20, glowny && m.ciemny ? 0xFFF6EEE6 : m.txt, glowny ? Ui.J500 : Ui.J400);
         b.setGravity(Gravity.CENTER);
         b.setPadding(glowny ? 44 : 28, 0, glowny ? 44 : 28, 0);
         b.setBackground(glowny ? Ui.kafelAkcent(m) : Ui.kafel(m));
@@ -181,20 +256,23 @@ final class TestWAucie {
     /** Pytanie z kilkoma odpowiedziami do stuknięcia; odpowiedź trafia do raportu. */
     private void pytanie(String klucz, String tekst, String... opcje) {
         Motyw m = g.m;
-        TextView q = Ui.tekst(g, tekst, 22, m.txt, Ui.J400);
+        TextView q = Ui.tekst(g, tekst, 25, m.txt, Ui.J500);
         q.setSingleLine(false);
-        tresc.addView(q, Ui.lpM(Ui.MATCH, Ui.WRAP, 0, 22, 0, 10));
-        LinearLayout r = Ui.poziom(g, 12);
+        tresc.addView(q, Ui.lpM(Ui.MATCH, Ui.WRAP, 0, 24, 0, 12));
+        LinearLayout r = Ui.poziom(g, 14);
         String wybrana = odp.get(klucz);
-        for (String o : opcje) {
-            boolean akt = o.equals(wybrana);
-            TextView c = Ui.tekst(g, (akt ? "✓  " : "") + o, 20, akt ? m.txt : m.sub, akt ? Ui.J500 : Ui.J400);
-            c.setGravity(Gravity.CENTER); c.setPadding(26, 0, 26, 0);
-            c.setBackground(akt ? Ui.pelne(m.akcentA(0x2E), 26, m.akcent, 2) : Ui.pelne(0, 26, m.ciemny ? 0x33FFFFFF : 0x2E000000, 1));
-            c.setOnClickListener(v -> { odp.put(klucz, o); g.dopiszDiag("ODPOWIEDŹ – " + klucz + ": " + o); g.zbuduj(); });
-            r.addView(c, Ui.lp(Ui.WRAP, 56));
-        }
+        for (String o : opcje) r.addView(odpowiedz(klucz, o, wybrana), Ui.lp(Ui.WRAP, 62));
         tresc.addView(r);
+    }
+
+    private TextView odpowiedz(String klucz, String o, String wybrana) {
+        Motyw m = g.m;
+        boolean akt = o.equals(wybrana);
+        TextView c = Ui.tekst(g, (akt ? "✓  " : "") + o, 22, akt ? m.txt : m.sub, akt ? Ui.J500 : Ui.J400);
+        c.setGravity(Gravity.CENTER); c.setPadding(32, 0, 32, 0);
+        c.setBackground(akt ? Ui.pelne(m.akcentA(0x2E), 31, m.akcent, 2) : Ui.pelne(0, 31, m.ciemny ? 0x40FFFFFF : 0x38000000, 2));
+        c.setOnClickListener(v -> { odp.put(klucz, o); g.dopiszDiag("ODPOWIEDŹ – " + klucz + ": " + o); g.zbuduj(); });
+        return c;
     }
 
     private void wiersz(String nazwa, String gdzie, boolean ok, Runnable wlacz) {
@@ -221,6 +299,7 @@ final class TestWAucie {
     /** Otwiera aplikację, po czasie wraca do X5 System i zapisuje, co było widać. */
     private void otworzIWroc(String nazwa, Runnable otworz, long ms) {
         etap = 1;
+        czekamDo = System.currentTimeMillis() + ms;
         g.dopiszDiag(nazwa + ": otwieram");
         otworz.run();
         g.h.postDelayed(() -> g.dopiszDiag(nazwa + ": po 3 s na ekranie " + Klawisze.naEkranie), 3000);
@@ -228,6 +307,7 @@ final class TestWAucie {
             g.dopiszDiag(nazwa + ": na ekranie " + Klawisze.naEkranie + "; odtwarzacze:\n" + DiagDodatki.sesje(g) + g.odt.opisWszystkich());
             if (!g.naWierzchu()) g.wrocNaWierzch();
             etap = 2;
+            czekamDo = 0;
             g.zbuduj();
             g.h.postDelayed(() -> { if (!g.naWierzchu()) g.dopiszDiag("UWAGA: " + nazwa + " – X5 System nie wrócił sam na ekran"); }, 2500);
         }, ms);
@@ -236,11 +316,13 @@ final class TestWAucie {
 
     // ------------------------------------------------------------------ kroki
     private void krokStart() {
-        tytul("Test w aucie");
-        opis("Zajmie około 5–7 minut. Na każdym ekranie jest jedna rzecz do zrobienia – rób dokładnie to, co jest napisane, "
-                + "a resztę X5 System zrobi sam (także otworzy i zamknie inne aplikacje).", 24);
-        opis("Przygotuj: iPhone połączony z radiem przez Bluetooth, hotspot w iPhonie włączony. "
-                + "Auto może stać – wystarczy włączony zapłon.", 24);
+        tytul("Zanim zaczniesz");
+        instrukcja(
+                "Włącz zapłon. Silnik może być wyłączony.",
+                "Połącz iPhone'a z radiem przez Bluetooth – tak jak zwykle.",
+                "Włącz w iPhonie „Hotspot” – radio ma z niego internet.",
+                "Miej pod ręką iPhone'a z dowolną muzyką.");
+        uwaga("Na każdym ekranie jest napisane, co zrobić – po kolei, punkt po punkcie. Przycisk w prawym dolnym rogu zawsze prowadzi dalej. Cały test trwa około 5–7 minut.");
         przycisk(dol, "Zaczynamy", true, () -> {
             g.diagLog.setLength(0);
             g.dopiszDiag("=== TEST W AUCIE – X5 System " + BuildConfig.VERSION_NAME + " ===");
@@ -250,19 +332,36 @@ final class TestWAucie {
     }
 
     private void krokZgody() {
-        tytul("Zgody");
-        opis("Przy czerwonym ✕ stuknij „Włącz”: znajdź na liście „X5 System”, włącz przełącznik (potwierdź „Zezwól”) i wróć strzałką ◁.", 21);
+        tytul("Zgody dla X5 System");
         boolean dost = Klawisze.dziala, pow = Sluchacz.polaczony, nak = Settings.canDrawOverlays(g);
         boolean tel = g.checkSelfPermission(Manifest.permission.READ_CONTACTS) == PackageManager.PERMISSION_GRANTED
                 && g.checkSelfPermission(Manifest.permission.READ_CALL_LOG) == PackageManager.PERMISSION_GRANTED
                 && g.checkSelfPermission(Manifest.permission.READ_PHONE_STATE) == PackageManager.PERMISSION_GRANTED;
-        wiersz("Przyciski na kierownicy", "Ułatwienia dostępu → X5 System", dost, () -> otworz(Settings.ACTION_ACCESSIBILITY_SETTINGS, false));
-        wiersz("Muzyka i to, co gra", "Dostęp do powiadomień → X5 System", pow, () -> otworz(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS, false));
-        wiersz("Powrót do X5 System", "Wyświetlanie nad innymi aplikacjami → X5 System", nak, () -> otworz(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, true));
-        wiersz("Telefon i kontakty", "do raportu trafiają tylko liczby, bez nazwisk i numerów", tel, this::zapytajTelefon);
-        if (!tel && !pytanoTelefon) g.h.postDelayed(this::zapytajTelefon, 600);
         boolean wszystko = dost && pow && nak && tel;
-        przycisk(dol, wszystko ? "Dalej" : "Dalej bez tego", true, () -> {
+        LinearLayout r = Ui.poziom(g, 40);
+        LinearLayout lewa = Ui.pion(g, 0), prawa = Ui.pion(g, 0);
+        if (wszystko) {
+            TextView ok = Ui.tekst(g, "✓  Wszystko włączone", 30, 0xFF3DBE87, Ui.J500);
+            lewa.addView(ok, Ui.lpM(Ui.WRAP, Ui.WRAP, 0, 24, 0, 0));
+            instrukcja(lewa, "Stuknij „Dalej” w prawym dolnym rogu.");
+        } else {
+            instrukcja(lewa,
+                    "Stuknij „Włącz” przy czerwonym ✕.",
+                    "Na liście stuknij „X5 System”.",
+                    "Włącz przełącznik („Zezwól” / „OK”).",
+                    "Wróć strzałką „◁” – będzie zielony ✓. Tak samo przy każdym ✕.");
+        }
+        r.addView(lewa, Ui.lp(600, Ui.WRAP));
+        LinearLayout stare = tresc;
+        tresc = prawa;
+        wiersz("Przyciski na kierownicy", "Ułatwienia dostępu", dost, () -> otworz(Settings.ACTION_ACCESSIBILITY_SETTINGS, false));
+        wiersz("Muzyka – co gra", "Dostęp do powiadomień", pow, () -> otworz(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS, false));
+        wiersz("Przycisk powrotu „X5”", "Wyświetlanie nad innymi", nak, () -> otworz(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, true));
+        wiersz("Telefon i kontakty", "okienko „Zezwól” – tylko liczby", tel, this::zapytajTelefon);
+        tresc = stare;
+        r.addView(prawa, Ui.lpW(0, Ui.WRAP, 1));
+        tresc.addView(r, Ui.lpM(Ui.MATCH, Ui.WRAP, 0, 4, 0, 0));
+        przycisk(dol, wszystko ? "Dalej" : "Dalej – bez reszty", true, () -> {
             g.dopiszDiag("ZGODY: dostępność=" + Klawisze.dziala + ", powiadomienia=" + Sluchacz.polaczony + ", nakładka=" + Settings.canDrawOverlays(g)
                     + ", telefon=" + (g.checkSelfPermission(Manifest.permission.READ_PHONE_STATE) == PackageManager.PERMISSION_GRANTED));
             dalej(K_AUTO);
@@ -283,9 +382,11 @@ final class TestWAucie {
 
     private void krokAuto() {
         tytul("Sprawdzam radio");
-        opis("Nic nie rób – potrwa to około minuty. Potem test sam przejdzie dalej.", 24);
+        TextView t = Ui.tekst(g, "Czekaj – nic nie dotykaj", 34, g.m.txt, Ui.J500);
+        tresc.addView(t, Ui.lpM(Ui.MATCH, Ui.WRAP, 0, 40, 0, 0));
+        opis("X5 System sprawdza teraz radio sam. Gdy skończy, sam przejdzie do następnego kroku.", 24);
         tvCzas = Ui.tekst(g, "", 30, g.m.akcent, Ui.J400);
-        tresc.addView(tvCzas, Ui.lpM(Ui.WRAP, Ui.WRAP, 0, 30, 0, 0));
+        tresc.addView(tvCzas, Ui.lpM(Ui.WRAP, Ui.WRAP, 0, 26, 0, 0));
         if (autoGotowe) { tvCzas.setText("✓ Gotowe"); przycisk(dol, "Dalej", true, () -> dalej(K_KIEROWNICA)); return; }
         if (!autoTrwa) {
             autoTrwa = true;
@@ -299,25 +400,33 @@ final class TestWAucie {
         Motyw m = g.m;
         tytul("Przyciski na kierownicy");
         if (klawNr < PRZYCISKI.length) {
-            LinearLayout r = Ui.poziom(g, 16);
+            LinearLayout r = Ui.poziom(g, 18);
             r.setGravity(Gravity.CENTER_VERTICAL);
-            r.addView(Ui.tekst(g, "Naciśnij raz:", 28, m.sub, Ui.J400));
-            r.addView(Ui.tekst(g, PRZYCISKI[klawNr][1], 40, m.akcent, Ui.J500));
-            tresc.addView(r, Ui.lpM(Ui.MATCH, Ui.WRAP, 0, 22, 0, 8));
-            if (!Klawisze.dziala) opis("(Przyciski na kierownicy w zgodach są wyłączone – test zadziała, ale radio może przy tym coś otworzyć. X5 System wtedy sam wróci.)", 18);
-        } else opis("✓ Zapamiętane. Od teraz te przyciski działają w X5 System tak, jak w Ustawieniach → Kierownica.", 22);
-        LinearLayout lista = Ui.pion(g, 0);
+            r.setPadding(26, 14, 26, 14);
+            r.setBackground(Ui.pelne(m.akcentA(0x1F), 16, m.akcent, 2));
+            r.addView(Ui.tekst(g, "Naciśnij teraz na kierownicy:", 25, m.sub, Ui.J400));
+            r.addView(Ui.tekst(g, PRZYCISKI[klawNr][1], 38, m.akcent, Ui.J600));
+            tresc.addView(r, Ui.lpM(Ui.MATCH, Ui.WRAP, 0, 20, 0, 6));
+            uwaga("Naciśnij raz i puść – przy przycisku pojawi się zielony ✓. Nic się nie zmienia? Stuknij „Ten przycisk nie działa”.");
+        } else {
+            TextView ok = Ui.tekst(g, "✓  Gotowe – przyciski zapamiętane", 30, 0xFF3DBE87, Ui.J500);
+            tresc.addView(ok, Ui.lpM(Ui.WRAP, Ui.WRAP, 0, 22, 0, 0));
+            uwaga("Stuknij „Dalej” w prawym dolnym rogu. Jeśli coś poszło nie tak – „Jeszcze raz”.");
+        }
+        LinearLayout lista = Ui.pion(g, 0), kol2 = Ui.pion(g, 0), kolumny = Ui.poziom(g, 40);
+        kolumny.addView(lista, Ui.lpW(0, Ui.WRAP, 1));
+        kolumny.addView(kol2, Ui.lpW(0, Ui.WRAP, 1));
         for (int i = 0; i < PRZYCISKI.length; i++) {
             LinearLayout w = Ui.poziom(g, 0);
             boolean teraz = i == klawNr;
-            w.addView(Ui.tekst(g, PRZYCISKI[i][1], 21, teraz ? m.txt : m.sub, teraz ? Ui.J500 : Ui.J400), Ui.lp(360, Ui.WRAP));
-            String st = i < klawNr ? (klawOpis[i] == null ? "— pominięty" : "✓  " + klawOpis[i]) : teraz ? "← teraz" : "";
+            w.addView(Ui.tekst(g, PRZYCISKI[i][1], 21, teraz ? m.txt : m.sub, teraz ? Ui.J500 : Ui.J400), Ui.lp(270, Ui.WRAP));
+            String st = i < klawNr ? (klawOpis[i] == null ? "— nie działa" : "✓  działa") : teraz ? "← teraz" : "";
             w.addView(Ui.tekst(g, st, 21, i < klawNr && klawOpis[i] != null ? 0xFF3DBE87 : teraz ? m.akcent : m.dim, Ui.J400));
-            lista.addView(w, Ui.lp(Ui.MATCH, 40));
+            (i < 3 ? lista : kol2).addView(w, Ui.lp(Ui.MATCH, 38));
         }
-        tresc.addView(lista, Ui.lpM(Ui.MATCH, Ui.WRAP, 0, 14, 0, 0));
+        tresc.addView(kolumny, Ui.lpM(Ui.MATCH, Ui.WRAP, 0, 14, 0, 0));
         if (klawNr < PRZYCISKI.length) {
-            przycisk(dol, "Nic się nie dzieje – pomiń", false, () -> {
+            przycisk(dol, "Ten przycisk nie działa", false, () -> {
                 g.dopiszDiag("KIEROWNICA " + PRZYCISKI[klawNr][0] + " → brak sygnału (pominięty)");
                 klawOpis[klawNr] = null; klawKody[klawNr] = 0; klawNr++;
                 if (klawNr == PRZYCISKI.length) zapiszKlawisze();
@@ -349,15 +458,21 @@ final class TestWAucie {
     private void krokFm() {
         tytul("Radio FM");
         if (etap == 0) {
-            opis("Stuknij przycisk – włączy się radio. Nic nie rób: po 6 sekundach X5 System wróci sam.", 24);
+            instrukcja(
+                    "Stuknij „Włącz radio FM” w prawym dolnym rogu.",
+                    "Otworzy się radio. Nic nie dotykaj.",
+                    "Po 6 sekundach X5 System sam tu wróci.");
+            przycisk(dol, "Pomiń", false, () -> dalej(K_DAB));
             przycisk(dol, "Włącz radio FM", true, () -> otworzIWroc("RADIO FM", () -> {
                 if (!g.uruchomCicho(Odtwarzacz.P_FM)) g.dopiszDiag("RADIO FM: nie da się uruchomić");
             }, 6000));
-            przycisk(dol, "Pomiń", false, () -> dalej(K_DAB));
         } else if (etap == 1) {
-            opis("Czekaj… X5 System zaraz wróci.", 24);
+            czekaj("Włączam radio FM.");
         } else {
-            opis("Słuchaj radia. Stuknij przycisk, posłuchaj i odpowiedz.   X5 System widzi teraz: " + coWidac(), 20);
+            instrukcja(
+                    "Stuknij „Następna stacja – sposób 1” i posłuchaj chwilę.",
+                    "Obok zaznacz, czy stacja się zmieniła: „Tak” albo „Nie”.",
+                    "To samo zrób w drugim wierszu (sposób 2).");
             sprawdzStacje("Następna stacja – sposób 1", "Radio FM – sposób 1 (polecenie dla radia)",
                     () -> g.dopiszDiag("RADIO FM sposób 1: " + DiagDodatki.radio(g, "com.imotor.radio.ACITON_NEXT_STATION")));
             sprawdzStacje("Następna stacja – sposób 2", "Radio FM – sposób 2 (przez odtwarzacz)",
@@ -368,43 +483,40 @@ final class TestWAucie {
 
     /** Wiersz: [przycisk]  Zmieniła się?  [Tak] [Nie] */
     private void sprawdzStacje(String guzik, String klucz, Runnable akcja) {
-        Motyw m = g.m;
         LinearLayout r = Ui.poziom(g, 14);
         r.setGravity(Gravity.CENTER_VERTICAL);
         przycisk(r, guzik, false, () -> { akcja.run(); odp.put(klucz + " – stuknięto", "tak"); });
-        r.addView(Ui.tekst(g, "Stacja się zmieniła?", 21, m.txt, Ui.J400), Ui.lpM(Ui.WRAP, Ui.WRAP, 18, 0, 4, 0));
+        r.addView(Ui.tekst(g, "Zmieniła się?", 22, g.m.txt, Ui.J500), Ui.lpM(Ui.WRAP, Ui.WRAP, 22, 0, 6, 0));
         String wybrana = odp.get(klucz);
-        for (String o : new String[] { "Tak", "Nie" }) {
-            boolean akt = o.equals(wybrana);
-            TextView c = Ui.tekst(g, (akt ? "✓  " : "") + o, 20, akt ? m.txt : m.sub, akt ? Ui.J500 : Ui.J400);
-            c.setGravity(Gravity.CENTER); c.setPadding(26, 0, 26, 0);
-            c.setBackground(akt ? Ui.pelne(m.akcentA(0x2E), 26, m.akcent, 2) : Ui.pelne(0, 26, m.ciemny ? 0x33FFFFFF : 0x2E000000, 1));
-            c.setOnClickListener(v -> { odp.put(klucz, o); g.dopiszDiag("ODPOWIEDŹ – " + klucz + ": " + o); g.zbuduj(); });
-            r.addView(c, Ui.lp(Ui.WRAP, 56));
-        }
-        tresc.addView(r, Ui.lpM(Ui.MATCH, Ui.WRAP, 0, 22, 0, 0));
+        for (String o : new String[] { "Tak", "Nie" }) r.addView(odpowiedz(klucz, o, wybrana), Ui.lp(Ui.WRAP, 62));
+        tresc.addView(r, Ui.lpM(Ui.MATCH, Ui.WRAP, 0, 20, 0, 0));
     }
 
-    private void krokAplikacja(String nazwa, String pkg, String instrukcja, String guzik, String pytanieTxt, int nastepny, long ms) {
+    private void krokAplikacja(String nazwa, String pkg, String[] kroki, String guzik, String pytanieTxt, int nastepny, long ms) {
         tytul(nazwa);
         if (etap == 0) {
-            opis(instrukcja, 24);
+            instrukcja(kroki);
+            przycisk(dol, "Pomiń", false, () -> dalej(nastepny));
             przycisk(dol, guzik, true, () -> otworzIWroc(nazwa.toUpperCase(), () -> {
                 if (!g.uruchomCicho(pkg)) g.dopiszDiag(nazwa + ": nie da się uruchomić " + pkg);
             }, ms));
-            przycisk(dol, "Pomiń", false, () -> dalej(nastepny));
         } else if (etap == 1) {
-            opis("Czekaj… X5 System zaraz wróci.", 24);
+            czekaj("Przełączam: " + nazwa + ".");
         } else {
-            opis("X5 System widzi teraz: " + coWidac(), 20);
             pytanie(nazwa, pytanieTxt, "Tak", "Nie", "Nie wiem");
+            uwaga("Zaznacz odpowiedź, potem stuknij „Dalej”.   (X5 System widzi teraz: " + coWidac() + ")");
             przycisk(dol, "Dalej", true, () -> { odp.put(nazwa + " – X5 widział", coWidac()); dalej(nastepny); });
         }
     }
 
     private void krokCan() {
         tytul("Drzwi i światła");
-        opis("Zrób po kolei, spokojnie:\n1.  Otwórz i zamknij drzwi kierowcy.\n2.  Włącz i wyłącz światła mijania.\n3.  Wciśnij i puść hamulec.\n\nPotem stuknij „Zrobione”.", 24);
+        instrukcja(
+                "Otwórz i zamknij drzwi kierowcy.",
+                "Włącz i wyłącz światła mijania.",
+                "Wciśnij i puść hamulec.",
+                "Stuknij „Zrobione” w prawym dolnym rogu.");
+        uwaga("Radio może przy tym nic nie pokazać – to normalne. X5 System tylko nasłuchuje, co auto wysyła.");
         przycisk(dol, "Pomiń", false, () -> { odp.put("Drzwi i światła", "pominięte"); dalej(K_KONIEC); });
         przycisk(dol, "Zrobione", true, () -> { odp.put("Drzwi i światła", "zrobione"); g.dopiszDiag("DRZWI/ŚWIATŁA: koniec"); dalej(K_KONIEC); });
     }
@@ -416,14 +528,22 @@ final class TestWAucie {
         String pkg = g.nawiPakiet();
         String nazwa = pkg.isEmpty() ? "" : g.nazwaAplikacji(pkg);
         if (pkg.isEmpty()) {
-            opis("Na radiu nie ma aplikacji do nawigacji. Zainstaluj OsmAnd (przycisk niżej otworzy Sklep Play), potem wróć do testu.", 24);
+            opis("Na radiu nie ma jeszcze nawigacji OsmAnd.", 25);
+            instrukcja(
+                    "Stuknij „Zainstaluj OsmAnd” – otworzy się Sklep Play.",
+                    "W Sklepie stuknij „Zainstaluj” i poczekaj do końca.",
+                    "Wróć do X5 System (okrągły „X5” albo ikona X5 System) – ten ekran sam się zmieni.");
             przycisk(dol, "Pomiń", false, () -> { odp.put("Nawigacja", "brak aplikacji"); dalej(K_CAN); });
             przycisk(dol, "Zainstaluj OsmAnd", true, () -> g.sklep("net.osmand"));
             return;
         }
         if (etap == 0) {
-            opis("Stuknij przycisk – otworzy się " + nazwa + ". Wpisz dowolny cel (np. „Zamek Lublin”) i włącz prowadzenie. "
-                    + "Nic więcej nie rób: X5 System sam wróci, gdy nawigacja zacznie prowadzić.", 24);
+            instrukcja(
+                    "Stuknij „Otwórz " + nazwa + "” w prawym dolnym rogu.",
+                    "W nawigacji wyszukaj dowolny cel, np. Zamek Lublin.",
+                    "Wybierz wynik i włącz prowadzenie (jak zawsze: trasa → start).",
+                    "Nic więcej nie rób – gdy nawigacja zacznie prowadzić, X5 System sam tu wróci.");
+            uwaga("Jeśli po 3 minutach dalej jesteś w nawigacji, stuknij okrągły przycisk „X5”.");
             przycisk(dol, "Pomiń", false, () -> { odp.put("Nawigacja", "pominięta"); dalej(K_CAN); });
             przycisk(dol, "Otwórz " + nazwa, true, () -> {
                 etap = 1;
@@ -434,16 +554,16 @@ final class TestWAucie {
                 g.zbuduj();
             });
         } else if (etap == 1) {
-            opis("Ustaw cel w nawigacji i włącz prowadzenie – X5 System wróci sam.", 24);
+            opis("Ustaw cel w nawigacji i włącz prowadzenie – X5 System wróci sam. Jeśli wróciłeś tu ręcznie, stuknij przycisk w prawym dolnym rogu.", 24);
             przycisk(dol, "Wróciłem ręcznie – dalej", true, () -> { etap = 2; g.zbuduj(); });
         } else {
             String[] n = Sluchacz.nawigacja;
             if (n == null) {
                 opis("X5 System nie dostał z nawigacji żadnych wskazówek (" + nazwa + " ich nie wysyła albo prowadzenie się nie zaczęło).", 22);
             } else {
-                opis("Tak X5 System pokaże to na Starcie, w kafelku mapy:", 22);
+                opis("Tak będzie to widać na Starcie, w kafelku mapy:", 22);
                 LinearLayout pod = Ui.pion(g, 6);
-                pod.setPadding(22, 16, 22, 16);
+                pod.setPadding(22, 12, 22, 12);
                 pod.setBackground(Ui.pelne(m.nakladka, 14, m.ramka, 1));
                 LinearLayout r = Ui.poziom(g, 14);
                 r.setGravity(Gravity.CENTER_VERTICAL);
@@ -455,10 +575,11 @@ final class TestWAucie {
                 pod.addView(r);
                 if (!n[1].isEmpty()) pod.addView(Ui.tekst(g, n[1], 20, m.sub, Ui.J400));
                 if (!n[2].isEmpty()) pod.addView(Ui.tekst(g, n[2], 20, m.akcent, Ui.J400));
-                tresc.addView(pod, Ui.lpM(Ui.WRAP, Ui.WRAP, 0, 12, 0, 0));
+                tresc.addView(pod, Ui.lpM(Ui.WRAP, Ui.WRAP, 0, 10, 0, 0));
             }
-            pytanie("Nawigacja – zgadza się z aplikacją", "Czy to zgadza się z tym, co pokazywała nawigacja?", "Tak", "Nie", "Nic nie było");
-            opis("Po teście zakończ prowadzenie: stuknij mapę na Starcie → w nawigacji „Zakończ”.", 18);
+            pytanie("Nawigacja – zgadza się z aplikacją", "Zgadza się z tym, co pokazywała nawigacja?", "Tak", "Nie", "Nic nie było");
+            ((LinearLayout.LayoutParams) tresc.getChildAt(tresc.getChildCount() - 2).getLayoutParams()).topMargin = 16;
+            uwaga("Po teście zakończ prowadzenie: stuknij mapę na Starcie, potem w nawigacji „Zakończ”.");
             przycisk(dol, "Dalej", true, () -> dalej(K_CAN));
         }
     }
@@ -486,26 +607,25 @@ final class TestWAucie {
 
     private void krokKoniec() {
         Motyw m = g.m;
-        tytul("Gotowe – raport");
-        LinearLayout r = Ui.poziom(g, 36);
+        tytul("Gotowe – wyślij mi raport");
+        LinearLayout r = Ui.poziom(g, 40);
         r.setGravity(Gravity.TOP);
         String ip = Serwer.adres();
         ImageView qr = new ImageView(g);
-        if (ip != null) qr.setImageBitmap(g.kodQR("http://" + ip + ":" + Serwer.PORT + "/", 300));
-        r.addView(qr, Ui.lp(300, 300));
-        LinearLayout k = Ui.pion(g, 14);
-        String[] kroki = ip == null
-                ? new String[] { "Radio nie ma Wi-Fi – połącz je z hotspotem iPhone'a i wejdź tu jeszcze raz (Ustawienia → Diagnostyka → Pokaż kod)." }
-                : new String[] { "1.  Zeskanuj kod aparatem iPhone'a.", "2.  Otworzy się strona „X5 System " + BuildConfig.VERSION_NAME + "” – stuknij „Pobierz raport”.",
-                        "3.  Plik x5-diagnostyka.txt wyślij do Claude w czacie.", "Kod znajdziesz też później: Ustawienia → Diagnostyka." };
-        for (String s : kroki) {
-            TextView t = Ui.tekst(g, s, 23, m.sub, Ui.J400);
-            t.setSingleLine(false);
-            k.addView(t, Ui.lp(Ui.MATCH, Ui.WRAP));
-        }
+        if (ip != null) qr.setImageBitmap(g.kodQR("http://" + ip + ":" + Serwer.PORT + "/", 320));
+        r.addView(qr, Ui.lpM(320, 320, 0, 22, 0, 0));
+        LinearLayout k = Ui.pion(g, 0);
+        if (ip == null) instrukcja(k,
+                "Radio nie ma internetu z iPhone'a – włącz w iPhonie „Hotspot”.",
+                "Potem wejdź tu: Ustawienia → Diagnostyka → „Pokaż kod do pobrania raportu”.");
+        else instrukcja(k,
+                "Na iPhonie otwórz „Aparat” i nakieruj go na kod obok.",
+                "Stuknij żółty napis z adresem, który pojawi się w aparacie.",
+                "Na stronie stuknij „Pobierz raport”, potem „Pobierz”.",
+                "W czacie z Claude stuknij „+” → „Pliki” → „Pobrane” → x5-diagnostyka.txt i wyślij.");
         if (Serwer.blad != null) k.addView(Ui.tekst(g, "Strona w radiu nie działa: " + Serwer.blad, 20, 0xFFFF6B5A, Ui.J400));
         r.addView(k, Ui.lpW(0, Ui.WRAP, 1));
-        tresc.addView(r, Ui.lpM(Ui.MATCH, Ui.WRAP, 0, 20, 0, 0));
+        tresc.addView(r, Ui.lpM(Ui.MATCH, Ui.WRAP, 0, 4, 0, 0));
         przycisk(dol, "Zakończ", true, () -> g.koniecTestu("diagnostyka"));
     }
 }

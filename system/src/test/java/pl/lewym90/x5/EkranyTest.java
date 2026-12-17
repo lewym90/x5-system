@@ -99,6 +99,12 @@ public class EkranyTest {
             if (k == 9) { wywolaj(a, "zlozRaport", "test"); }
             wywolaj(a, "zbuduj"); ShadowLooper.idleMainLooper();
             zapisz(a, String.format("test-%02d-%s", k, nazwy[k]));
+            if (k == 4) {
+                ustaw(t, "etap", 1); ustaw(t, "czekamDo", System.currentTimeMillis() + 4000L);
+                wywolaj(a, "zbuduj"); ShadowLooper.idleMainLooper();
+                zapisz(a, "test-04-fm-czekaj");
+                ustaw(t, "czekamDo", 0L);
+            }
             if (k >= 4 && k <= 7) {
                 if (k == 7) { Sluchacz.nawigacja = Sluchacz.rozbierz("300 m • Skręć w prawo", "ul. Lipowa 1,2 km\n12 km • 15 min • 14:32", "", "net.osmand"); }
                 ustaw(t, "etap", 2);

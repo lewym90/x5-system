@@ -91,7 +91,7 @@ final class Serwer {
                 + "<body style='font-family:-apple-system,sans-serif;background:#0b0b0d;color:#eee;padding:22px;line-height:1.4'>"
                 + "<h2 style='color:#ff9a2e;margin-top:0'>X5 System " + BuildConfig.VERSION_NAME + "</h2>" + komunikat
                 + (r.isEmpty() ? "" : "<h3>Raport z testu</h3><p><a href='/raport.txt' style='display:inline-block;background:#ff9a2e;color:#111;padding:16px 26px;border-radius:12px;text-decoration:none;font-size:20px'>Pobierz raport</a></p>"
-                    + "<p style='color:#aaa'>Po pobraniu: stuknij ikonę pobierania w Safari → plik <b>x5-diagnostyka.txt</b> → udostępnij → Claude (albo w czacie z Claude: spinacz → Pliki).</p>")
+                    + "<p style='color:#aaa'>1. Stuknij <b>Pobierz raport</b>, potem <b>Pobierz</b>.<br>2. W czacie z Claude stuknij <b>+</b> → <b>Pliki</b> → <b>Pobrane</b> → <b>x5-diagnostyka.txt</b> i wyślij.</p>")
                 + "<h3>Kalendarz</h3><p style='color:#aaa'>Wklej adres kalendarza (ten, który dostałeś w czacie od Claude – zaczyna się od https:// i ma w środku /widget/).</p>"
                 + "<form method=post action='/kalendarz'><textarea name=url rows=4 style='width:100%;font-size:16px;border-radius:10px;padding:10px' placeholder='https://…/widget/…'></textarea>"
                 + "<p><button style='background:#ff9a2e;color:#111;border:0;padding:14px 22px;border-radius:12px;font-size:18px'>Zapisz w radiu</button></p></form>"
