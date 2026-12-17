@@ -1,5 +1,7 @@
 # X5 System
 
+## ⬇️ [POBIERZ X5 ZWIAD (stuknij tutaj)](https://github.com/lewym90/x5-system/raw/main/pobierz/x5-zwiad.apk)
+
 Własny system na ekran radia z Androidem w BMW X5 (E53). Na razie jest tu pierwszy krok:
 
 ## X5 Zwiad – aplikacja diagnostyczna
