@@ -43,10 +43,22 @@ final class Motyw {
 
     int akcentA(int alfa) { return (akcent & 0x00FFFFFF) | (alfa << 24); }
 
-    String plikTla() { return "tla/pas-" + tlo + "-" + KOLORY[kolor] + ".jpg"; }
+    /** W jasnym motywie – jasna wersja zdjęcia (obiekt na jasnym tle), w ciemnym – oryginał. */
+    String plikTla() { return "tla/pas-" + tlo + "-" + KOLORY[kolor] + (ciemny ? "" : "-jasny") + ".jpg"; }
     boolean tloZdjecie() { return !tlo.equals("niebo"); }
 
     static SharedPreferences prefs(Context c) { return c.getSharedPreferences("x5", Context.MODE_PRIVATE); }
+
+    // przybliżony wschód i zachód słońca w Polsce (czas lokalny, godziny) – zanim przyjdzie pogoda
+    private static final double[] WSCHOD = { 7.6, 7.0, 6.1, 6.0, 5.1, 4.4, 4.5, 5.2, 6.0, 6.9, 6.8, 7.5 };
+    private static final double[] ZACHOD = { 15.9, 16.8, 17.7, 19.5, 20.3, 21.0, 21.0, 20.3, 19.2, 18.0, 16.1, 15.5 };
+
+    static boolean nocZegar() {
+        java.util.Calendar k = java.util.Calendar.getInstance();
+        int mc = k.get(java.util.Calendar.MONTH);
+        double g = k.get(java.util.Calendar.HOUR_OF_DAY) + k.get(java.util.Calendar.MINUTE) / 60.0;
+        return g < WSCHOD[mc] || g >= ZACHOD[mc];
+    }
 
     /** jestNoc: z pogody (wschód/zachód słońca) – null, gdy jeszcze nie wiadomo. */
     static Motyw wczytaj(Context c, Boolean jestNoc) {
@@ -60,7 +72,7 @@ final class Motyw {
         else if (tryb.equals("ciemny")) ciemny = true;
         else {
             if (jestNoc != null) ciemny = jestNoc;
-            else { int h = java.util.Calendar.getInstance().get(java.util.Calendar.HOUR_OF_DAY); ciemny = h < 7 || h >= 16; }
+            else ciemny = nocZegar();
         }
         return new Motyw(tryb, kolor, tlo, ciemny);
     }

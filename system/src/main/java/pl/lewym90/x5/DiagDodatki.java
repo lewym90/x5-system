@@ -263,7 +263,33 @@ final class DiagDodatki {
                     .append(" okładka=").append(md.getBitmap(MediaMetadata.METADATA_KEY_ALBUM_ART) != null || md.getBitmap(MediaMetadata.METADATA_KEY_ART) != null)
                     .append(" pola=").append(md.keySet());
         } else s.append(" (bez opisu)");
+        try {
+            if (k.getQueueTitle() != null) s.append(" kolejka=„").append(k.getQueueTitle()).append('”');
+            if (Diagnostyka.producent(k.getPackageName()) && !k.getPackageName().equals("com.android.bluetooth")) {
+                s.append(paczka(" dodatki=", k.getExtras()));
+                if (st != null) {
+                    s.append(paczka(" dodatkiStanu=", st.getExtras()));
+                    if (!st.getCustomActions().isEmpty()) {
+                        s.append(" własneAkcje=[");
+                        for (PlaybackState.CustomAction a : st.getCustomActions()) s.append(a.getAction()).append(' ');
+                        s.append(']');
+                    }
+                }
+                if (md != null) for (String key : md.keySet()) {
+                    CharSequence t = md.getText(key);
+                    if (t != null) s.append(' ').append(key.replace("android.media.metadata.", "")).append("=„").append(t).append('”');
+                    else if (key.contains("DURATION") || key.contains("NUM") || key.contains("YEAR")) s.append(' ').append(key.replace("android.media.metadata.", "")).append('=').append(md.getLong(key));
+                }
+            }
+        } catch (Throwable ignored) { }
         return s.toString();
+    }
+
+    private static String paczka(String nazwa, android.os.Bundle b) {
+        if (b == null || b.isEmpty()) return "";
+        StringBuilder s = new StringBuilder(nazwa).append('{');
+        for (String key : b.keySet()) { Object o = b.get(key); s.append(key).append('=').append(o instanceof android.graphics.Bitmap ? "[obraz]" : String.valueOf(o)).append("; "); }
+        return s.append('}').toString();
     }
 
     /** Nasłuch zmian odtwarzaczy (np. zmiana stacji radia) i satelitów. Zwraca obiekt do zatrzymania. */

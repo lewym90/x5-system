@@ -65,37 +65,73 @@ public class EkranyTest {
             ShadowLooper.idleMainLooper();
             zapisz(a, s[0] + (s[1].isEmpty() ? "" : "-" + s[1]));
         }
-        // motyw jasny + niebo, kolor błękit
-        a.getSharedPreferences("x5", 0).edit().putString("tryb", "jasny").putString("tlo", "niebo").putInt("kolor", 2).commit();
-        wywolaj(a, "pokaz", "start"); ShadowLooper.idleMainLooper(); zapisz(a, "start-jasny-niebo");
-        a.getSharedPreferences("x5", 0).edit().putString("tlo", "bmw").commit();
-        wywolaj(a, "pokaz", "start"); ShadowLooper.idleMainLooper(); zapisz(a, "start-jasny-bmw");
+        // motyw jasny: wszystkie tła pasa; niebo w nocy (motyw jasny wybrany ręcznie)
+        for (String tlo : new String[] { "niebo", "bmw", "x5", "droga" }) {
+            a.getSharedPreferences("x5", 0).edit().putString("tryb", "jasny").putString("tlo", tlo).putInt("kolor", tlo.equals("x5") ? 2 : 1).commit();
+            wywolaj(a, "pokaz", "start"); ShadowLooper.idleMainLooper(); zapisz(a, "start-jasny-" + tlo);
+        }
+        // dzień: niebo jasne nawet w ciemnym motywie
+        p.wschod = System.currentTimeMillis() - 3600_000L * 3; p.zachod = System.currentTimeMillis() + 3600_000L * 3;
+        a.getSharedPreferences("x5", 0).edit().putString("tryb", "ciemny").putString("tlo", "niebo").putInt("kolor", 1).commit();
+        wywolaj(a, "pokaz", "start"); ShadowLooper.idleMainLooper(); zapisz(a, "start-ciemny-niebo-dzien");
+        a.getSharedPreferences("x5", 0).edit().putString("tryb", "jasny").putString("tlo", "bmw").commit();
+        wywolaj(a, "pokaz", "muzyka"); ShadowLooper.idleMainLooper(); zapisz(a, "muzyka-jasny");
         a.getSharedPreferences("x5", 0).edit().putString("tryb", "ciemny").putString("tlo", "x5").putInt("kolor", 4).commit();
         wywolaj(a, "pokaz", "ustawienia"); ShadowLooper.idleMainLooper(); zapisz(a, "ustawienia-szmaragd");
-        // diagnostyka: testy statyczne i nasłuch nie mogą się wysypać
+        a.getSharedPreferences("x5", 0).edit().putString("tryb", "auto").putString("tlo", "bmw").putInt("kolor", 1).commit();
+        p.wschod = System.currentTimeMillis() - 3600_000L * 30; p.zachod = System.currentTimeMillis() - 3600_000L * 25; // noc
+
+        // test w aucie – każdy krok
         DiagDodatki.pominDab = true;
+        wywolaj(a, "startTestu", 0);
+        ShadowLooper.idleMainLooper();
+        zapisz(a, "test-00-start");
+        Object t = a.getClass().getDeclaredField("test").get(a);
+        String[] nazwy = { "start", "zgody", "auto", "kierownica", "carplay", "fm", "dab", "bt", "can", "telefon", "koniec" };
+        for (int k = 1; k <= 10; k++) {
+            if (k == 2) continue;   // testy automatyczne – niżej osobno
+            ustaw(t, "krok", k); ustaw(t, "etap", 0);
+            if (k == 10) { wywolaj(a, "zlozRaport", "test"); }
+            wywolaj(a, "zbuduj"); ShadowLooper.idleMainLooper();
+            zapisz(a, String.format("test-%02d-%s", k, nazwy[k]));
+            if (k >= 4 && k <= 7) {
+                ustaw(t, "etap", 2);
+                wywolaj(a, "zbuduj"); ShadowLooper.idleMainLooper();
+                zapisz(a, String.format("test-%02d-%s-po", k, nazwy[k]));
+            }
+        }
+        // kierownica: dwa przyciski naciśnięte, trzeci w toku
+        ustaw(t, "krok", 3);
+        a.dispatchKeyEvent(new android.view.KeyEvent(1000, 1000, android.view.KeyEvent.ACTION_DOWN, 5, 0));
+        a.dispatchKeyEvent(new android.view.KeyEvent(1000, 1001, android.view.KeyEvent.ACTION_UP, 5, 0));
+        a.dispatchKeyEvent(new android.view.KeyEvent(2000, 2000, android.view.KeyEvent.ACTION_DOWN, 292, 0));
+        ShadowLooper.idleMainLooper();
+        zapisz(a, "test-03-kierownica-2");
+        wywolaj(a, "koniecTestu", "diagnostyka");
+        ShadowLooper.idleMainLooper();
+
+        // diagnostyka: testy statyczne i nasłuch nie mogą się wysypać
         final StringBuilder wynik = new StringBuilder();
-        Thread t = new Thread(() -> {
+        Thread th = new Thread(() -> {
             try {
                 wynik.append(DiagDodatki.statyczne(a.getApplicationContext(), q -> { }));
                 wynik.append(Diagnostyka.testy(a.getApplicationContext(), q -> { }));
             } catch (Throwable e) { wynik.append("WYJATEK ").append(android.util.Log.getStackTraceString(e)); }
         });
-        t.start();
-        while (t.isAlive()) { ShadowLooper.idleMainLooper(); Thread.sleep(50); }
+        th.start();
+        while (th.isAlive()) { ShadowLooper.idleMainLooper(); Thread.sleep(50); }
         new File("build/ekrany").mkdirs();
         try (FileOutputStream o = new FileOutputStream("build/ekrany/raport.txt")) { o.write(wynik.toString().getBytes("UTF-8")); }
         if (wynik.indexOf("WYJATEK") >= 0) throw new AssertionError(wynik.toString());
         ustaw(a, "raportDiag", wynik.toString());
-        ustaw(a, "sekcja", "diagnostyka");
-        wywolaj(a, "pokaz", "ustawienia");
         wywolaj(a, "startNasluchu");
         ShadowLooper.idleMainLooper();
-        wywolaj(a, "zbuduj");
-        ShadowLooper.idleMainLooper();
-        zapisz(a, "diagnostyka-nasluch");
         wywolaj(a, "zakonczNasluch");
+        wywolaj(a, "zlozRaport", "odpowiedzi testowe");
+        ustaw(a, "sekcja", "diagnostyka");
+        wywolaj(a, "pokaz", "ustawienia");
         ShadowLooper.idleMainLooper();
+        zapisz(a, "diagnostyka-po-tescie");
         c.pause().stop().destroy();
     }
 }

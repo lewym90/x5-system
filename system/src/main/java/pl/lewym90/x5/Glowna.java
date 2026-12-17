@@ -53,13 +53,19 @@ public class Glowna extends Activity {
 
     private static final Locale PL = new Locale("pl", "PL");
     private static final int W = 1280, H = 720;
-    private static final int KOD_GORA = KeyEvent.KEYCODE_CALL, KOD_DOL = 292, KOD_GLOS = KeyEvent.KEYCODE_MEDIA_NEXT;
-    private static final String P_MAPS = "com.google.android.apps.maps", P_CARPLAY = "com.carletter.car";
+    // kody przycisków kierownicy z testu 1.0 (▲ = CALL, ▼ = MEDIA_MODE, głosowy = MEDIA_NEXT); test w aucie może je nadpisać
+    static final int KOD_GORA = KeyEvent.KEYCODE_CALL, KOD_DOL = 292, KOD_GLOS = KeyEvent.KEYCODE_MEDIA_NEXT;
+    /** Dwa sposoby otwarcia CarPlay: ekran producenta „Połączenie telefoniczne → CarPlay” i aplikacja CarLetter. */
+    static final String[][] CARPLAY = { { "com.imotor.phoneconnect", "com.imotor.phoneconnect.Carplay" }, { "com.carletter.car", "com.carletter.car.ui.CarletterActivity" } };
 
-    private final Handler h = new Handler(Looper.getMainLooper());
-    private Motyw m;
-    private FrameLayout root, ekran;
-    private String biezacy = "start", sekcja = "wyglad";
+    final Handler h = new Handler(Looper.getMainLooper());
+    Motyw m;
+    FrameLayout root, ekran;
+    String biezacy = "start";
+    private String sekcja = "wyglad";
+    private boolean nocPasa;           // stan nieba na pasie, gdy był budowany ekran
+    TestWAucie test;                   // prowadzony test (null = nie trwa)
+    private boolean naWierzchu = false;
 
     // dane
     private Dane.Pogoda pogoda;
@@ -71,8 +77,8 @@ public class Glowna extends Activity {
     private long pogodaPobrana = 0, kalendarzPobrany = 0;
     private boolean pobieraPogode, pobieraKalendarz, pasJasny;
 
-    private Odtwarzacz odt;
-    private final Serwer serwer = new Serwer();
+    Odtwarzacz odt;
+    final Serwer serwer = new Serwer();
     private LocationManager lm;
 
     // widoki aktualizowane na bieżąco (null, gdy dany ekran nie jest pokazany)
@@ -81,20 +87,20 @@ public class Glowna extends Activity {
     private LinearLayout chip, boxKal;
     private MapaView mapa;
     private Widoki.Kompas kompas;
-    private LinearLayout manewr, eta;
+    private LinearLayout manewr, eta, chipCarPlay, chipyZrodel;
     private TextView tvManewr, tvManewrTekst, tvEta, tvPredkosc, tvGps;
     private ImageView ivOkladka, ivPlay;
     private TextView tvZrodlo, tvTytul, tvWyk, tvT1, tvT2;
     private Widoki.Pasek pasek;
-    private LinearLayout muzykaTresc, muzykaBrak;
+    private LinearLayout muzykaTresc, muzykaBrak, postep;
     private TextView tvBrakTytul, tvBrakOpis;
     private TextView tvLog;
     private ScrollView logScroll;
     private ImageView ivQr;
 
     // diagnostyka
-    private final StringBuilder diagLog = new StringBuilder();
-    private volatile String raportDiag = "";
+    final StringBuilder diagLog = new StringBuilder();
+    volatile String raportDiag = "";
     private BroadcastReceiver nasluch;
     private Runnable nasluchZywy;
     private long nasluchDo = 0;
@@ -133,7 +139,11 @@ public class Glowna extends Activity {
 
     @Override protected void onResume() {
         super.onResume();
+        naWierzchu = true;
         pelnyEkran();
+        Klawisze.przechwyt = this::obsluzKlawisz;
+        if (test != null) test.wrocono();
+        if (biezacy.equals("test") || biezacy.equals("ustawienia")) zbuduj();
         odt.start(() -> h.post(this::odswiezMuzyke));
         startLokalizacji();
         h.removeCallbacks(tik); h.post(tik);
@@ -143,14 +153,16 @@ public class Glowna extends Activity {
 
     @Override protected void onPause() {
         super.onPause();
+        naWierzchu = false;
+        Klawisze.przechwyt = null;
         h.removeCallbacks(tik);
-        odt.stop();
         if (lm != null) try { lm.removeUpdates(lokalizacja); } catch (Throwable ignored) { }
     }
 
     @Override protected void onDestroy() {
         super.onDestroy();
         serwer.stop();
+        odt.stop();
         Sluchacz.zmiana = null;
         zakonczNasluch();
     }
@@ -159,10 +171,11 @@ public class Glowna extends Activity {
 
     @Override public void onRequestPermissionsResult(int kod, String[] u, int[] w) {
         if (kod == 1) startLokalizacji();
-        if (kod == 2) uruchomTesty();
+        if (kod == 2 && test != null) test.zgodyTelefonu();
     }
 
     @Override public void onBackPressed() {
+        if (biezacy.equals("test") && test != null) { test.przerwij(); return; }
         if (!biezacy.equals("start")) { pokaz("start"); return; }
         // na Starcie przycisk Wstecz nic nie robi – to jest ekran główny
     }
@@ -192,12 +205,13 @@ public class Glowna extends Activity {
                 ostatniaMinuta = minuta;
                 odswiezZegar();
                 if (m != null && m.tryb.equals("auto") && pogoda != null && pogoda.noc(t) != m.ciemny) { zbuduj(); }
+                else if (m != null && biezacy.equals("start") && !m.tloZdjecie() && nocTeraz() != nocPasa) { zbuduj(); }
                 if (t - pogodaPobrana > 15 * 60_000L) pobierzPogode();
                 if (t - kalendarzPobrany > 5 * 60_000L) pobierzKalendarz(); else odswiezKalendarz();
                 if (Sluchacz.nawigacja != null && t - Sluchacz.nawigacjaCzas > 10 * 60_000L) { Sluchacz.nawigacja = null; odswiezNawigacje(); }
             }
             odswiezPostep();
-            if (nasluchDo > 0 && t > nasluchDo) { zakonczNasluch(); if (biezacy.equals("ustawienia")) zbuduj(); }
+            if (test != null) test.tik();
             h.postDelayed(this, 1000 - (t % 1000) + 5);
         }
     };
@@ -211,19 +225,24 @@ public class Glowna extends Activity {
     }
 
     // ================================================================== budowa ekranów
-    private void pokaz(String co) { biezacy = co; zbuduj(); }
+    void pokaz(String co) { biezacy = co; zbuduj(); }
 
-    private void zbuduj() {
+    /** Czy jest noc – ze wschodu i zachodu słońca (pogoda), a zanim przyjdzie – z kalendarza. Niezależne od motywu. */
+    boolean nocTeraz() { return pogoda != null && pogoda.wschod > 0 ? pogoda.noc(System.currentTimeMillis()) : Motyw.nocZegar(); }
+
+    void zbuduj() {
         m = Motyw.wczytaj(this, pogoda == null ? null : pogoda.noc(System.currentTimeMillis()));
+        nocPasa = nocTeraz();
         root.setBackgroundColor(m.bg);
         ekran.setBackgroundColor(m.bg);
         ekran.removeAllViews();
         tvZegar = tvData = tvTemp = tvMiasto = tvStatus = tvL2 = tvL3 = tvZegarMaly = null;
         ivPogoda = ivStatus = ivL2 = null; chip = boxKal = null; mapa = null; kompas = null; manewr = eta = null;
         tvManewr = tvManewrTekst = tvEta = tvPredkosc = tvGps = null;
-        ivOkladka = ivPlay = null; tvZrodlo = tvTytul = tvWyk = tvT1 = tvT2 = null; pasek = null; muzykaTresc = muzykaBrak = null;
-        tvBrakTytul = tvBrakOpis = null; tvLog = null; logScroll = null; ivQr = null;
+        ivOkladka = ivPlay = null; tvZrodlo = tvTytul = tvWyk = tvT1 = tvT2 = null; pasek = null; muzykaTresc = muzykaBrak = postep = null;
+        tvBrakTytul = tvBrakOpis = null; tvLog = null; logScroll = null; ivQr = null; chipCarPlay = null; chipyZrodel = null;
         switch (biezacy) {
+            case "test": if (test != null) { test.buduj(); break; } biezacy = "start"; ekranStart(); break;
             case "muzyka": ekranMuzyka(); break;
             case "aplikacje": ekranAplikacje(); break;
             case "ustawienia": ekranUstawienia(); break;
@@ -235,29 +254,28 @@ public class Glowna extends Activity {
     // ------------------------------------------------------------------ START
     private void ekranStart() {
         boolean zdjecie = m.tloZdjecie();
-        boolean pasCiemny = zdjecie || m.ciemny;
+        // zdjęcie: jasne w jasnym motywie, ciemne w ciemnym; żywe niebo: zawsze według prawdziwej pory dnia
+        boolean pasCiemny = zdjecie ? m.ciemny : nocPasa;
         pasJasny = !pasCiemny;
-        int bTxt = pasCiemny ? 0xFFEEE8E2 : m.txt, bSub = pasCiemny ? 0xFFD0C8C0 : m.sub, bDim = pasCiemny ? 0xFFB3AAA1 : m.dim;
-        int wysPasa = (!m.ciemny && zdjecie) ? 196 : 210;
+        int bTxt = pasCiemny ? 0xFFEEE8E2 : 0xFF1A1C20, bSub = pasCiemny ? 0xFFD0C8C0 : 0xFF454B54, bDim = pasCiemny ? 0xFFB3AAA1 : 0xFF646B75;
 
-        FrameLayout pas = Ui.w(ekran, new FrameLayout(this), 0, 0, W, wysPasa);
+        FrameLayout pas = Ui.w(ekran, new FrameLayout(this), 0, 0, W, 210);
         if (zdjecie) {
-            pas.setBackgroundColor(0xFF07080A);
+            pas.setBackgroundColor(m.bg);
             ImageView iv = new ImageView(this);
             iv.setScaleType(ImageView.ScaleType.FIT_XY);
             iv.setImageBitmap(obraz(m.plikTla()));
             pas.addView(iv, new FrameLayout.LayoutParams(W, 210));
+            int b = m.bg & 0x00FFFFFF;
             View g = new View(this);
-            g.setBackground(new GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT, new int[] { 0xEB07080A, 0xCC07080A, 0x0007080A }));
-            pas.addView(g, new FrameLayout.LayoutParams(900, wysPasa));
+            g.setBackground(new GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT, new int[] { 0xEB000000 | b, 0xCC000000 | b, b }));
+            pas.addView(g, new FrameLayout.LayoutParams(900, 210));
         } else {
-            pas.addView(new Widoki.Niebo(this, m.ciemny), new FrameLayout.LayoutParams(W, 210));
+            pas.addView(new Widoki.Niebo(this, nocPasa), new FrameLayout.LayoutParams(W, 210));
         }
-        if (wysPasa == 210) {
-            View f = new View(this);
-            f.setBackground(new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, new int[] { m.bg & 0x00FFFFFF, m.bg }));
-            Ui.w(pas, f, 0, 174, W, 36);
-        }
+        View f = new View(this);
+        f.setBackground(new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, new int[] { m.bg & 0x00FFFFFF, m.bg }));
+        Ui.w(pas, f, 0, 174, W, 36);
 
         LinearLayout rzad = Ui.poziom(this, 0);
         Ui.w(ekran, rzad, 40, 0, 1180, 196);
@@ -368,35 +386,55 @@ public class Glowna extends Activity {
         lpk.leftMargin = 14; lpk.topMargin = hh - 62;
         k.addView(tvPredkosc, lpk);
 
-        TextView atr = Ui.tekst(this, "© OpenStreetMap © CARTO", 11, m.dim, Ui.J400);
+        TextView atr = Ui.tekst(this, "Esri, HERE, Garmin, © OpenStreetMap", 11, m.dim, Ui.J400);
         atr.setGravity(Gravity.END);
-        Ui.w(k, atr, w - 200, hh - 20, 190, 16);
+        Ui.w(k, atr, w - 300, hh - 20, 290, 16);
 
-        k.setOnClickListener(v -> uruchom(P_MAPS, "Mapy Google"));
+        // nawigacja jest w CarPlay (z iPhone'a) – stuknięcie mapy otwiera CarPlay
+        chipCarPlay = Ui.poziom(this, 8);
+        chipCarPlay.setPadding(12, 0, 16, 0);
+        chipCarPlay.setGravity(Gravity.CENTER_VERTICAL);
+        chipCarPlay.setBackground(Ui.pelne(m.nakladka, 14, m.ramka, 1));
+        chipCarPlay.addView(Ui.ikona(this, R.drawable.ic_carplay, m.akcent, 24));
+        chipCarPlay.addView(Ui.tekst(this, "Nawigacja w CarPlay", 17, m.txt, Ui.J400));
+        FrameLayout.LayoutParams lc = new FrameLayout.LayoutParams(Ui.WRAP, 44);
+        lc.leftMargin = 14; lc.topMargin = 14;
+        k.addView(chipCarPlay, lc);
+
+        k.setOnClickListener(v -> carPlay());
     }
 
     private void kartaMuzyka(int x, int y, int w, int hh, boolean duza) {
         FrameLayout k = Ui.w(ekran, new FrameLayout(this), x, y, w, hh);
         if (!duza) { k.setBackground(Ui.karta(m)); k.setOnClickListener(v -> pokaz("muzyka")); }
+        int gora = 0;
+        if (duza) {
+            // źródła widać zawsze – także gdy nic nie gra
+            chipyZrodel = Ui.poziom(this, 10);
+            k.addView(chipyZrodel, new FrameLayout.LayoutParams(Ui.MATCH, 48));
+            gora = 76;
+        }
 
         muzykaTresc = Ui.pion(this, 0);
         muzykaTresc.setPadding(duza ? 0 : 20, duza ? 0 : 20, duza ? 0 : 20, duza ? 0 : 16);
-        k.addView(muzykaTresc, new FrameLayout.LayoutParams(Ui.MATCH, Ui.MATCH));
+        FrameLayout.LayoutParams lt = new FrameLayout.LayoutParams(Ui.MATCH, Ui.MATCH);
+        lt.topMargin = gora;
+        k.addView(muzykaTresc, lt);
 
         ivOkladka = new ImageView(this);
         ivOkladka.setScaleType(ImageView.ScaleType.CENTER_CROP);
         Ui.zaokraglij(ivOkladka, duza ? 14 : 10);
         tvZrodlo = Ui.etykieta(this, "", m.dim);
         tvZrodlo.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, 13);
-        tvTytul = Ui.tekst(this, "", duza ? 56 : 28, m.txt, Ui.J500);
+        tvTytul = Ui.tekst(this, "", duza ? 52 : 28, m.txt, Ui.J500);
         tvWyk = Ui.tekst(this, "", duza ? 27 : 19, m.sub, Ui.J400);
         pasek = new Widoki.Pasek(this, m.akcent, m.ciemny ? 0x29FFFFFF : 0x1F000000, m.ciemny ? 0xFFF2EDE8 : m.akcent);
         tvT1 = Ui.tekst(this, "0:00", duza ? 17 : 15, m.dim, Ui.J400);
         tvT2 = Ui.tekst(this, "0:00", duza ? 17 : 15, m.dim, Ui.J400);
-        LinearLayout post = Ui.poziom(this, 12);
-        post.addView(tvT1);
-        post.addView(pasek, Ui.lpW(0, 20, 1));
-        post.addView(tvT2);
+        postep = Ui.poziom(this, 12);
+        postep.addView(tvT1);
+        postep.addView(pasek, Ui.lpW(0, 20, 1));
+        postep.addView(tvT2);
 
         int duzy = duza ? 108 : 84, maly = duza ? 84 : 66;
         LinearLayout ster = Ui.poziom(this, duza ? 44 : 34);
@@ -410,36 +448,20 @@ public class Glowna extends Activity {
         ster.addView(prev, Ui.lp(maly, maly)); ster.addView(ivPlay, Ui.lp(duzy, duzy)); ster.addView(next, Ui.lp(maly, maly));
 
         if (duza) {
-            LinearLayout r = Ui.poziom(this, 52);
+            LinearLayout r = Ui.poziom(this, 48);
             r.setGravity(Gravity.CENTER_VERTICAL);
-            FrameLayout okl = new FrameLayout(this);
-            okl.addView(ivOkladka, new FrameLayout.LayoutParams(440, 440));
-            r.addView(okl, Ui.lp(440, 440));
+            r.addView(ivOkladka, Ui.lp(400, 400));
             LinearLayout pr = Ui.pion(this, 0);
-            LinearLayout chipy = Ui.poziom(this, 10);
-            String[][] zr = { { "iPhone · Bluetooth", "" }, { "Radio FM", "com.imotor.fmam" }, { "DAB+", "com.ex.dabplayer.pad" }, { "Spotify", "com.spotify.music" } };
-            for (String[] z : zr) {
-                TextView c = Ui.tekst(this, z[0], 17, z[1].isEmpty() ? m.txt : m.sub, Ui.J400);
-                c.setPadding(18, 0, 18, 0); c.setGravity(Gravity.CENTER_VERTICAL);
-                c.setBackground(z[1].isEmpty() ? Ui.pelne(m.akcentA(0x29), 22, m.akcent, 1) : Ui.pelne(0, 22, m.ciemny ? 0x24FFFFFF : 0x1F000000, 1));
-                if (!z[1].isEmpty()) c.setOnClickListener(v -> uruchom(z[1], z[0]));
-                chipy.addView(c, Ui.lp(Ui.WRAP, 44));
-            }
-            pr.addView(chipy);
-            pr.addView(tvZrodlo, Ui.lpM(Ui.WRAP, Ui.WRAP, 0, 30, 0, 0));
+            pr.addView(tvZrodlo);
             pr.addView(tvTytul, Ui.lpM(Ui.MATCH, Ui.WRAP, 0, 8, 0, 0));
             pr.addView(tvWyk, Ui.lpM(Ui.MATCH, Ui.WRAP, 0, 8, 0, 0));
-            pr.addView(post, Ui.lpM(Ui.MATCH, Ui.WRAP, 0, 34, 0, 0));
-            LinearLayout dol = Ui.poziom(this, 0);
+            pr.addView(postep, Ui.lpM(Ui.MATCH, Ui.WRAP, 0, 30, 0, 0));
+            LinearLayout dol = Ui.poziom(this, 12);
+            dol.setGravity(Gravity.CENTER_VERTICAL);
             dol.addView(ster, Ui.lpW(0, Ui.WRAP, 1));
-            LinearLayout kor = Ui.poziom(this, 10);
-            kor.setPadding(22, 0, 22, 0);
-            kor.setBackground(Ui.kafel(m));
-            kor.addView(Ui.ikona(this, R.drawable.ic_eq, m.txt, 28));
-            kor.addView(Ui.tekst(this, "Korektor", 19, m.txt, Ui.J400));
-            kor.setOnClickListener(v -> korektor());
-            dol.addView(kor, Ui.lp(Ui.WRAP, 64));
-            pr.addView(dol, Ui.lpM(Ui.MATCH, Ui.WRAP, 0, 30, 0, 0));
+            dol.addView(przyciskTekstowy(R.drawable.ic_apps, "Aplikacja", v -> otworzZrodlo()), Ui.lp(Ui.WRAP, 64));
+            dol.addView(przyciskTekstowy(R.drawable.ic_eq, "Korektor", v -> korektor()), Ui.lp(Ui.WRAP, 64));
+            pr.addView(dol, Ui.lpM(Ui.MATCH, Ui.WRAP, 0, 28, 0, 0));
             r.addView(pr, Ui.lpW(0, Ui.WRAP, 1));
             muzykaTresc.addView(r, Ui.lp(Ui.MATCH, Ui.MATCH));
             muzykaTresc.setGravity(Gravity.CENTER_VERTICAL);
@@ -453,7 +475,7 @@ public class Glowna extends Activity {
             pr.addView(tvWyk);
             r.addView(pr, Ui.lpW(0, Ui.WRAP, 1));
             muzykaTresc.addView(r);
-            muzykaTresc.addView(post, Ui.lpM(Ui.MATCH, Ui.WRAP, 0, 22, 0, 0));
+            muzykaTresc.addView(postep, Ui.lpM(Ui.MATCH, Ui.WRAP, 0, 22, 0, 0));
             View luz = new View(this);
             muzykaTresc.addView(luz, Ui.lpW(Ui.MATCH, 0, 1));
             muzykaTresc.addView(ster, Ui.lp(Ui.MATCH, Ui.WRAP));
@@ -469,7 +491,84 @@ public class Glowna extends Activity {
         tvBrakOpis = Ui.tekst(this, "", duza ? 20 : 17, m.sub, Ui.J400);
         tvBrakOpis.setGravity(Gravity.CENTER); tvBrakOpis.setSingleLine(false); tvBrakOpis.setMaxLines(3);
         muzykaBrak.addView(tvBrakTytul); muzykaBrak.addView(tvBrakOpis, Ui.lp(Ui.MATCH, Ui.WRAP));
-        k.addView(muzykaBrak, new FrameLayout.LayoutParams(Ui.MATCH, Ui.MATCH));
+        FrameLayout.LayoutParams lb = new FrameLayout.LayoutParams(Ui.MATCH, Ui.MATCH);
+        lb.topMargin = gora;
+        k.addView(muzykaBrak, lb);
+    }
+
+    private LinearLayout przyciskTekstowy(int ikona, String tekst, View.OnClickListener l) {
+        LinearLayout b = Ui.poziom(this, 10);
+        b.setPadding(22, 0, 22, 0);
+        b.setGravity(Gravity.CENTER_VERTICAL);
+        b.setBackground(Ui.kafel(m));
+        b.addView(Ui.ikona(this, ikona, m.txt, 28));
+        b.addView(Ui.tekst(this, tekst, 19, m.txt, Ui.J400));
+        b.setOnClickListener(l);
+        return b;
+    }
+
+    /** Źródła muzyki: [nazwa, aplikacja do otwarcia, pakiety odtwarzacza oddzielone przecinkiem]. */
+    static final String[][] ZRODLA = {
+            { "iPhone · Bluetooth", Odtwarzacz.P_BT_APL, Odtwarzacz.P_BT + "," + Odtwarzacz.P_BT_APL },
+            { "Radio FM", Odtwarzacz.P_FM, Odtwarzacz.P_FM },
+            { "DAB+", Odtwarzacz.P_DAB, Odtwarzacz.P_DAB },
+            { "YouTube", Odtwarzacz.P_YT, Odtwarzacz.P_YT },
+    };
+
+    private void odswiezChipy() {
+        if (chipyZrodel == null) return;
+        chipyZrodel.removeAllViews();
+        String pkg = odt.jest() ? odt.pakiet() : "";
+        for (String[] z : ZRODLA) {
+            boolean akt = !pkg.isEmpty() && ("," + z[2] + ",").contains("," + pkg + ",");
+            boolean jest = zainstalowana(z[1]);
+            TextView c = Ui.tekst(this, z[0], 18, akt ? m.txt : m.sub, akt ? Ui.J500 : Ui.J400);
+            c.setPadding(22, 0, 22, 0); c.setGravity(Gravity.CENTER_VERTICAL);
+            c.setBackground(akt ? Ui.pelne(m.akcentA(0x29), 24, m.akcent, 2) : Ui.pelne(0, 24, m.ciemny ? 0x33FFFFFF : 0x2E000000, 1));
+            if (!jest) c.setAlpha(0.4f);
+            c.setOnClickListener(v -> zmienZrodlo(z));
+            chipyZrodel.addView(c, Ui.lp(Ui.WRAP, 48));
+        }
+    }
+
+    /**
+     * Zmiana źródła: otwieramy aplikację producenta (to ona przełącza dźwięk w radiu), a po 3 s wracamy do X5 System –
+     * radio i muzyka z iPhone'a grają dalej w tle. YouTube zostaje na ekranie (trzeba wybrać film).
+     */
+    private void zmienZrodlo(String[] z) {
+        if (!uruchomCicho(z[1])) { toast("Brak aplikacji: " + z[0]); return; }
+        if (z[1].equals(Odtwarzacz.P_YT)) return;
+        h.postDelayed(() -> { if (!naWierzchu && (Klawisze.naEkranie.isEmpty() || Klawisze.naEkranie.equals(z[1]))) wrocNaWierzch(); }, 3000);
+    }
+
+    private void otworzZrodlo() {
+        String pkg = odt.jest() ? odt.pakiet() : "";
+        if (pkg.equals(Odtwarzacz.P_BT)) pkg = Odtwarzacz.P_BT_APL;
+        if (pkg.isEmpty() || !uruchomCicho(pkg)) toast("Najpierw wybierz źródło u góry");
+    }
+
+    /** Okładka zastępcza dla radia: ikona radia na tle w kolorze motywu. */
+    private Bitmap okladkaRadia(String podpis) {
+        String klucz = "radio|" + podpis + "|" + m.akcent + "|" + m.ciemny;
+        synchronized (OBRAZY) { Bitmap b = OBRAZY.get(klucz); if (b != null) return b; }
+        int n = 400;
+        Bitmap b = Bitmap.createBitmap(n, n, Bitmap.Config.ARGB_8888);
+        android.graphics.Canvas c = new android.graphics.Canvas(b);
+        android.graphics.Paint p = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
+        p.setShader(new android.graphics.LinearGradient(0, 0, n, n, m.akcentTint1, m.ciemny ? 0xFF0B0B0E : 0xFFFFFFFF, android.graphics.Shader.TileMode.CLAMP));
+        c.drawRect(0, 0, n, n, p);
+        p.setShader(null);
+        android.graphics.drawable.Drawable d = getDrawable(R.drawable.ic_radio);
+        if (d != null) {
+            d = d.mutate(); d.setTint(m.akcent);
+            d.setBounds(n / 2 - 80, 92, n / 2 + 80, 252); d.draw(c);
+        }
+        p.setColor(m.ciemny ? 0xFFEEE8E2 : 0xFF1A1C20);
+        p.setTextSize(44); p.setTextAlign(android.graphics.Paint.Align.CENTER);
+        p.setTypeface(Ui.J500);
+        c.drawText(podpis, n / 2f, 318, p);
+        synchronized (OBRAZY) { OBRAZY.put(klucz, b); }
+        return b;
     }
 
     private ImageView przyciskOkragly(int ikona, int rozm, boolean glowny) {
@@ -513,7 +612,7 @@ public class Glowna extends Activity {
 
     private void akcjaDoku(int i) {
         switch (i) {
-            case 0: uruchom(P_CARPLAY, "CarPlay"); break;
+            case 0: carPlay(); break;
             case 1: if (!uruchomCicho("com.imotor.contacts")) if (!uruchomCicho("com.imotor.dialer")) toast("Brak aplikacji telefonu"); break;
             case 2: uruchom("com.imotor.fmam", "Radio"); break;
             case 3: korektor(); break;
@@ -551,7 +650,7 @@ public class Glowna extends Activity {
     private void ekranAplikacje() {
         naglowek("Aplikacje");
         Object[][] a = {
-                { R.drawable.ic_maps, "Mapy Google", "nawigacja", P_MAPS },
+                { R.drawable.ic_carplay, "Połącz iPhone'a", "CarPlay – parowanie", "com.imotor.phoneconnect" },
                 { R.drawable.ic_offline, "HERE WeGo", "nawigacja bez internetu", "com.here.app.maps" },
                 { R.drawable.ic_spot, "Spotify", "muzyka w sieci", "com.spotify.music" },
                 { R.drawable.ic_yt, "YouTube", "filmy i muzyka", "com.google.android.youtube" },
@@ -680,10 +779,10 @@ public class Glowna extends Activity {
             ramka.setPadding(3, 3, 3, 3);
             ramka.setBackground(Ui.pelne(0, 14, akt ? m.akcent : m.ramka, akt ? 3 : 1));
             View podglad;
-            if (Motyw.TLA[i].equals("niebo")) podglad = new Widoki.Niebo(this, m.ciemny);
+            if (Motyw.TLA[i].equals("niebo")) podglad = new Widoki.Niebo(this, nocTeraz());
             else {
                 ImageView iv = new ImageView(this);
-                Bitmap b = obraz("tla/pas-" + Motyw.TLA[i] + "-" + Motyw.KOLORY[m.kolor] + ".jpg");
+                Bitmap b = obraz("tla/pas-" + Motyw.TLA[i] + "-" + Motyw.KOLORY[m.kolor] + (m.ciemny ? "" : "-jasny") + ".jpg");
                 if (b != null) iv.setImageBitmap(Bitmap.createBitmap(b, b.getWidth() - 470, 0, 470, b.getHeight()));
                 iv.setScaleType(ImageView.ScaleType.CENTER_CROP);
                 podglad = iv;
@@ -710,10 +809,10 @@ public class Glowna extends Activity {
         r.addView(qr, Ui.lp(300, 300));
         LinearLayout kroki = Ui.pion(this, 12);
         String[] k = {
-                "1. iPhone musi być w tej samej sieci co radio (hotspot iPhone'a, z którego radio ma internet).",
-                "2. Zeskanuj kod aparatem iPhone'a" + (ip != null ? " albo wpisz w Safari:  http://" + ip + ":" + Serwer.PORT : "") + ".",
-                "3. W Scriptable otwórz skrypt „Kalendarz”, skopiuj linijkę z DATA_URL.",
-                "4. Wklej ją na stronie w Safari i stuknij „Zapisz w radiu”.",
+                "1. Radio ma internet z hotspotu iPhone'a – tak jak teraz.",
+                "2. Zeskanuj ten kod aparatem iPhone'a" + (ip != null ? " (albo wpisz w Safari:  http://" + ip + ":" + Serwer.PORT + ")" : "") + ".",
+                "3. Na stronie wklej adres kalendarza, który dostałeś w czacie od Claude.",
+                "4. Stuknij „Zapisz w radiu”. Plan pojawi się na Starcie.",
         };
         for (String s : k) {
             TextView t = Ui.tekst(this, s, 19, m.sub, Ui.J400);
@@ -730,21 +829,32 @@ public class Glowna extends Activity {
         r.addView(kroki, Ui.lpW(0, Ui.WRAP, 1));
         p.addView(r);
         if (ip == null) p.addView(Ui.tekst(this, "Radio nie jest połączone z żadną siecią Wi-Fi.", 18, 0xFFFF8A78, Ui.J400));
+        if (Serwer.blad != null) p.addView(Ui.tekst(this, "Strona w radiu nie działa (" + Serwer.blad + ") – uruchom radio ponownie.", 18, 0xFFFF8A78, Ui.J400));
     }
 
     private void panelKierownica(LinearLayout p) {
         tytulSekcji(p, "Przyciski na kierownicy", "działają, gdy na ekranie jest X5 System");
-        String[][] r = { { "▲  górny", "następny utwór" }, { "▼  dolny", "poprzedni utwór" }, { "przycisk głosowy", "otwiera Apple CarPlay" }, { "+ / −", "głośność (jak dotąd)" }, { "R/T", "nie wysyła sygnału do radia" } };
+        SharedPreferences pr = Motyw.prefs(this);
+        String[][] r = {
+                { "▲  górny", "następny utwór / stacja", "kod " + pr.getInt("klaw_gora", KOD_GORA) },
+                { "▼  dolny", "poprzedni utwór / stacja", "kod " + pr.getInt("klaw_dol", KOD_DOL) },
+                { "przycisk głosowy", "otwiera Apple CarPlay", "kod " + pr.getInt("klaw_glos", KOD_GLOS) },
+                { "+ / −", "głośność (jak dotąd)", "" } };
         for (String[] x : r) {
             LinearLayout w = Ui.poziom(this, 0);
             w.addView(Ui.tekst(this, x[0], 21, m.txt, Ui.J500), Ui.lp(260, Ui.WRAP));
-            w.addView(Ui.tekst(this, x[1], 21, m.sub, Ui.J400));
+            w.addView(Ui.tekst(this, x[1], 21, m.sub, Ui.J400), Ui.lpW(0, Ui.WRAP, 1));
+            w.addView(Ui.tekst(this, x[2], 16, m.dim, Ui.J400));
             p.addView(w, Ui.lpM(Ui.MATCH, 58, 0, 0, 0, 0));
             p.addView(Ui.kreska(this, m.ramka), Ui.lp(Ui.MATCH, 1));
         }
-        TextView o = Ui.tekst(this, "Gdy otwarty jest CarPlay albo inna aplikacja, przyciski działają jak dotychczas.", 17, m.dim, Ui.J400);
-        o.setSingleLine(false);
+        TextView o = Ui.tekst(this, Klawisze.dziala
+                ? "Gdy otwarty jest CarPlay albo inna aplikacja, przyciski działają jak dotychczas."
+                : "Włącz „X5 System” w Ułatwieniach dostępu (Test w aucie → krok Zgody) – wtedy ▼ nie będzie przełączać radia na jego Muzykę.", 17, m.dim, Ui.J400);
+        o.setSingleLine(false); o.setMaxLines(3);
         p.addView(o, Ui.lpM(Ui.MATCH, Ui.WRAP, 0, 16, 0, 0));
+        LinearLayout b = przyciskTekstowy(R.drawable.ic_wheel, "Sprawdź przyciski", v -> startTestu(TestWAucie.K_KIEROWNICA));
+        p.addView(b, Ui.lpM(Ui.WRAP, 60, 0, 18, 0, 0));
     }
 
     private void panelSystem(LinearLayout p) {
@@ -754,7 +864,8 @@ public class Glowna extends Activity {
                 () -> requestPermissions(new String[] { Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION }, 1));
         wierszSystemu(p, "Dostęp do powiadomień (muzyka, manewry)", Sluchacz.polaczony ? "włączony ✓" : "wyłączony", "Otwórz",
                 () -> { try { startActivity(new Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)); } catch (Throwable e) { toast("Nie udało się otworzyć"); } });
-        wierszSystemu(p, "Sklep Play", "", "Otwórz", () -> uruchom("com.android.vending", "Sklep Play"));
+        wierszSystemu(p, "Przyciski kierownicy (Ułatwienia dostępu)", Klawisze.dziala ? "włączone ✓" : "wyłączone", "Otwórz",
+                () -> { try { startActivity(new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)); } catch (Throwable e) { toast("Nie udało się otworzyć"); } });
         wierszSystemu(p, "Ustawienia radia (producenta)", "", "Otwórz", () -> { try { startActivity(new Intent(Settings.ACTION_SETTINGS)); } catch (Throwable e) { toast("Nie udało się otworzyć"); } });
         wierszSystemu(p, "Ekran fabryczny radia", "", "Otwórz", this::ekranFabryczny);
     }
@@ -777,35 +888,27 @@ public class Glowna extends Activity {
     }
 
     private void panelDiagnostyka(LinearLayout p) {
-        tytulSekcji(p, "Diagnostyka", "sprawdza radio, telefon i moduł auta – nic nie zmienia");
-        LinearLayout r = Ui.poziom(this, 12);
-        String[] t = { "1. Testy", "2. Zgody", nasluchDo > 0 ? "3. Zakończ" : "3. Nasłuch 5 min", "4. Test radia FM", "5. Wyślij raport" };
-        for (int i = 0; i < t.length; i++) {
-            TextView b = Ui.tekst(this, t[i], 18, m.txt, Ui.J500);
-            b.setGravity(Gravity.CENTER);
-            b.setBackground((i == 0 && raportDiag.isEmpty()) || (i == 2 && nasluchDo > 0) ? Ui.kafelAkcent(m) : Ui.kafel(m));
-            final int nr = i;
-            b.setOnClickListener(v -> {
-                if (nr == 0) uruchomTesty();
-                else if (nr == 1) zgody();
-                else if (nr == 2) { if (nasluchDo > 0) { zakonczNasluch(); zbuduj(); } else { startNasluchu(); zbuduj(); } }
-                else if (nr == 3) testRadia();
-                else wyslijRaport();
-            });
-            r.addView(b, Ui.lpW(0, 58, 1));
+        tytulSekcji(p, "Test w aucie", "krok po kroku – sprawdza radio, przyciski, CarPlay i źródła muzyki; niczego nie zmienia");
+        LinearLayout r = Ui.poziom(this, 14);
+        r.setGravity(Gravity.CENTER_VERTICAL);
+        TextView start = Ui.tekst(this, "Rozpocznij test", 22, m.ciemny ? 0xFFF6EEE6 : m.txt, Ui.J500);
+        start.setGravity(Gravity.CENTER); start.setPadding(34, 0, 34, 0);
+        start.setBackground(Ui.kafelAkcent(m));
+        start.setOnClickListener(v -> startTestu(0));
+        r.addView(start, Ui.lp(Ui.WRAP, 68));
+        if (serwer.raport.length() > 0) {
+            TextView qr = Ui.tekst(this, "Pokaż kod do pobrania raportu", 19, m.txt, Ui.J400);
+            qr.setGravity(Gravity.CENTER); qr.setPadding(26, 0, 26, 0);
+            qr.setBackground(Ui.kafel(m));
+            qr.setOnClickListener(v -> { if (ivQr != null) pokazQrRaportu(); });
+            r.addView(qr, Ui.lp(Ui.WRAP, 68));
         }
-        p.addView(r, Ui.lp(Ui.MATCH, 58));
+        p.addView(r, Ui.lp(Ui.MATCH, 68));
         LinearLayout dol = Ui.poziom(this, 18);
         dol.setGravity(Gravity.TOP);
-        if (nasluchDo > 0) {
-            TextView lst = Ui.tekst(this, LISTA_NASLUCHU, 16, m.txt, Ui.J400);
-            lst.setSingleLine(false); lst.setEllipsize(null); lst.setLineSpacing(3, 1);
-            lst.setPadding(16, 12, 16, 12);
-            lst.setBackground(Ui.pelne(m.akcentA(0x14), 14, m.akcentA(0x4D), 1));
-            dol.addView(lst, Ui.lp(520, Ui.MATCH));
-        }
         logScroll = new ScrollView(this);
-        tvLog = Ui.tekst(this, diagLog.length() == 0 ? opisDiagnostyki() : diagLog.toString(), 16, m.sub, Ui.J400);
+        tvLog = Ui.tekst(this, diagLog.length() == 0 ? "Test prowadzi Cię krok po kroku: na każdym ekranie jedna rzecz do zrobienia. "
+                + "Na końcu pokaże kod QR – zeskanujesz go iPhone'em i pobierzesz raport dla Claude." : diagLog.toString(), 16, m.sub, Ui.J400);
         tvLog.setSingleLine(false); tvLog.setEllipsize(null);
         tvLog.setLineSpacing(4, 1);
         logScroll.addView(tvLog);
@@ -815,52 +918,25 @@ public class Glowna extends Activity {
         ivQr.setVisibility(View.GONE);
         p.addView(dol, Ui.lpM(Ui.MATCH, 0, 0, 16, 0, 0));
         ((LinearLayout.LayoutParams) dol.getLayoutParams()).weight = 1;
-        if (!raportDiag.isEmpty() && serwer.raport.length() > 0) pokazQrRaportu();
         logScroll.post(() -> logScroll.fullScroll(View.FOCUS_DOWN));
     }
 
-    private String opisDiagnostyki() {
-        return "Pełny test – za jednym razem sprawdzimy wszystko, czego potrzebujemy do kolejnych wersji:\n"
-                + "1. „1. Testy” – zgódź się na kontakty, historię połączeń i telefon (do raportu trafiają tylko liczby, bez nazwisk i numerów). Około 1 minuty.\n"
-                + "2. „2. Zgody” – włącz po kolei: Klawisze w tle, Nakładkę i Dostęp do powiadomień (każdy otwiera ustawienia – włącz X5 System i wróć).\n"
-                + "3. „3. Nasłuch 5 min” – w tym czasie wykonaj listę, która pojawi się tutaj (przyciski, radio, nawigacja, drzwi, światła, telefon, CarPlay).\n"
-                + "4. „4. Test radia FM” – najpierw włącz Radio FM, wróć tutaj i sprawdź, czy X5 System potrafi zmieniać stacje.\n"
-                + "5. „5. Wyślij raport” – zeskanuj kod iPhone'em, pobierz plik i wrzuć go do czatu z Claude.";
+    void startTestu(int krok) {
+        test = new TestWAucie(this, krok);
+        pokaz("test");
     }
 
-    private void zgody() {
-        String[] opcje = { "Klawisze w tle (Ułatwienia dostępu)", "Nakładka nad innymi aplikacjami", "Dostęp do powiadomień (muzyka)" };
-        new android.app.AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert)
-                .setTitle("Włącz X5 System na liście, potem wróć")
-                .setItems(opcje, (d, w) -> {
-                    String akcja = w == 0 ? Settings.ACTION_ACCESSIBILITY_SETTINGS : w == 1 ? Settings.ACTION_MANAGE_OVERLAY_PERMISSION : Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS;
-                    Intent i = new Intent(akcja);
-                    if (w == 1) i.setData(android.net.Uri.parse("package:" + getPackageName()));
-                    try { startActivity(i); dopiszDiag("Zgody: otwarto „" + opcje[w] + "”"); }
-                    catch (Throwable e) { dopiszDiag("Zgody: nie da się otworzyć „" + opcje[w] + "”: " + e.getClass().getSimpleName()); toast("To radio nie pozwala otworzyć tych ustawień"); }
-                }).show();
+    void koniecTestu(String sek) {
+        test = null;
+        sekcja = sek;
+        pokaz("ustawienia");
     }
 
-    private void testRadia() {
-        String[] opcje = { "Następna stacja", "Poprzednia stacja", "Zmień pasmo (FM/AM)" };
-        String[] akcje = { "com.imotor.radio.ACITON_NEXT_STATION", "com.imotor.radio.ACTION_PREV_STATION", "com.imotor.radio.ACTION_SWITCH_BAND" };
-        new android.app.AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert)
-                .setTitle("Najpierw włącz Radio FM. Co sprawdzić?")
-                .setItems(opcje, (d, w) -> {
-                    dopiszDiag("TEST RADIA: " + DiagDodatki.radio(this, akcje[w]));
-                    h.postDelayed(() -> new android.app.AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert)
-                            .setTitle("„" + opcje[w] + "” – czy radio zareagowało?")
-                            .setPositiveButton("Tak, zmieniło się", (x, y) -> dopiszDiag("TEST RADIA – odpowiedź: TAK, " + opcje[w] + " działa"))
-                            .setNegativeButton("Nic się nie stało", (x, y) -> dopiszDiag("TEST RADIA – odpowiedź: NIE, " + opcje[w] + " nie działa"))
-                            .show(), 2500);
-                }).show();
-    }
-
-    private void pokazNakladke() {
+    void pokazNakladke() {
         if (!Settings.canDrawOverlays(this)) { dopiszDiag("NAKŁADKA: brak zgody"); return; }
         try {
-            android.view.WindowManager wm = (android.view.WindowManager) getSystemService(WINDOW_SERVICE);
-            TextView v = Ui.tekst(this, "  X5 · test nakładki  ", 22, 0xFF111111, Ui.J600);
+            android.view.WindowManager wm = (android.view.WindowManager) getApplicationContext().getSystemService(WINDOW_SERVICE);
+            TextView v = Ui.tekst(getApplicationContext(), "  X5 · test nakładki  ", 22, 0xFF111111, Ui.J600);
             v.setBackground(Ui.pelne(0xFFFF9A2E, 16, 0, 0));
             v.setPadding(16, 10, 16, 10);
             android.view.WindowManager.LayoutParams lp = new android.view.WindowManager.LayoutParams(Ui.WRAP, Ui.WRAP,
@@ -1009,8 +1085,8 @@ public class Glowna extends Activity {
 
     private void odswiezMuzyke() {
         if (muzykaTresc == null) return;
-        boolean dostep = odt.dostep() || Sluchacz.polaczony;
         if (!odt.dostep() && Sluchacz.polaczony) odt.start(() -> h.post(this::odswiezMuzyke));
+        odswiezChipy();
         if (!odt.dostep()) {
             muzykaTresc.setVisibility(View.INVISIBLE); muzykaBrak.setVisibility(View.VISIBLE);
             tvBrakTytul.setText("Muzyka");
@@ -1021,21 +1097,27 @@ public class Glowna extends Activity {
         if (!odt.jest()) {
             muzykaTresc.setVisibility(View.INVISIBLE); muzykaBrak.setVisibility(View.VISIBLE);
             tvBrakTytul.setText("Nic nie gra");
-            tvBrakOpis.setText("Włącz muzykę na iPhonie – pojawi się tutaj.");
+            tvBrakOpis.setText(chipyZrodel != null ? "Wybierz źródło u góry albo włącz muzykę na iPhonie." : "Stuknij, żeby wybrać: iPhone, Radio FM, DAB+.");
             muzykaBrak.setOnClickListener(null);
             muzykaBrak.setClickable(false);
             return;
         }
         muzykaTresc.setVisibility(View.VISIBLE); muzykaBrak.setVisibility(View.GONE);
         String pkg = odt.pakiet();
-        tvZrodlo.setText(pkg.equals("com.android.bluetooth") || pkg.contains("btmusic") ? "IPHONE · BLUETOOTH" : nazwaAplikacji(pkg).toUpperCase(PL));
+        String zr = Odtwarzacz.zrodlo(pkg);
+        if (zr == null) zr = nazwaAplikacji(pkg);
         String tyt = odt.tytul(), wyk = odt.wykonawca();
+        boolean radio = odt.radio();
+        if (radio && tyt.isEmpty()) { tyt = wyk.isEmpty() ? zr : wyk; if (tyt.equals(wyk)) wyk = ""; }
+        tvZrodlo.setText(zr.toUpperCase(PL));
         tvTytul.setText(tyt.isEmpty() ? "—" : tyt);
         tvWyk.setText(wyk);
+        tvWyk.setVisibility(wyk.isEmpty() ? View.GONE : View.VISIBLE);
         ivPlay.setImageResource(odt.gra() ? R.drawable.ic_pause : R.drawable.ic_play);
         Bitmap b = odt.okladka();
-        if (b == null) b = Dane.okladkaZPamieci(wyk + "|" + tyt);
+        if (b == null && !radio) b = Dane.okladkaZPamieci(wyk + "|" + tyt);
         if (b != null) ivOkladka.setImageBitmap(b);
+        else if (radio) ivOkladka.setImageBitmap(okladkaRadia(zr));
         else {
             ivOkladka.setImageBitmap(obraz("tla/winyl.jpg"));
             if (!tyt.isEmpty() && !Dane.okladkiBrak(wyk + "|" + tyt)) {
@@ -1049,6 +1131,8 @@ public class Glowna extends Activity {
     private void odswiezPostep() {
         if (pasek == null || !odt.jest()) return;
         long d = odt.dlugosc(), p = odt.pozycja();
+        // radio i transmisje na żywo nie mają długości – wtedy bez paska
+        if (postep != null) postep.setVisibility(d > 0 ? View.VISIBLE : View.INVISIBLE);
         pasek.czesc(d > 0 ? p / (float) d : 0);
         tvT1.setText(czasUtworu(p));
         tvT2.setText(d > 0 ? czasUtworu(d) : "");
@@ -1061,6 +1145,7 @@ public class Glowna extends Activity {
         String[] n = Sluchacz.nawigacja;
         if (n != null && !(n[0].isEmpty() && n[1].isEmpty())) {
             manewr.setVisibility(View.VISIBLE);
+            if (chipCarPlay != null) chipCarPlay.setVisibility(View.GONE);
             tvManewr.setText(n[0]);
             tvManewrTekst.setText(n[1]);
             tvManewrTekst.setVisibility(n[1].isEmpty() ? View.GONE : View.VISIBLE);
@@ -1069,6 +1154,7 @@ public class Glowna extends Activity {
         } else {
             manewr.setVisibility(View.GONE);
             eta.setVisibility(View.GONE);
+            if (chipCarPlay != null) chipCarPlay.setVisibility(View.VISIBLE);
         }
         odswiezPozycje();
     }
@@ -1077,7 +1163,8 @@ public class Glowna extends Activity {
         if (mapa != null && !Double.isNaN(lat) && maFix) { mapa.pozycja(lat, lon, kurs); tvGps.setVisibility(View.GONE); }
         if (kompas != null) kompas.kurs(kurs);
         if (tvPredkosc != null) {
-            boolean pokaz = maFix && (eta == null || eta.getVisibility() != View.VISIBLE);
+            // na postoju GPS „pływa” (0–2 km/h) – prędkość pokazujemy dopiero w ruchu
+            boolean pokaz = maFix && predkosc * 3.6f >= 4 && (eta == null || eta.getVisibility() != View.VISIBLE);
             tvPredkosc.setVisibility(pokaz ? View.VISIBLE : View.GONE);
             tvPredkosc.setText(Math.round(predkosc * 3.6f) + " km/h");
         }
@@ -1179,22 +1266,68 @@ public class Glowna extends Activity {
     }
 
     // ================================================================== przyciski kierownicy
+    private long ostDown = -1; private int ostKod = -1; private boolean ostWynik = false;
+
     @Override public boolean dispatchKeyEvent(KeyEvent e) {
-        int k = e.getKeyCode();
-        if (nasluchDo > 0) dopiszDiag((e.getAction() == KeyEvent.ACTION_DOWN ? "▼ " : "▲ ") + "KLAWISZ " + KeyEvent.keyCodeToString(k) + " (kod " + k + ", scan " + e.getScanCode() + ")");
-        if (k == KOD_GORA || k == KOD_DOL || k == KOD_GLOS) {
-            if (e.getAction() == KeyEvent.ACTION_DOWN && e.getRepeatCount() == 0) {
-                if (k == KOD_GORA) odt.nastepny();
-                else if (k == KOD_DOL) odt.poprzedni();
-                else uruchom(P_CARPLAY, "CarPlay");
-            }
-            return true;
-        }
+        if (obsluzKlawisz(e, false)) return true;
         return super.dispatchKeyEvent(e);
     }
 
+    /**
+     * Wspólna obsługa: z usługi dostępności (zanim zobaczy klawisz radio) i z okna (gdy usługa wyłączona).
+     * Ten sam klawisz może przyjść obiema drogami – liczy się raz.
+     */
+    boolean obsluzKlawisz(KeyEvent e, boolean zUslugi) {
+        int k = e.getKeyCode();
+        if (e.getDownTime() == ostDown && k == ostKod) {
+            if (e.getAction() == KeyEvent.ACTION_UP) ostDown = -1;
+            return ostWynik;
+        }
+        boolean wynik;
+        if (test != null && test.chceKlawisze()) wynik = test.klawisz(e, zUslugi);
+        else if (rozmowa()) wynik = false;     // dzwoni albo trwa rozmowa – przyciski (np. ▲ = odbierz) zostają dla radia
+        else {
+            SharedPreferences p = Motyw.prefs(this);
+            int gora = p.getInt("klaw_gora", KOD_GORA), dol = p.getInt("klaw_dol", KOD_DOL), glos = p.getInt("klaw_glos", KOD_GLOS);
+            wynik = k == gora || k == dol || k == glos;
+            if (wynik && e.getAction() == KeyEvent.ACTION_DOWN && e.getRepeatCount() == 0) {
+                if (k == gora) odt.nastepny();
+                else if (k == dol) odt.poprzedni();
+                else h.post(this::carPlay);
+            }
+        }
+        if (zUslugi) { ostDown = e.getDownTime(); ostKod = k; ostWynik = wynik; }
+        return wynik;
+    }
+
+    private boolean rozmowa() {
+        try {
+            int tryb = ((android.media.AudioManager) getSystemService(AUDIO_SERVICE)).getMode();
+            return tryb == android.media.AudioManager.MODE_RINGTONE || tryb == android.media.AudioManager.MODE_IN_CALL
+                    || tryb == android.media.AudioManager.MODE_IN_COMMUNICATION;
+        } catch (Throwable t) { return false; }
+    }
+
+    // ================================================================== CarPlay i powrót
+    boolean carPlayWariant(int i) { return skladnik(CARPLAY[i][0], CARPLAY[i][1]); }
+
+    void carPlay() {
+        int w = Motyw.prefs(this).getInt("carplay", 0);
+        if (w < 0 || w > 1) w = 0;
+        if (carPlayWariant(w) || carPlayWariant(1 - w) || uruchomCicho("com.imotor.phoneconnect") || uruchomCicho("com.carletter.car")) return;
+        toast("Nie udało się otworzyć CarPlay");
+    }
+
+    /** Przywraca X5 System na ekran (np. po przełączeniu źródła w aplikacji producenta). */
+    void wrocNaWierzch() {
+        try { startActivity(new Intent(this, Glowna.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_REORDER_TO_FRONT)); }
+        catch (Throwable t) { dopiszDiag("POWRÓT: błąd " + t); }
+    }
+
+    boolean naWierzchu() { return naWierzchu; }
+
     // ================================================================== diagnostyka
-    private void dopiszDiag(String s) {
+    void dopiszDiag(String s) {
         String l = Diagnostyka.czas().substring(0, 8) + "  " + s + "\n";
         h.post(() -> {
             diagLog.append(l);
@@ -1203,17 +1336,8 @@ public class Glowna extends Activity {
         });
     }
 
-    private void uruchomTesty() {
-        boolean k = checkSelfPermission(Manifest.permission.READ_CONTACTS) == PackageManager.PERMISSION_GRANTED;
-        boolean c = checkSelfPermission(Manifest.permission.READ_CALL_LOG) == PackageManager.PERMISSION_GRANTED;
-        boolean tel = checkSelfPermission(Manifest.permission.READ_PHONE_STATE) == PackageManager.PERMISSION_GRANTED;
-        if ((!k || !c || !tel) && !Motyw.prefs(this).getBoolean("pytano_tel2", false)) {
-            Motyw.prefs(this).edit().putBoolean("pytano_tel2", true).apply();
-            requestPermissions(new String[] { Manifest.permission.READ_CONTACTS, Manifest.permission.READ_CALL_LOG, Manifest.permission.READ_PHONE_STATE }, 2);
-            return;
-        }
-        if (tvLog != null && diagLog.length() == 0) tvLog.setText("");
-        dopiszDiag("Start testów…");
+    /** Testy automatyczne (około minuty) – w osobnym wątku; po zakończeniu woła gotowe na głównym wątku. */
+    void testyAutomatyczne(Runnable gotowe) {
         new Thread(() -> {
             String r;
             try {
@@ -1225,58 +1349,40 @@ public class Glowna extends Activity {
             }
             catch (Throwable t) { r = "BŁĄD: " + android.util.Log.getStackTraceString(t); }
             raportDiag = r;
-            dopiszDiag("✓ Testy gotowe (" + (r.length() / 1024) + " KB). Teraz „2. Zgody”, potem „3. Nasłuch 5 min”.");
+            dopiszDiag("✓ Testy automatyczne gotowe (" + (r.length() / 1024) + " KB)");
+            h.post(gotowe);
         }, "testy").start();
     }
 
-    private static final String LISTA_NASLUCHU = "Zrób po kolei (wracaj: Home → X5 System):\n"
-            + "1) kierownica: ▲, ▼, głosowy, R/T, +, −\n"
-            + "2) Radio → zmień stację → wróć\n"
-            + "3) Muzyka → DAB+ → wróć\n"
-            + "4) Mapy Google → nawigacja do „Lublin” → poczekaj na manewr → wróć\n"
-            + "5) otwórz i zamknij drzwi kierowcy\n"
-            + "6) włącz i wyłącz światła mijania\n"
-            + "7) zadzwoń z iPhone'a (poczta głosowa) → rozłącz\n"
-            + "8) CarPlay → ▲, ▼, głosowy → wróć\n"
-            + "9) jeśli bezpiecznie: wsteczny na kilka sekund\n"
-            + "Gotowe? „3. Zakończ”.";
-
-    private void startNasluchu() {
-        if (raportDiag.isEmpty() && Raport.AKCJE_PRODUCENTA.isEmpty()) { dopiszDiag("Najpierw zrób „1. Testy”."); return; }
+    void startNasluchu() {
         zakonczNasluch();
-        if (tvLog != null && diagLog.length() == 0) tvLog.setText("");
-        dopiszDiag("=== NASŁUCH 5 MIN – lista kroków po lewej ===");
         nasluch = Diagnostyka.nasluch(this, this::dopiszDiag);
-        nasluchZywy = DiagDodatki.nasluchNaZywo(getApplicationContext(), s -> {
-            dopiszDiag(s);
-            if (s.startsWith("NA EKRANIE: com.carletter")) h.post(this::pokazNakladke);
-        });
-        nasluchDo = System.currentTimeMillis() + 300_000;
+        nasluchZywy = DiagDodatki.nasluchNaZywo(getApplicationContext(), this::dopiszDiag);
+        nasluchDo = System.currentTimeMillis() + 30 * 60_000L;
     }
 
-    private void zakonczNasluch() {
+    void zakonczNasluch() {
         if (nasluch != null) { try { unregisterReceiver(nasluch); } catch (Throwable ignored) { } nasluch = null; }
         if (nasluchZywy != null) { nasluchZywy.run(); nasluchZywy = null; }
         if (nasluchDo > 0) {
             nasluchDo = 0;
-            StringBuilder s = new StringBuilder("=== KONIEC NASŁUCHU. Powiadomienia z tego czasu: ===\n");
+            StringBuilder s = new StringBuilder("=== POWIADOMIENIA Z CZASU TESTU ===\n");
             synchronized (Sluchacz.DZIENNIK) { for (String x : Sluchacz.DZIENNIK) s.append("   ").append(x).append('\n'); }
             dopiszDiag(s.toString());
-            dopiszDiag("Gotowe. Teraz „4. Test radia FM”, potem „5. Wyślij raport”.");
         }
     }
 
-    private void wyslijRaport() {
-        if (raportDiag.isEmpty()) { dopiszDiag("Najpierw zrób „1. Testy”."); return; }
-        String muz = "\n=== MUZYKA TERAZ ===\nźródło: " + odt.pakiet() + ", tytuł: " + (odt.tytul().isEmpty() ? "-" : "jest") + ", okładka z BT: " + (odt.okladka() != null) + ", gra: " + odt.gra() + "\n";
-        String naw = "Nawigacja Google: " + (Sluchacz.nawigacja != null ? String.join(" | ", Sluchacz.nawigacja) : "brak") + "\n";
+    /** Składa raport (testy + odpowiedzi + dziennik) i udostępnia go na stronie w radiu. */
+    void zlozRaport(String odpowiedzi) {
+        String muz = "\n=== MUZYKA TERAZ ===\npokazuję: " + odt.pakiet() + ", tytuł: " + (odt.tytul().isEmpty() ? "-" : "jest") + ", okładka: " + (odt.okladka() != null) + ", gra: " + odt.gra() + "\n" + odt.opisWszystkich();
         String poz = "GPS: " + (maFix ? "jest" : "brak") + ", kurs " + Math.round(kurs) + "°, prędkość " + Math.round(predkosc * 3.6f) + " km/h\n";
-        serwer.raport = raportDiag + muz + naw + poz + "\n=== DZIENNIK (testy + nasłuch) ===\n" + diagLog;
-        pokazQrRaportu();
-        dopiszDiag("Raport gotowy do pobrania – zeskanuj kod po prawej.");
+        String zgody = "Zgody: dostępność=" + Klawisze.dziala + ", powiadomienia=" + Sluchacz.polaczony + ", nakładka=" + Settings.canDrawOverlays(this)
+                + ", serwer=" + (Serwer.blad == null ? "ok" : Serwer.blad) + ", wersja " + BuildConfig.VERSION_NAME + "\n";
+        serwer.raport = "X5 SYSTEM " + BuildConfig.VERSION_NAME + " – RAPORT Z TESTU W AUCIE\n" + zgody + "\n=== ODPOWIEDZI ===\n" + odpowiedzi
+                + "\n" + raportDiag + muz + poz + "\n=== DZIENNIK TESTU ===\n" + diagLog;
     }
 
-    private void pokazQrRaportu() {
+    void pokazQrRaportu() {
         if (ivQr == null) return;
         String ip = Serwer.adres();
         if (ip == null) { dopiszDiag("Radio nie ma sieci Wi-Fi – połącz z hotspotem iPhone'a."); return; }
@@ -1285,7 +1391,7 @@ public class Glowna extends Activity {
     }
 
     // ================================================================== pomocnicze
-    private Bitmap obraz(String plik) {
+    Bitmap obraz(String plik) {
         synchronized (OBRAZY) {
             Bitmap b = OBRAZY.get(plik);
             if (b != null) return b;
@@ -1296,7 +1402,7 @@ public class Glowna extends Activity {
         }
     }
 
-    private Bitmap kodQR(String t, int rozm) {
+    Bitmap kodQR(String t, int rozm) {
         try {
             BitMatrix mx = new QRCodeWriter().encode(t, BarcodeFormat.QR_CODE, rozm, rozm);
             Bitmap b = Bitmap.createBitmap(rozm, rozm, Bitmap.Config.RGB_565);
@@ -1305,15 +1411,15 @@ public class Glowna extends Activity {
         } catch (Throwable e) { return null; }
     }
 
-    private boolean zainstalowana(String pkg) {
+    boolean zainstalowana(String pkg) {
         try { getPackageManager().getPackageInfo(pkg, 0); return true; } catch (Throwable t) { return false; }
     }
 
-    private String nazwaAplikacji(String pkg) {
+    String nazwaAplikacji(String pkg) {
         try { return getPackageManager().getApplicationLabel(getPackageManager().getApplicationInfo(pkg, 0)).toString(); } catch (Throwable t) { return pkg; }
     }
 
-    private boolean uruchomCicho(String pkg) {
+    boolean uruchomCicho(String pkg) {
         try {
             Intent i = getPackageManager().getLaunchIntentForPackage(pkg);
             if (i == null) return false;
@@ -1323,9 +1429,9 @@ public class Glowna extends Activity {
         } catch (Throwable t) { return false; }
     }
 
-    private void uruchom(String pkg, String nazwa) { if (!uruchomCicho(pkg)) toast("Brak aplikacji: " + nazwa); }
+    void uruchom(String pkg, String nazwa) { if (!uruchomCicho(pkg)) toast("Brak aplikacji: " + nazwa); }
 
-    private boolean skladnik(String pkg, String klasa) {
+    boolean skladnik(String pkg, String klasa) {
         try { startActivity(new Intent(Intent.ACTION_MAIN).setComponent(new ComponentName(pkg, klasa)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); return true; }
         catch (Throwable t) { return false; }
     }
@@ -1345,5 +1451,5 @@ public class Glowna extends Activity {
         toast("Nie znalazłem ekranu fabrycznego");
     }
 
-    private void toast(String s) { Toast.makeText(this, s, Toast.LENGTH_SHORT).show(); }
+    void toast(String s) { Toast.makeText(this, s, Toast.LENGTH_SHORT).show(); }
 }

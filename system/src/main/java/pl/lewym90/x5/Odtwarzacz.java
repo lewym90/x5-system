@@ -2,34 +2,43 @@ package pl.lewym90.x5;
 
 import android.content.ComponentName;
 import android.content.Context;
+import android.content.Intent;
 import android.graphics.Bitmap;
 import android.media.MediaMetadata;
 import android.media.session.MediaController;
+import android.media.session.MediaSession;
 import android.media.session.MediaSessionManager;
 import android.media.session.PlaybackState;
 import android.os.Handler;
 import android.os.Looper;
 import android.os.SystemClock;
 
+import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 
-/** Śledzi muzykę grającą w radiu (iPhone przez Bluetooth, Spotify, YouTube…) i pozwala nią sterować. */
+/**
+ * Śledzi, co gra w radiu (iPhone przez Bluetooth, Radio FM, DAB+, YouTube…) i pozwala tym sterować.
+ * Obserwuje WSZYSTKIE odtwarzacze naraz – gdy włączysz radio FM, karta przełącza się sama na to, co zaczęło grać ostatnie.
+ */
 final class Odtwarzacz {
     interface Zmiana { void odswiez(); }
+
+    static final String P_BT = "com.android.bluetooth", P_BT_APL = "com.imotor.btmusic", P_FM = "com.imotor.fmam",
+            P_DAB = "com.ex.dabplayer.pad", P_YT = "com.google.android.youtube";
 
     private final Context c;
     private final Handler h = new Handler(Looper.getMainLooper());
     private MediaSessionManager msm;
+    private final List<MediaController> wszystkie = new ArrayList<>();
+    private final Map<MediaSession.Token, MediaController.Callback> sluchacze = new HashMap<>();
+    private final Map<MediaSession.Token, Long> zaczeloGrac = new HashMap<>();
     private MediaController kontroler;
     private Zmiana zmiana;
     private boolean dziala;
 
-    private final MediaController.Callback cb = new MediaController.Callback() {
-        @Override public void onMetadataChanged(MediaMetadata m) { powiadom(); }
-        @Override public void onPlaybackStateChanged(PlaybackState s) { powiadom(); }
-        @Override public void onSessionDestroyed() { wybierz(null); }
-    };
-    private final MediaSessionManager.OnActiveSessionsChangedListener sesje = this::wybierz;
+    private final MediaSessionManager.OnActiveSessionsChangedListener sesje = this::nowaLista;
 
     Odtwarzacz(Context c) { this.c = c.getApplicationContext(); }
 
@@ -40,48 +49,106 @@ final class Odtwarzacz {
             msm = (MediaSessionManager) c.getSystemService(Context.MEDIA_SESSION_SERVICE);
             ComponentName cn = new ComponentName(c, Sluchacz.class);
             msm.addOnActiveSessionsChangedListener(sesje, cn, h);
-            wybierz(msm.getActiveSessions(cn));
             dziala = true;
+            nowaLista(msm.getActiveSessions(cn));
         } catch (SecurityException e) { dziala = false; }   // brak dostępu do powiadomień
     }
 
     void stop() {
         try { if (msm != null) msm.removeOnActiveSessionsChangedListener(sesje); } catch (Throwable ignored) { }
-        if (kontroler != null) kontroler.unregisterCallback(cb);
+        for (MediaController m : wszystkie) { MediaController.Callback cb = sluchacze.get(m.getSessionToken()); if (cb != null) m.unregisterCallback(cb); }
+        wszystkie.clear(); sluchacze.clear();
         kontroler = null; dziala = false;
     }
 
     boolean dostep() { return dziala; }
 
-    private void wybierz(List<MediaController> lista) {
+    /** Lista odtwarzaczy się zmieniła (ktoś doszedł albo zniknął). */
+    private void nowaLista(List<MediaController> lista) {
         if (lista == null && msm != null) {
             try { lista = msm.getActiveSessions(new ComponentName(c, Sluchacz.class)); } catch (Throwable t) { lista = null; }
         }
-        MediaController nowy = null;
-        if (lista != null) {
-            for (MediaController m : lista) {
-                if (m.getPackageName().equals(c.getPackageName())) continue;
-                PlaybackState s = m.getPlaybackState();
-                if (s != null && s.getState() == PlaybackState.STATE_PLAYING) { nowy = m; break; }
-                if (nowy == null) nowy = m;
-            }
+        List<MediaController> nowe = new ArrayList<>();
+        if (lista != null) for (MediaController m : lista) if (!m.getPackageName().equals(c.getPackageName())) nowe.add(m);
+        // odpinamy tych, których już nie ma
+        for (MediaController s : wszystkie) {
+            boolean jest = false;
+            for (MediaController n : nowe) if (n.getSessionToken().equals(s.getSessionToken())) jest = true;
+            if (!jest) { MediaController.Callback cb = sluchacze.remove(s.getSessionToken()); if (cb != null) s.unregisterCallback(cb); zaczeloGrac.remove(s.getSessionToken()); }
         }
-        if (kontroler != null && nowy != null && kontroler.getSessionToken().equals(nowy.getSessionToken())) { powiadom(); return; }
-        if (kontroler != null) kontroler.unregisterCallback(cb);
-        kontroler = nowy;
-        if (kontroler != null) kontroler.registerCallback(cb, h);
-        powiadom();
+        List<MediaController> wynik = new ArrayList<>();
+        for (MediaController n : nowe) {
+            MediaController stary = null;
+            for (MediaController s : wszystkie) if (s.getSessionToken().equals(n.getSessionToken())) stary = s;
+            if (stary != null) { wynik.add(stary); continue; }
+            final MediaController k = n;
+            MediaController.Callback cb = new MediaController.Callback() {
+                @Override public void onMetadataChanged(MediaMetadata md) { wybierz(); }
+                @Override public void onPlaybackStateChanged(PlaybackState st) {
+                    if (st != null && graStan(st.getState())) { if (!zaczeloGrac.containsKey(k.getSessionToken())) zaczeloGrac.put(k.getSessionToken(), SystemClock.elapsedRealtime()); }
+                    else zaczeloGrac.remove(k.getSessionToken());
+                    wybierz();
+                }
+                @Override public void onSessionDestroyed() { nowaLista(null); }
+            };
+            k.registerCallback(cb, h);
+            sluchacze.put(k.getSessionToken(), cb);
+            if (graStan(stan(k))) zaczeloGrac.put(k.getSessionToken(), SystemClock.elapsedRealtime() - 1);
+            wynik.add(k);
+        }
+        wszystkie.clear(); wszystkie.addAll(wynik);
+        wybierz();
     }
 
-    private void powiadom() { Zmiana z = zmiana; if (z != null) z.odswiez(); }
+    private static boolean graStan(int s) { return s == PlaybackState.STATE_PLAYING || s == PlaybackState.STATE_BUFFERING || s == PlaybackState.STATE_CONNECTING; }
+    private static int stan(MediaController m) { PlaybackState s = m.getPlaybackState(); return s == null ? PlaybackState.STATE_NONE : s.getState(); }
+
+    /** Kogo pokazać: to, co zaczęło grać najpóźniej; jeśli nic nie gra – to, co było pokazane (pauza), albo coś z opisem. */
+    private void wybierz() {
+        MediaController nowy = null; long najpozniej = Long.MIN_VALUE;
+        for (MediaController m : wszystkie) {
+            if (!graStan(stan(m))) continue;
+            Long t = zaczeloGrac.get(m.getSessionToken());
+            long tt = t == null ? 0 : t;
+            if (nowy == null || tt > najpozniej) { nowy = m; najpozniej = tt; }
+        }
+        if (nowy == null && kontroler != null) for (MediaController m : wszystkie) if (m.getSessionToken().equals(kontroler.getSessionToken())) nowy = m;
+        if (nowy == null) for (MediaController m : wszystkie) if (m.getMetadata() != null) { nowy = m; break; }
+        kontroler = nowy;
+        Zmiana z = zmiana; if (z != null) z.odswiez();
+    }
 
     // ---- odczyt
-    boolean jest() { return kontroler != null && kontroler.getMetadata() != null; }
+    /** Czy jest co pokazać: odtwarzacz z opisem albo taki, który gra / jest wstrzymany (radio często nie podaje tytułu). */
+    boolean jest() {
+        if (kontroler == null) return false;
+        int s = stan(kontroler);
+        return kontroler.getMetadata() != null || graStan(s) || s == PlaybackState.STATE_PAUSED;
+    }
     String pakiet() { return kontroler == null ? "" : kontroler.getPackageName(); }
-    String tytul() { return tekst(MediaMetadata.METADATA_KEY_TITLE); }
+    boolean radio() { String p = pakiet(); return p.equals(P_FM) || p.equals(P_DAB); }
+
+    /** Nazwa źródła do pokazania nad tytułem, albo null (wtedy nazwa aplikacji). */
+    static String zrodlo(String pkg) {
+        if (pkg.equals(P_BT) || pkg.equals(P_BT_APL)) return "iPhone · Bluetooth";
+        if (pkg.equals(P_FM)) return "Radio FM";
+        if (pkg.equals(P_DAB)) return "DAB+";
+        if (pkg.equals(P_YT)) return "YouTube";
+        if (pkg.equals("com.spotify.music")) return "Spotify";
+        return null;
+    }
+
+    String tytul() {
+        String t = tekst(MediaMetadata.METADATA_KEY_TITLE);
+        if (t.isEmpty()) t = tekst(MediaMetadata.METADATA_KEY_DISPLAY_TITLE);
+        return t;
+    }
     String wykonawca() {
         String a = tekst(MediaMetadata.METADATA_KEY_ARTIST);
-        return a.isEmpty() ? tekst(MediaMetadata.METADATA_KEY_ALBUM_ARTIST) : a;
+        if (a.isEmpty()) a = tekst(MediaMetadata.METADATA_KEY_ALBUM_ARTIST);
+        if (a.isEmpty()) a = tekst(MediaMetadata.METADATA_KEY_DISPLAY_SUBTITLE);
+        if (a.isEmpty() && radio()) a = tekst(MediaMetadata.METADATA_KEY_ALBUM);
+        return a;
     }
     private String tekst(String k) {
         if (kontroler == null || kontroler.getMetadata() == null) return "";
@@ -93,10 +160,11 @@ final class Odtwarzacz {
         MediaMetadata m = kontroler.getMetadata();
         Bitmap b = m.getBitmap(MediaMetadata.METADATA_KEY_ALBUM_ART);
         if (b == null) b = m.getBitmap(MediaMetadata.METADATA_KEY_ART);
+        if (b == null) b = m.getBitmap(MediaMetadata.METADATA_KEY_DISPLAY_ICON);
         return b;
     }
     long dlugosc() { return kontroler == null || kontroler.getMetadata() == null ? 0 : Math.max(0, kontroler.getMetadata().getLong(MediaMetadata.METADATA_KEY_DURATION)); }
-    boolean gra() { PlaybackState s = kontroler == null ? null : kontroler.getPlaybackState(); return s != null && s.getState() == PlaybackState.STATE_PLAYING; }
+    boolean gra() { return kontroler != null && graStan(stan(kontroler)); }
     long pozycja() {
         PlaybackState s = kontroler == null ? null : kontroler.getPlaybackState();
         if (s == null) return 0;
@@ -105,11 +173,36 @@ final class Odtwarzacz {
         long d = dlugosc();
         return d > 0 ? Math.min(Math.max(p, 0), d) : Math.max(p, 0);
     }
+    private long akcje() { PlaybackState s = kontroler == null ? null : kontroler.getPlaybackState(); return s == null ? 0 : s.getActions(); }
+
+    /** Opis wszystkich odtwarzaczy – do raportu. */
+    String opisWszystkich() {
+        StringBuilder s = new StringBuilder();
+        for (MediaController m : wszystkie) s.append("  ").append(m == kontroler ? "▶ " : "  ").append(DiagDodatki.opis(m)).append('\n');
+        return s.length() == 0 ? "  (brak odtwarzaczy)\n" : s.toString();
+    }
 
     // ---- sterowanie
     void graj() { if (kontroler != null) kontroler.getTransportControls().play(); }
     void pauza() { if (kontroler != null) kontroler.getTransportControls().pause(); }
     void przelacz() { if (gra()) pauza(); else graj(); }
-    void nastepny() { if (kontroler != null) kontroler.getTransportControls().skipToNext(); }
-    void poprzedni() { if (kontroler != null) kontroler.getTransportControls().skipToPrevious(); }
+
+    /** Radio FM nie zawsze obsługuje „następny” przez odtwarzacz – wtedy wysyłamy polecenie do usługi radia (jak jego przycisk). */
+    void nastepny() {
+        if (kontroler == null) return;
+        if (pakiet().equals(P_FM) && (akcje() & PlaybackState.ACTION_SKIP_TO_NEXT) == 0) { radio("com.imotor.radio.ACITON_NEXT_STATION"); return; }
+        kontroler.getTransportControls().skipToNext();
+    }
+    void poprzedni() {
+        if (kontroler == null) return;
+        if (pakiet().equals(P_FM) && (akcje() & PlaybackState.ACTION_SKIP_TO_PREVIOUS) == 0) { radio("com.imotor.radio.ACTION_PREV_STATION"); return; }
+        kontroler.getTransportControls().skipToPrevious();
+    }
+    private void radio(String akcja) { try { c.startService(new Intent(akcja).setPackage(P_FM)); } catch (Throwable ignored) { } }
+
+    /** Do testu: wyślij „następny” bezpośrednio przez odtwarzacz danej aplikacji. */
+    String nastepnyPrzez(String pkg) {
+        for (MediaController m : wszystkie) if (m.getPackageName().equals(pkg)) { m.getTransportControls().skipToNext(); return "wysłano skipToNext do " + pkg; }
+        return "brak odtwarzacza " + pkg;
+    }
 }

@@ -20,8 +20,9 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
 /**
- * Lekka mapa z kafelków (CARTO – dane OpenStreetMap), północ u góry, strzałka w kolorze motywu.
+ * Lekka mapa z kafelków Esri (szara mapa „Canvas”, dane m.in. OpenStreetMap), północ u góry, strzałka w kolorze motywu.
  * Kafelki trzymane w pamięci i na dysku, więc po pierwszej jeździe okolica działa bez internetu.
+ * (Do wersji 1.1 były kafelki CARTO – od grudnia 2026 wymagają klucza i pokazywały „API KEY REQUIRED”.)
  */
 final class MapaView extends View {
     private static final int Z = 16, T = 256;
@@ -44,11 +45,30 @@ final class MapaView extends View {
     MapaView(Context c, boolean ciemny, int akcent) {
         super(c);
         this.ciemny = ciemny; this.akcent = akcent;
-        katalog = new File(c.getCacheDir(), ciemny ? "mapa-c" : "mapa-j");
+        katalog = new File(c.getCacheDir(), ciemny ? "mapa2-c" : "mapa2-j");
         katalog.mkdirs();
-        tlo.setColor(ciemny ? 0xFF0D0E11 : 0xFFE8EBEE);
+        usunStare(c);
+        tlo.setColor(ciemny ? 0xFF101112 : 0xFFEAEBEC);
+        // szara mapa Esri jest jasnoszara (tło ~#474747) – przyciemniamy ją do czerni ekranu; jasną lekko schładzamy
+        float[] mx = ciemny
+                ? new float[] { 1.6f, 0, 0, 0, -97, 0, 1.6f, 0, 0, -96, 0, 0, 1.6f, 0, -94, 0, 0, 0, 1, 0 }
+                : new float[] { 0.985f, 0, 0, 0, -1, 0, 0.985f, 0, 0, 0, 0, 0, 0.985f, 0, 3, 0, 0, 0, 1, 0 };
+        p.setColorFilter(new android.graphics.ColorMatrixColorFilter(mx));
         strz.setColor(akcent);
         strzalka.moveTo(0, -16); strzalka.lineTo(12, 13); strzalka.lineTo(0, 6); strzalka.lineTo(-12, 13); strzalka.close();
+    }
+
+    private static boolean posprzatane = false;
+    /** Kafelki CARTO z wersji 1.1 (z napisem „API KEY REQUIRED”) – kasujemy raz. */
+    private static void usunStare(Context c) {
+        if (posprzatane) return;
+        posprzatane = true;
+        for (String n : new String[] { "mapa-c", "mapa-j" }) {
+            File d = new File(c.getCacheDir(), n);
+            File[] f = d.listFiles();
+            if (f != null) for (File x : f) x.delete();
+            d.delete();
+        }
     }
 
     void pozycja(double la, double lo, float kurs) {
@@ -105,13 +125,13 @@ final class MapaView extends View {
         final int fx = x, fy = y;
         POBIERANIE.execute(() -> {
             Bitmap wynik = null;
-            File plik = new File(katalog, fx + "_" + fy + ".png");
+            File plik = new File(katalog, fx + "_" + fy + ".jpg");
             try {
                 if (plik.exists()) wynik = BitmapFactory.decodeFile(plik.getPath());
                 if (wynik == null) {
-                    String styl = ciemny ? "dark_all" : "light_all";
-                    char s = "abcd".charAt((fx + fy) & 3);
-                    byte[] d = Dane.pobierz("https://" + s + ".basemaps.cartocdn.com/" + styl + "/" + Z + "/" + fx + "/" + fy + ".png", 10000);
+                    String styl = ciemny ? "World_Dark_Gray_Base" : "World_Light_Gray_Base";
+                    byte[] d = Dane.pobierz("https://services.arcgisonline.com/ArcGIS/rest/services/Canvas/" + styl + "/MapServer/tile/"
+                            + Z + "/" + fy + "/" + fx, 10000);
                     wynik = BitmapFactory.decodeByteArray(d, 0, d.length);
                     if (wynik != null) try (FileOutputStream o = new FileOutputStream(plik)) { o.write(d); }
                 }

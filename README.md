@@ -4,11 +4,13 @@
 
 Własny system na ekran radia z Androidem w BMW X5 (E53): Start z zegarem, pogodą i stanem drogi, planem z Kalendarza, mapą i muzyką z iPhone'a; Aplikacje; Ustawienia (motyw jasny/ciemny/automatyczny, 6 kolorów, tło górnego pasa); przyciski kierownicy; wbudowana diagnostyka (Zwiad 2).
 
-Wersja 1.0 działa jak zwykła aplikacja (nie zastępuje ekranu fabrycznego). Radio, telefon, korektor i informacje o aucie otwierają aplikacje producenta.
+Działa jak zwykła aplikacja (nie zastępuje ekranu fabrycznego). Radio, telefon, korektor i informacje o aucie otwierają aplikacje producenta.
+
+**Wersja 1.2:** mapa na kafelkach Esri (CARTO wymaga już klucza), stuknięcie mapy i przycisk głosowy otwierają CarPlay, Radio FM / DAB+ widać na karcie muzyki, źródła muzyki zawsze na ekranie Muzyka, jasny górny pas w jasnym motywie, „Żywe niebo” według prawdziwego wschodu i zachodu słońca, przyciski kierownicy przejmowane przed radiem, prowadzony „Test w aucie” krok po kroku, strona w radiu na porcie 8771.
 
 ---
 
-## X5 Zwiad (poprzednia aplikacja diagnostyczna)
+## X5 Zwiad (poprzednia aplikacja diagnostyczna – można ją odinstalować)
 
 [Pobierz X5 Zwiad](https://github.com/lewym90/x5-system/raw/main/pobierz/x5-zwiad.apk)
 

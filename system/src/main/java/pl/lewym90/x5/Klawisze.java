@@ -5,13 +5,19 @@ import android.view.KeyEvent;
 import android.view.accessibility.AccessibilityEvent;
 
 /**
- * Usługa dostępności: widzi przyciski kierownicy i to, która aplikacja jest na ekranie – także gdy X5 System
- * jest w tle (np. w CarPlay). W wersji 1.1 tylko zapisuje to do diagnostyki i niczego nie przechwytuje.
+ * Usługa dostępności: widzi przyciski kierownicy i to, która aplikacja jest na ekranie.
+ * Od wersji 1.2: gdy na ekranie jest X5 System, przejmuje przyciski kierownicy (▲ ▼ głosowy), zanim zobaczy je radio –
+ * żeby np. ▼ nie przełączało radia na jego własną Muzykę. W innych aplikacjach (CarPlay itd.) niczego nie zabiera.
  */
 public class Klawisze extends AccessibilityService {
     interface Odbiorca { void zapisz(String s); }
+    /** Zwraca true, gdy klawisz obsłużony i ma nie trafić dalej. */
+    interface Przechwyt { boolean klawisz(KeyEvent e, boolean zUslugi); }
+
     static volatile Odbiorca odbiorca;
+    static volatile Przechwyt przechwyt;      // ustawia Glowna, gdy jest na ekranie
     static volatile String naEkranie = "";
+    static volatile long naEkranieOd = 0;
     static volatile boolean dziala = false;
 
     @Override protected void onServiceConnected() { dziala = true; }
@@ -19,16 +25,21 @@ public class Klawisze extends AccessibilityService {
 
     @Override protected boolean onKeyEvent(KeyEvent e) {
         Odbiorca o = odbiorca;
-        if (o != null) o.zapisz((e.getAction() == KeyEvent.ACTION_DOWN ? "▼ " : "▲ ") + "KLAWISZ (w tle, ekran: " + naEkranie + ") "
+        if (o != null) o.zapisz((e.getAction() == KeyEvent.ACTION_DOWN ? "▼ " : "▲ ") + "KLAWISZ (usługa, ekran: " + naEkranie + ") "
                 + KeyEvent.keyCodeToString(e.getKeyCode()) + " (kod " + e.getKeyCode() + ")");
-        return false;   // nie zabieramy klawisza – działa jak dotąd
+        Przechwyt p = przechwyt;
+        if (p == null) return false;
+        try { return p.klawisz(e, true); } catch (Throwable t) { return false; }
     }
 
     @Override public void onAccessibilityEvent(AccessibilityEvent e) {
         if (e.getEventType() != AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED || e.getPackageName() == null) return;
         String p = e.getPackageName().toString();
+        // klawiatura i okienka systemu nie są „aplikacją na ekranie”
+        if (p.equals("com.android.systemui") || p.contains("inputmethod")) return;
         if (p.equals(naEkranie)) return;
         naEkranie = p;
+        naEkranieOd = System.currentTimeMillis();
         Odbiorca o = odbiorca;
         if (o != null) o.zapisz("NA EKRANIE: " + p + (e.getClassName() != null ? " / " + e.getClassName() : ""));
     }

@@ -18,23 +18,30 @@ import java.util.Locale;
  * może wkleić adres Kalendarza albo pobrać raport diagnostyki. Nic nie wychodzi do internetu.
  */
 final class Serwer {
-    static final int PORT = 8765;
+    // 8765 zajmował X5 Zwiad (pierwsza aplikacja testowa) – kod QR otwierał wtedy jego stronę
+    static final int PORT = 8771;
 
     interface Kalendarz { void ustaw(String adres); }
 
     private ServerSocket gniazdo;
     volatile String raport = "";
     volatile Kalendarz kalendarz;
+    /** null = działa; inaczej opis problemu (np. port zajęty) – pokazywany w Ustawieniach. */
+    static volatile String blad = null;
 
     void start() {
         if (gniazdo != null) return;
         new Thread(() -> {
             try {
-                gniazdo = new ServerSocket(PORT);
-                while (!gniazdo.isClosed()) {
-                    try (Socket s = gniazdo.accept()) { obsluz(s); } catch (Throwable ignored) { }
+                ServerSocket g = new ServerSocket();
+                gniazdo = g;
+                g.setReuseAddress(true);
+                g.bind(new java.net.InetSocketAddress(PORT));
+                blad = null;
+                while (!g.isClosed()) {
+                    try (Socket s = g.accept()) { obsluz(s); } catch (Throwable ignored) { }
                 }
-            } catch (Throwable ignored) { }
+            } catch (Throwable t) { blad = "port " + PORT + ": " + t.getClass().getSimpleName(); gniazdo = null; }
         }, "serwer").start();
     }
 
@@ -82,11 +89,12 @@ final class Serwer {
         String r = raport;
         String html = "<!doctype html><meta charset=utf-8><meta name=viewport content='width=device-width,initial-scale=1'>"
                 + "<body style='font-family:-apple-system,sans-serif;background:#0b0b0d;color:#eee;padding:22px;line-height:1.4'>"
-                + "<h2 style='color:#ff9a2e;margin-top:0'>X5 System</h2>" + komunikat
-                + "<h3>Kalendarz</h3><p style='color:#aaa'>Wklej adres z aplikacji Scriptable (skrypt „Kalendarz”, linijka <b>DATA_URL</b>) – możesz wkleić całą linijkę.</p>"
+                + "<h2 style='color:#ff9a2e;margin-top:0'>X5 System " + BuildConfig.VERSION_NAME + "</h2>" + komunikat
+                + (r.isEmpty() ? "" : "<h3>Raport z testu</h3><p><a href='/raport.txt' style='display:inline-block;background:#ff9a2e;color:#111;padding:16px 26px;border-radius:12px;text-decoration:none;font-size:20px'>Pobierz raport</a></p>"
+                    + "<p style='color:#aaa'>Po pobraniu: stuknij ikonę pobierania w Safari → plik <b>x5-diagnostyka.txt</b> → udostępnij → Claude (albo w czacie z Claude: spinacz → Pliki).</p>")
+                + "<h3>Kalendarz</h3><p style='color:#aaa'>Wklej adres kalendarza (ten, który dostałeś w czacie od Claude – zaczyna się od https:// i ma w środku /widget/).</p>"
                 + "<form method=post action='/kalendarz'><textarea name=url rows=4 style='width:100%;font-size:16px;border-radius:10px;padding:10px' placeholder='https://…/widget/…'></textarea>"
                 + "<p><button style='background:#ff9a2e;color:#111;border:0;padding:14px 22px;border-radius:12px;font-size:18px'>Zapisz w radiu</button></p></form>"
-                + (r.isEmpty() ? "" : "<h3>Diagnostyka</h3><p><a href='/raport.txt' style='display:inline-block;background:#ff9a2e;color:#111;padding:14px 22px;border-radius:12px;text-decoration:none;font-size:18px'>Pobierz raport</a></p><p style='color:#888'>Zapisz plik w aplikacji Pliki i wrzuć go do czatu z Claude.</p>")
                 + "</body>";
         wyslij(s.getOutputStream(), "text/html; charset=utf-8", html.getBytes(StandardCharsets.UTF_8));
     }
