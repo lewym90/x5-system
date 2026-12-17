@@ -1,0 +1,35 @@
+plugins { id 'com.android.application' }
+
+android {
+    namespace 'pl.lewym90.x5zwiad'
+    compileSdk 34
+    defaultConfig {
+        applicationId 'pl.lewym90.x5zwiad'
+        minSdk 24
+        targetSdk 34
+        versionCode 1
+        versionName '1.0'
+    }
+    signingConfigs {
+        x5 {
+            storeFile rootProject.file('klucz/x5.jks')
+            storePassword 'x5system'
+            keyAlias 'x5'
+            keyPassword 'x5system'
+        }
+    }
+    buildTypes {
+        release {
+            minifyEnabled false
+            signingConfig signingConfigs.x5
+        }
+    }
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+}
+
+dependencies {
+    implementation 'com.google.zxing:core:3.5.3'
+}
