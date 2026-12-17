@@ -81,20 +81,26 @@ public class EkranyTest {
         a.getSharedPreferences("x5", 0).edit().putString("tryb", "auto").putString("tlo", "bmw").putInt("kolor", 1).commit();
         p.wschod = System.currentTimeMillis() - 3600_000L * 30; p.zachod = System.currentTimeMillis() - 3600_000L * 25; // noc
 
+        // udajemy zainstalowany OsmAnd (do kroku Nawigacja i ustawień)
+        android.content.pm.PackageInfo pi = new android.content.pm.PackageInfo();
+        pi.packageName = "net.osmand"; pi.applicationInfo = new android.content.pm.ApplicationInfo();
+        pi.applicationInfo.packageName = "net.osmand"; pi.applicationInfo.nonLocalizedLabel = "OsmAnd";
+        org.robolectric.Shadows.shadowOf(a.getPackageManager()).installPackage(pi);
         // test w aucie – każdy krok
         DiagDodatki.pominDab = true;
         wywolaj(a, "startTestu", 0);
         ShadowLooper.idleMainLooper();
         zapisz(a, "test-00-start");
         Object t = a.getClass().getDeclaredField("test").get(a);
-        String[] nazwy = { "start", "zgody", "auto", "kierownica", "carplay", "fm", "dab", "bt", "can", "telefon", "koniec" };
-        for (int k = 1; k <= 10; k++) {
+        String[] nazwy = { "start", "zgody", "auto", "kierownica", "fm", "dab", "bt", "nawigacja", "can", "koniec" };
+        for (int k = 1; k <= 9; k++) {
             if (k == 2) continue;   // testy automatyczne – niżej osobno
             ustaw(t, "krok", k); ustaw(t, "etap", 0);
-            if (k == 10) { wywolaj(a, "zlozRaport", "test"); }
+            if (k == 9) { wywolaj(a, "zlozRaport", "test"); }
             wywolaj(a, "zbuduj"); ShadowLooper.idleMainLooper();
             zapisz(a, String.format("test-%02d-%s", k, nazwy[k]));
             if (k >= 4 && k <= 7) {
+                if (k == 7) { Sluchacz.nawigacja = Sluchacz.rozbierz("300 m • Skręć w prawo", "ul. Lipowa 1,2 km\n12 km • 15 min • 14:32", "", "net.osmand"); }
                 ustaw(t, "etap", 2);
                 wywolaj(a, "zbuduj"); ShadowLooper.idleMainLooper();
                 zapisz(a, String.format("test-%02d-%s-po", k, nazwy[k]));
@@ -109,6 +115,16 @@ public class EkranyTest {
         zapisz(a, "test-03-kierownica-2");
         wywolaj(a, "koniecTestu", "diagnostyka");
         ShadowLooper.idleMainLooper();
+
+        // Start z prowadzącą nawigacją (manewr z OsmAnd) + ustawienia nawigacji
+        Sluchacz.nawigacja = Sluchacz.rozbierz("300 m • Skręć w prawo", "ul. Lipowa 1,2 km\n12 km • 15 min • 14:32", "", "net.osmand");
+        wywolaj(a, "pokaz", "start"); ShadowLooper.idleMainLooper(); zapisz(a, "start-nawigacja");
+        Sluchacz.nawigacja = Sluchacz.rozbierz("200 m", "Skręć w lewo w Lipowa", "14:32 · 12 min · 4,1 km", "com.google.android.apps.maps");
+        a.getSharedPreferences("x5", 0).edit().putString("tryb", "jasny").commit();
+        wywolaj(a, "pokaz", "start"); ShadowLooper.idleMainLooper(); zapisz(a, "start-nawigacja-google-jasny");
+        a.getSharedPreferences("x5", 0).edit().putString("tryb", "auto").commit();
+        Sluchacz.nawigacja = null;
+        ustaw(a, "sekcja", "nawigacja"); wywolaj(a, "pokaz", "ustawienia"); ShadowLooper.idleMainLooper(); zapisz(a, "ustawienia-nawigacja");
 
         // diagnostyka: testy statyczne i nasłuch nie mogą się wysypać
         final StringBuilder wynik = new StringBuilder();

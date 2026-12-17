@@ -57,6 +57,9 @@ public class Glowna extends Activity {
     static final int KOD_GORA = KeyEvent.KEYCODE_CALL, KOD_DOL = 292, KOD_GLOS = KeyEvent.KEYCODE_MEDIA_NEXT;
     /** Dwa sposoby otwarcia CarPlay: ekran producenta „Połączenie telefoniczne → CarPlay” i aplikacja CarLetter. */
     static final String[][] CARPLAY = { { "com.imotor.phoneconnect", "com.imotor.phoneconnect.Carplay" }, { "com.carletter.car", "com.carletter.car.ui.CarletterActivity" } };
+    static final String P_GMAPS = "com.google.android.apps.maps", P_HERE = "com.here.app.maps";
+    /** Nawigacja otwierana z mapy na Starcie – pierwsza zainstalowana, chyba że wybrano inną w Ustawieniach. */
+    static final String[] NAWI_KOLEJNOSC = { "net.osmand.plus", "net.osmand", P_HERE, P_GMAPS };
 
     final Handler h = new Handler(Looper.getMainLooper());
     Motyw m;
@@ -89,6 +92,7 @@ public class Glowna extends Activity {
     private Widoki.Kompas kompas;
     private LinearLayout manewr, eta, chipCarPlay, chipyZrodel;
     private TextView tvManewr, tvManewrTekst, tvEta, tvPredkosc, tvGps;
+    private ImageView ivManewr;
     private ImageView ivOkladka, ivPlay;
     private TextView tvZrodlo, tvTytul, tvWyk, tvT1, tvT2;
     private Widoki.Pasek pasek;
@@ -238,7 +242,7 @@ public class Glowna extends Activity {
         ekran.removeAllViews();
         tvZegar = tvData = tvTemp = tvMiasto = tvStatus = tvL2 = tvL3 = tvZegarMaly = null;
         ivPogoda = ivStatus = ivL2 = null; chip = boxKal = null; mapa = null; kompas = null; manewr = eta = null;
-        tvManewr = tvManewrTekst = tvEta = tvPredkosc = tvGps = null;
+        tvManewr = tvManewrTekst = tvEta = tvPredkosc = tvGps = null; ivManewr = null;
         ivOkladka = ivPlay = null; tvZrodlo = tvTytul = tvWyk = tvT1 = tvT2 = null; pasek = null; muzykaTresc = muzykaBrak = postep = null;
         tvBrakTytul = tvBrakOpis = null; tvLog = null; logScroll = null; ivQr = null; chipCarPlay = null; chipyZrodel = null;
         switch (biezacy) {
@@ -355,12 +359,15 @@ public class Glowna extends Activity {
         manewr.setPadding(16, 12, 20, 14);
         manewr.setBackground(Ui.pelne(m.nakladka, 14, m.ramka, 1));
         LinearLayout r1 = Ui.poziom(this, 12);
-        r1.addView(Ui.ikona(this, R.drawable.ic_turn, m.txt, 40));
+        r1.setGravity(Gravity.CENTER_VERTICAL);
+        ivManewr = Ui.ikona(this, R.drawable.ic_turn, m.txt, 52);
+        r1.addView(ivManewr, Ui.lp(52, 52));
         tvManewr = Ui.tekst(this, "", 40, m.txt, Ui.J300);
         r1.addView(tvManewr);
         manewr.addView(r1);
-        tvManewrTekst = Ui.tekst(this, "", 18, m.sub, Ui.J400);
-        tvManewrTekst.setMaxWidth(w - 70);
+        tvManewrTekst = Ui.tekst(this, "", 19, m.sub, Ui.J400);
+        tvManewrTekst.setMaxWidth(w - 130);
+        tvManewrTekst.setSingleLine(false); tvManewrTekst.setMaxLines(2);
         manewr.addView(tvManewrTekst);
         FrameLayout.LayoutParams lm1 = new FrameLayout.LayoutParams(Ui.WRAP, Ui.WRAP);
         lm1.leftMargin = 14; lm1.topMargin = 14;
@@ -390,18 +397,18 @@ public class Glowna extends Activity {
         atr.setGravity(Gravity.END);
         Ui.w(k, atr, w - 300, hh - 20, 290, 16);
 
-        // nawigacja jest w CarPlay (z iPhone'a) – stuknięcie mapy otwiera CarPlay
+        // stuknięcie mapy otwiera nawigację (OsmAnd / HERE / Google); gdy prowadzi, na mapie widać manewr i czas dojazdu
         chipCarPlay = Ui.poziom(this, 8);
         chipCarPlay.setPadding(12, 0, 16, 0);
         chipCarPlay.setGravity(Gravity.CENTER_VERTICAL);
         chipCarPlay.setBackground(Ui.pelne(m.nakladka, 14, m.ramka, 1));
-        chipCarPlay.addView(Ui.ikona(this, R.drawable.ic_carplay, m.akcent, 24));
-        chipCarPlay.addView(Ui.tekst(this, "Nawigacja w CarPlay", 17, m.txt, Ui.J400));
+        chipCarPlay.addView(Ui.ikona(this, R.drawable.ic_nav, m.akcent, 24));
+        chipCarPlay.addView(Ui.tekst(this, nawiPakiet().isEmpty() ? "Brak nawigacji – Ustawienia" : "Dokąd jedziemy?", 17, m.txt, Ui.J400));
         FrameLayout.LayoutParams lc = new FrameLayout.LayoutParams(Ui.WRAP, 44);
         lc.leftMargin = 14; lc.topMargin = 14;
         k.addView(chipCarPlay, lc);
 
-        k.setOnClickListener(v -> carPlay());
+        k.setOnClickListener(v -> otworzNawigacje());
     }
 
     private void kartaMuzyka(int x, int y, int w, int hh, boolean duza) {
@@ -591,8 +598,8 @@ public class Glowna extends Activity {
     }
 
     private void dok(String aktywny) {
-        String[][] el = { { "carplay", "Apple CarPlay" }, { "phone", "Telefon" }, { "radio", "Radio" }, { "eq", "Korektor" }, { "car", "Samochód" }, { "apps", "Aplikacje" } };
-        int[] ik = { R.drawable.ic_carplay, R.drawable.ic_phone, R.drawable.ic_radio, R.drawable.ic_eq, R.drawable.ic_car, R.drawable.ic_apps };
+        String[][] el = { { "dom", "Do domu" }, { "phone", "Telefon" }, { "radio", "Radio" }, { "eq", "Korektor" }, { "car", "Samochód" }, { "apps", "Aplikacje" } };
+        int[] ik = { R.drawable.ic_home, R.drawable.ic_phone, R.drawable.ic_radio, R.drawable.ic_eq, R.drawable.ic_car, R.drawable.ic_apps };
         int sz = (W - 40 - 5 * 14) / 6;
         for (int i = 0; i < el.length; i++) {
             LinearLayout b = Ui.poziom(this, 12);
@@ -612,7 +619,7 @@ public class Glowna extends Activity {
 
     private void akcjaDoku(int i) {
         switch (i) {
-            case 0: carPlay(); break;
+            case 0: doDomu(); break;
             case 1: if (!uruchomCicho("com.imotor.contacts")) if (!uruchomCicho("com.imotor.dialer")) toast("Brak aplikacji telefonu"); break;
             case 2: uruchom("com.imotor.fmam", "Radio"); break;
             case 3: korektor(); break;
@@ -650,23 +657,26 @@ public class Glowna extends Activity {
     private void ekranAplikacje() {
         naglowek("Aplikacje");
         Object[][] a = {
-                { R.drawable.ic_carplay, "Połącz iPhone'a", "CarPlay – parowanie", "com.imotor.phoneconnect" },
-                { R.drawable.ic_offline, "HERE WeGo", "nawigacja bez internetu", "com.here.app.maps" },
+                { R.drawable.ic_carplay, "Apple CarPlay", "iPhone na ekranie", "#carplay" },
+                { R.drawable.ic_maps, "Mapy Google", "nawigacja Google", P_GMAPS },
+                { R.drawable.ic_nav, "OsmAnd", "nawigacja bez internetu", "#osmand" },
+                { R.drawable.ic_offline, "HERE WeGo", "nawigacja bez internetu", P_HERE },
                 { R.drawable.ic_spot, "Spotify", "muzyka w sieci", "com.spotify.music" },
                 { R.drawable.ic_yt, "YouTube", "filmy i muzyka", "com.google.android.youtube" },
                 { R.drawable.ic_dsp, "AI DSP", "efekty dźwięku", "com.txznet.viper" },
                 { R.drawable.ic_cam, "Kamera cofania", "podgląd z tyłu", "com.imotor.backcar" },
                 { R.drawable.ic_web, "Chrome", "przeglądarka", "com.android.chrome" },
-                { R.drawable.ic_sliders, "Ustawienia", "wygląd, kalendarz, diagnostyka", "#ustawienia" },
-                { R.drawable.ic_gear, "Ustawienia radia", "system producenta", "#ustawienia-radia" },
-                { R.drawable.ic_back, "Ekran fabryczny", "menu radia producenta", "#fabryczny" },
+                { R.drawable.ic_sliders, "Ustawienia", "X5 System", "#ustawienia" },
+                { R.drawable.ic_gear, "Ustawienia radia", "producenta", "#ustawienia-radia" },
+                { R.drawable.ic_back, "Ekran fabryczny", "menu producenta", "#fabryczny" },
         };
-        int sz = (W - 40 - 4 * 14) / 5, wy = (492 - 14) / 2;
+        int kol = 6, sz = (W - 40 - (kol - 1) * 14) / kol, wy = (492 - 14) / 2;
         for (int i = 0; i < a.length; i++) {
             String cel = (String) a[i][3], nazwa = (String) a[i][1];
-            boolean jest = cel.startsWith("#") || zainstalowana(cel);
+            boolean jest = cel.equals("#osmand") ? !osmand().isEmpty() : cel.equals("#carplay") ? zainstalowana("com.carletter.car") || zainstalowana("com.imotor.phoneconnect")
+                    : cel.startsWith("#") || zainstalowana(cel);
             LinearLayout t = Ui.pion(this, 0);
-            t.setPadding(22, 24, 22, 22);
+            t.setPadding(20, 22, 18, 20);
             t.setBackground(Ui.gradient(m.ciemny ? 0xFF1B1B1F : 0xFFFFFFFF, m.ciemny ? 0xFF0F0F12 : 0xFFF3F4F6, 18, m.ramka, 1));
             FrameLayout ik = new FrameLayout(this);
             ik.setBackground(Ui.pelne(m.akcentA(0x1F), 18, m.akcentA(0x59), 1));
@@ -674,18 +684,20 @@ public class Glowna extends Activity {
             ik.addView(iv, new FrameLayout.LayoutParams(32, 32, Gravity.CENTER));
             t.addView(ik, Ui.lp(64, 64));
             t.addView(new View(this), Ui.lpW(1, 0, 1));
-            t.addView(Ui.tekst(this, (String) a[i][1], 23, m.txt, Ui.J500));
-            t.addView(Ui.tekst(this, jest ? (String) a[i][2] : "nie zainstalowano", 16, m.dim, Ui.J400), Ui.lpM(Ui.WRAP, Ui.WRAP, 0, 4, 0, 0));
-            if (!jest) t.setAlpha(0.45f);
+            t.addView(Ui.tekst(this, nazwa, 20, m.txt, Ui.J500));
+            t.addView(Ui.tekst(this, jest ? (String) a[i][2] : cel.equals("#osmand") ? "stuknij – zainstaluj" : "nie zainstalowano", 16, m.dim, Ui.J400), Ui.lpM(Ui.WRAP, Ui.WRAP, 0, 4, 0, 0));
+            if (!jest && !cel.equals("#osmand")) t.setAlpha(0.45f);
             t.setOnClickListener(v -> {
                 switch (cel) {
+                    case "#carplay": carPlay(); break;
+                    case "#osmand": if (!uruchomCicho(osmand())) sklep("net.osmand"); break;
                     case "#ustawienia": pokaz("ustawienia"); break;
                     case "#ustawienia-radia": try { startActivity(new Intent(Settings.ACTION_SETTINGS)); } catch (Throwable e) { toast("Nie udało się otworzyć"); } break;
                     case "#fabryczny": ekranFabryczny(); break;
                     default: uruchom(cel, nazwa);
                 }
             });
-            Ui.w(ekran, t, 20 + (i % 5) * (sz + 14), 94 + (i / 5) * (wy + 14), sz, wy);
+            Ui.w(ekran, t, 20 + (i % kol) * (sz + 14), 94 + (i / kol) * (wy + 14), sz, wy);
         }
         dok("Aplikacje");
     }
@@ -693,8 +705,8 @@ public class Glowna extends Activity {
     // ------------------------------------------------------------------ USTAWIENIA
     private void ekranUstawienia() {
         naglowek("Ustawienia");
-        String[][] sek = { { "wyglad", "Wygląd" }, { "kalendarz", "Kalendarz" }, { "kierownica", "Kierownica" }, { "system", "System" }, { "diagnostyka", "Diagnostyka" } };
-        int[] ik = { R.drawable.ic_palette, R.drawable.ic_calendar, R.drawable.ic_wheel, R.drawable.ic_info, R.drawable.ic_pulse };
+        String[][] sek = { { "wyglad", "Wygląd" }, { "nawigacja", "Nawigacja" }, { "kalendarz", "Kalendarz" }, { "kierownica", "Kierownica" }, { "system", "System" }, { "diagnostyka", "Diagnostyka" } };
+        int[] ik = { R.drawable.ic_palette, R.drawable.ic_nav, R.drawable.ic_calendar, R.drawable.ic_wheel, R.drawable.ic_info, R.drawable.ic_pulse };
         LinearLayout nav = Ui.pion(this, 6);
         nav.setPadding(14, 14, 14, 14);
         nav.setBackground(Ui.karta(m));
@@ -707,7 +719,7 @@ public class Glowna extends Activity {
             r.addView(Ui.tekst(this, sek[i][1], 21, akt ? m.txt : m.sub, akt ? Ui.J500 : Ui.J400));
             final String s = sek[i][0];
             r.setOnClickListener(v -> { sekcja = s; zbuduj(); });
-            nav.addView(r, Ui.lp(Ui.MATCH, 64));
+            nav.addView(r, Ui.lp(Ui.MATCH, 62));
         }
         Ui.w(ekran, nav, 20, 94, 320, 494);
         FrameLayout panel = Ui.w(ekran, new FrameLayout(this), 356, 94, W - 376, 494);
@@ -717,6 +729,7 @@ public class Glowna extends Activity {
         panel.addView(p, new FrameLayout.LayoutParams(Ui.MATCH, Ui.MATCH));
         switch (sekcja) {
             case "kalendarz": panelKalendarz(p); break;
+            case "nawigacja": panelNawigacja(p); break;
             case "kierownica": panelKierownica(p); break;
             case "system": panelSystem(p); break;
             case "diagnostyka": panelDiagnostyka(p); break;
@@ -838,7 +851,7 @@ public class Glowna extends Activity {
         String[][] r = {
                 { "▲  górny", "następny utwór / stacja", "kod " + pr.getInt("klaw_gora", KOD_GORA) },
                 { "▼  dolny", "poprzedni utwór / stacja", "kod " + pr.getInt("klaw_dol", KOD_DOL) },
-                { "przycisk głosowy", "otwiera Apple CarPlay", "kod " + pr.getInt("klaw_glos", KOD_GLOS) },
+                { "przycisk głosowy", "otwiera nawigację", "kod " + pr.getInt("klaw_glos", KOD_GLOS) },
                 { "+ / −", "głośność (jak dotąd)", "" } };
         for (String[] x : r) {
             LinearLayout w = Ui.poziom(this, 0);
@@ -849,7 +862,7 @@ public class Glowna extends Activity {
             p.addView(Ui.kreska(this, m.ramka), Ui.lp(Ui.MATCH, 1));
         }
         TextView o = Ui.tekst(this, Klawisze.dziala
-                ? "Gdy otwarty jest CarPlay albo inna aplikacja, przyciski działają jak dotychczas."
+                ? "Gdy otwarta jest nawigacja albo inna aplikacja, przyciski działają jak dotychczas."
                 : "Włącz „X5 System” w Ułatwieniach dostępu (Test w aucie → krok Zgody) – wtedy ▼ nie będzie przełączać radia na jego Muzykę.", 17, m.dim, Ui.J400);
         o.setSingleLine(false); o.setMaxLines(3);
         p.addView(o, Ui.lpM(Ui.MATCH, Ui.WRAP, 0, 16, 0, 0));
@@ -1147,6 +1160,9 @@ public class Glowna extends Activity {
             manewr.setVisibility(View.VISIBLE);
             if (chipCarPlay != null) chipCarPlay.setVisibility(View.GONE);
             tvManewr.setText(n[0]);
+            android.graphics.Bitmap ik = Sluchacz.nawigacjaIkona;
+            if (ik != null) { ivManewr.clearColorFilter(); ivManewr.setImageBitmap(ik); }
+            else { ivManewr.setImageResource(R.drawable.ic_turn); ivManewr.setColorFilter(m.txt); }
             tvManewrTekst.setText(n[1]);
             tvManewrTekst.setVisibility(n[1].isEmpty() ? View.GONE : View.VISIBLE);
             if (!n[2].isEmpty()) { eta.setVisibility(View.VISIBLE); tvEta.setText(n[2]); tvPredkosc.setVisibility(View.GONE); }
@@ -1293,7 +1309,7 @@ public class Glowna extends Activity {
             if (wynik && e.getAction() == KeyEvent.ACTION_DOWN && e.getRepeatCount() == 0) {
                 if (k == gora) odt.nastepny();
                 else if (k == dol) odt.poprzedni();
-                else h.post(this::carPlay);
+                else h.post(this::otworzNawigacje);
             }
         }
         if (zUslugi) { ostDown = e.getDownTime(); ostKod = k; ostWynik = wynik; }
@@ -1316,6 +1332,107 @@ public class Glowna extends Activity {
         if (w < 0 || w > 1) w = 0;
         if (carPlayWariant(w) || carPlayWariant(1 - w) || uruchomCicho("com.imotor.phoneconnect") || uruchomCicho("com.carletter.car")) return;
         toast("Nie udało się otworzyć CarPlay");
+    }
+
+    // ================================================================== nawigacja
+    String osmand() { return zainstalowana("net.osmand.plus") ? "net.osmand.plus" : zainstalowana("net.osmand") ? "net.osmand" : ""; }
+
+    /** Aplikacja nawigacji: wybrana w Ustawieniach (jeśli jest), inaczej pierwsza zainstalowana: OsmAnd, HERE WeGo, Mapy Google. */
+    String nawiPakiet() {
+        String p = Motyw.prefs(this).getString("nawi", "");
+        if (!p.isEmpty() && zainstalowana(p)) return p;
+        for (String q : NAWI_KOLEJNOSC) if (zainstalowana(q)) return q;
+        return "";
+    }
+
+    void otworzNawigacje() {
+        String p = nawiPakiet();
+        if (p.isEmpty()) { toast("Brak aplikacji do nawigacji – zainstaluj OsmAnd"); sekcja = "nawigacja"; pokaz("ustawienia"); return; }
+        uruchom(p, nazwaAplikacji(p));
+    }
+
+    /** „Do domu”: nawigacja od razu prowadzi do miejsca zapisanego w Ustawieniach → Nawigacja. */
+    void doDomu() {
+        SharedPreferences pr = Motyw.prefs(this);
+        if (!pr.contains("dom_lat")) { toast("Najpierw ustaw dom: Ustawienia → Nawigacja"); sekcja = "nawigacja"; pokaz("ustawienia"); return; }
+        double la = Double.longBitsToDouble(pr.getLong("dom_lat", 0)), lo = Double.longBitsToDouble(pr.getLong("dom_lon", 0));
+        String p = nawiPakiet();
+        if (p.isEmpty()) { otworzNawigacje(); return; }
+        String u;
+        if (p.startsWith("net.osmand")) u = "osmand.api://navigate?dest_lat=" + la + "&dest_lon=" + lo + "&dest_name=Dom&profile=car&force=true";
+        else if (p.equals(P_GMAPS)) u = "google.navigation:q=" + la + "," + lo + "&mode=d";
+        else u = "geo:" + la + "," + lo + "?q=" + la + "," + lo + "(Dom)";
+        try {
+            startActivity(new Intent(Intent.ACTION_VIEW, android.net.Uri.parse(u)).setPackage(p).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+            dopiszDiag("DO DOMU: " + p + " ← " + u.replaceAll("[0-9]+\\.[0-9]+", "…"));
+        } catch (Throwable t) { toast("Nawigacja nie przyjęła celu – otwieram ją"); otworzNawigacje(); }
+    }
+
+    void sklep(String pkg) {
+        try { startActivity(new Intent(Intent.ACTION_VIEW, android.net.Uri.parse("market://details?id=" + pkg)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); }
+        catch (Throwable t) {
+            try { startActivity(new Intent(Intent.ACTION_VIEW, android.net.Uri.parse("https://play.google.com/store/apps/details?id=" + pkg)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); }
+            catch (Throwable t2) { toast("Nie udało się otworzyć Sklepu Play"); }
+        }
+    }
+
+    private void panelNawigacja(LinearLayout p) {
+        tytulSekcji(p, "Nawigacja", "otwiera się po stuknięciu mapy na Starcie i przyciskiem głosowym");
+        String wybrana = nawiPakiet();
+        LinearLayout r = Ui.poziom(this, 12);
+        String os = osmand();
+        String[][] apki = { { os.isEmpty() ? "net.osmand" : os, "OsmAnd" }, { P_HERE, "HERE WeGo" }, { P_GMAPS, "Mapy Google" } };
+        for (String[] a : apki) {
+            boolean jest = zainstalowana(a[0]), akt = a[0].equals(wybrana);
+            TextView c = Ui.tekst(this, (akt ? "✓  " : "") + a[1] + (jest ? "" : " – zainstaluj"), 19, akt ? m.txt : m.sub, akt ? Ui.J500 : Ui.J400);
+            c.setGravity(Gravity.CENTER); c.setPadding(24, 0, 24, 0);
+            c.setBackground(akt ? Ui.pelne(m.akcentA(0x2E), 26, m.akcent, 2) : Ui.pelne(0, 26, m.ciemny ? 0x33FFFFFF : 0x2E000000, 1));
+            c.setOnClickListener(v -> {
+                if (!jest) { sklep(a[0]); return; }
+                Motyw.prefs(this).edit().putString("nawi", a[0]).apply(); zbuduj();
+            });
+            r.addView(c, Ui.lp(Ui.WRAP, 54));
+        }
+        p.addView(r);
+        TextView o = Ui.tekst(this, "Na Starcie w kafelku mapy widać wtedy następny manewr, odległość i czas dojazdu. Najwięcej podaje OsmAnd "
+                + "(strzałkę, ulicę, czas) – działa bez internetu, mapy województw pobierasz w nim raz.", 17, m.dim, Ui.J400);
+        o.setSingleLine(false); o.setMaxLines(3);
+        p.addView(o, Ui.lpM(Ui.MATCH, Ui.WRAP, 0, 14, 0, 0));
+
+        SharedPreferences pr = Motyw.prefs(this);
+        boolean dom = pr.contains("dom_lat");
+        tytulSekcji(p, "Dom", "dla przycisku „Do domu” na dole ekranu");
+        LinearLayout d = Ui.poziom(this, 14);
+        d.setGravity(Gravity.CENTER_VERTICAL);
+        TextView st = Ui.tekst(this, dom ? "✓  " + pr.getString("dom_adres", "zapisany") : "Nie ustawiony. Stań autem pod domem i stuknij „Ustaw dom tutaj”.", 19,
+                dom ? m.txt : m.sub, Ui.J400);
+        st.setSingleLine(false); st.setMaxLines(2);
+        d.addView(st, Ui.lpW(0, Ui.WRAP, 1));
+        d.addView(przyciskTekstowy(R.drawable.ic_pin, "Ustaw dom tutaj", v -> ustawDom()), Ui.lp(Ui.WRAP, 58));
+        if (dom) d.addView(przyciskTekstowy(R.drawable.ic_x, "Usuń", v -> {
+            Motyw.prefs(this).edit().remove("dom_lat").remove("dom_lon").remove("dom_adres").apply(); zbuduj(); }), Ui.lp(Ui.WRAP, 58));
+        p.addView(d, Ui.lp(Ui.MATCH, Ui.WRAP));
+    }
+
+    private void ustawDom() {
+        if (!maFix || Double.isNaN(lat)) { toast("Brak sygnału GPS – spróbuj za chwilę"); return; }
+        final double la = lat, lo = lon;
+        Motyw.prefs(this).edit().putLong("dom_lat", Double.doubleToLongBits(la)).putLong("dom_lon", Double.doubleToLongBits(lo))
+                .putString("dom_adres", "zapisany w miejscu, gdzie stało auto").apply();
+        toast("Dom zapisany");
+        zbuduj();
+        new Thread(() -> {
+            try {
+                List<Address> a = new Geocoder(this, PL).getFromLocation(la, lo, 1);
+                if (a != null && !a.isEmpty()) {
+                    Address x = a.get(0);
+                    String ul = x.getThoroughfare() == null ? "" : x.getThoroughfare() + (x.getSubThoroughfare() == null ? "" : " " + x.getSubThoroughfare());
+                    String ms = x.getLocality() == null ? "" : x.getLocality();
+                    String adres = (ul + (ul.isEmpty() || ms.isEmpty() ? "" : ", ") + ms).trim();
+                    if (!adres.isEmpty()) h.post(() -> { Motyw.prefs(this).edit().putString("dom_adres", adres).apply(); if (biezacy.equals("ustawienia")) zbuduj(); });
+                }
+            } catch (Throwable ignored) { }
+        }, "dom").start();
     }
 
     /** Przywraca X5 System na ekran (np. po przełączeniu źródła w aplikacji producenta). */
@@ -1376,7 +1493,9 @@ public class Glowna extends Activity {
     void zlozRaport(String odpowiedzi) {
         String muz = "\n=== MUZYKA TERAZ ===\npokazuję: " + odt.pakiet() + ", tytuł: " + (odt.tytul().isEmpty() ? "-" : "jest") + ", okładka: " + (odt.okladka() != null) + ", gra: " + odt.gra() + "\n" + odt.opisWszystkich();
         String poz = "GPS: " + (maFix ? "jest" : "brak") + ", kurs " + Math.round(kurs) + "°, prędkość " + Math.round(predkosc * 3.6f) + " km/h\n";
-        String zgody = "Zgody: dostępność=" + Klawisze.dziala + ", powiadomienia=" + Sluchacz.polaczony + ", nakładka=" + Settings.canDrawOverlays(this)
+        String naw = "Nawigacja: wybrana " + nawiPakiet() + ", dom " + (Motyw.prefs(this).contains("dom_lat") ? "ustawiony" : "brak")
+                + ", ostatnie powiadomienie: " + (Sluchacz.nawigacjaSurowe.isEmpty() ? "brak" : Sluchacz.nawigacjaSurowe) + "\n";
+        String zgody = naw + "Zgody: dostępność=" + Klawisze.dziala + ", powiadomienia=" + Sluchacz.polaczony + ", nakładka=" + Settings.canDrawOverlays(this)
                 + ", serwer=" + (Serwer.blad == null ? "ok" : Serwer.blad) + ", wersja " + BuildConfig.VERSION_NAME + "\n";
         serwer.raport = "X5 SYSTEM " + BuildConfig.VERSION_NAME + " – RAPORT Z TESTU W AUCIE\n" + zgody + "\n=== ODPOWIEDZI ===\n" + odpowiedzi
                 + "\n" + raportDiag + muz + poz + "\n=== DZIENNIK TESTU ===\n" + diagLog;

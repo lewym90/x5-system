@@ -21,10 +21,10 @@ import java.util.Map;
  * Sam otwiera aplikacje producenta i sam wraca do X5 System; na końcu pokazuje kod QR do pobrania raportu.
  */
 final class TestWAucie {
-    static final int K_START = 0, K_ZGODY = 1, K_AUTO = 2, K_KIEROWNICA = 3, K_CARPLAY = 4, K_FM = 5, K_DAB = 6, K_BT = 7,
-            K_CAN = 8, K_TELEFON = 9, K_KONIEC = 10;
-    private static final String[] NAZWY = { "Start", "Zgody", "Sprawdzam radio", "Kierownica", "CarPlay", "Radio FM", "DAB+",
-            "Muzyka z iPhone'a", "Drzwi i światła", "Telefon", "Raport" };
+    static final int K_START = 0, K_ZGODY = 1, K_AUTO = 2, K_KIEROWNICA = 3, K_FM = 4, K_DAB = 5, K_BT = 6,
+            K_NAWI = 7, K_CAN = 8, K_KONIEC = 9;
+    private static final String[] NAZWY = { "Start", "Zgody", "Sprawdzam radio", "Kierownica", "Radio FM", "DAB+",
+            "Muzyka z iPhone'a", "Nawigacja", "Drzwi i światła", "Raport" };
     private static final String[][] PRZYCISKI = {
             { "▲", "strzałkę w górę  ▲" }, { "▼", "strzałkę w dół  ▼" }, { "głosowy", "przycisk głosowy" },
             { "R/T", "przycisk R/T" }, { "+", "głośniej  +" }, { "−", "ciszej  −" } };
@@ -39,14 +39,13 @@ final class TestWAucie {
     private int klawNr = 0;
     private final int[] klawKody = new int[PRZYCISKI.length];
     private final String[] klawOpis = new String[PRZYCISKI.length];
-    private int cpWariant;
     private TextView tvCzas;
+    private long nawiStart = 0;
 
     TestWAucie(Glowna g, int krok) {
         this.g = g;
         this.krok = krok;
         this.tylkoKierownica = krok == K_KIEROWNICA;
-        cpWariant = Math.max(0, Math.min(1, Motyw.prefs(g).getInt("carplay", 0)));
     }
 
     // ------------------------------------------------------------------ zdarzenia z Glowna
@@ -146,15 +145,14 @@ final class TestWAucie {
             case K_ZGODY: krokZgody(); break;
             case K_AUTO: krokAuto(); break;
             case K_KIEROWNICA: krokKierownica(); break;
-            case K_CARPLAY: krokCarPlay(); break;
             case K_FM: krokFm(); break;
             case K_DAB: krokAplikacja("DAB+", Odtwarzacz.P_DAB, "Stuknij przycisk – włączy się DAB+. Nic nie rób: po 8 sekundach X5 System wróci sam.",
                     "Włącz DAB+", "Czy DAB+ grało (słychać było stację)?", K_BT, 8000); break;
             case K_BT: krokAplikacja("Muzyka z iPhone'a", Odtwarzacz.P_BT_APL,
                     "Najpierw na iPhonie włącz dowolną muzykę (Spotify albo Apple Music). Potem stuknij przycisk – radio przełączy się na iPhone'a, po 6 sekundach X5 System wróci sam.",
-                    "Przełącz na iPhone'a", "Czy słychać muzykę z iPhone'a?", K_CAN, 6000); break;
+                    "Przełącz na iPhone'a", "Czy słychać muzykę z iPhone'a?", K_NAWI, 6000); break;
+            case K_NAWI: krokNawigacja(); break;
             case K_CAN: krokCan(); break;
-            case K_TELEFON: krokTelefon(); break;
             default: krokKoniec();
         }
     }
@@ -241,7 +239,7 @@ final class TestWAucie {
         tytul("Test w aucie");
         opis("Zajmie około 5–7 minut. Na każdym ekranie jest jedna rzecz do zrobienia – rób dokładnie to, co jest napisane, "
                 + "a resztę X5 System zrobi sam (także otworzy i zamknie inne aplikacje).", 24);
-        opis("Przygotuj: iPhone połączony z radiem jak zwykle (CarPlay), hotspot w iPhonie włączony. "
+        opis("Przygotuj: iPhone połączony z radiem przez Bluetooth, hotspot w iPhonie włączony. "
                 + "Auto może stać – wystarczy włączony zapłon.", 24);
         przycisk(dol, "Zaczynamy", true, () -> {
             g.diagLog.setLength(0);
@@ -260,7 +258,7 @@ final class TestWAucie {
                 && g.checkSelfPermission(Manifest.permission.READ_PHONE_STATE) == PackageManager.PERMISSION_GRANTED;
         wiersz("Przyciski na kierownicy", "Ułatwienia dostępu → X5 System", dost, () -> otworz(Settings.ACTION_ACCESSIBILITY_SETTINGS, false));
         wiersz("Muzyka i to, co gra", "Dostęp do powiadomień → X5 System", pow, () -> otworz(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS, false));
-        wiersz("Napis nad CarPlay", "Wyświetlanie nad innymi aplikacjami → X5 System", nak, () -> otworz(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, true));
+        wiersz("Powrót do X5 System", "Wyświetlanie nad innymi aplikacjami → X5 System", nak, () -> otworz(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, true));
         wiersz("Telefon i kontakty", "do raportu trafiają tylko liczby, bez nazwisk i numerów", tel, this::zapytajTelefon);
         if (!tel && !pytanoTelefon) g.h.postDelayed(this::zapytajTelefon, 600);
         boolean wszystko = dost && pow && nak && tel;
@@ -328,7 +326,7 @@ final class TestWAucie {
         } else {
             przycisk(dol, "Jeszcze raz", false, () -> { klawNr = 0; g.zbuduj(); });
             if (tylkoKierownica) przycisk(dol, "Gotowe", true, () -> g.koniecTestu("kierownica"));
-            else przycisk(dol, "Dalej", true, () -> dalej(K_CARPLAY));
+            else przycisk(dol, "Dalej", true, () -> dalej(K_FM));
         }
     }
 
@@ -346,31 +344,6 @@ final class TestWAucie {
         String wynik = s.length() == 0 ? "nic nie zmieniono" : s.toString().trim();
         odp.put("Kierownica", wynik + " | wszystkie: " + java.util.Arrays.toString(klawKody));
         g.dopiszDiag("KIEROWNICA zapisano: " + wynik);
-    }
-
-    private void krokCarPlay() {
-        tytul("CarPlay");
-        String klucz = "CarPlay sposób " + (cpWariant + 1) + " – co się otworzyło", kluczN = "CarPlay sposób " + (cpWariant + 1) + " – pomarańczowy napis";
-        if (etap == 0) {
-            opis("Stuknij przycisk – otworzy się CarPlay. Nic nie rób: po 8 sekundach X5 System wróci sam i zapyta, co było widać.", 24);
-            if (cpWariant == 1) opis("To druga próba – inny sposób otwierania.", 20);
-            przycisk(dol, "Otwórz CarPlay", true, () -> otworzIWroc("CARPLAY sposób " + (cpWariant + 1), () -> {
-                boolean ok = g.carPlayWariant(cpWariant);
-                g.dopiszDiag("CARPLAY sposób " + (cpWariant + 1) + " (" + Glowna.CARPLAY[cpWariant][1] + "): " + (ok ? "uruchomiony" : "BŁĄD – nie da się uruchomić"));
-                if (ok) g.h.postDelayed(g::pokazNakladke, 3000);
-            }, 8000));
-        } else if (etap == 1) {
-            opis("Czekaj… X5 System zaraz wróci.", 24);
-        } else {
-            pytanie(klucz, "Co się otworzyło?", "CarPlay z iPhone'a", "Inny ekran", "Nic się nie otworzyło");
-            pytanie(kluczN, "Czy w lewym górnym rogu na chwilę pojawił się pomarańczowy napis „X5 · test nakładki”?", "Tak", "Nie", "Nie zauważyłem");
-            String a = odp.get(klucz);
-            if (cpWariant == 0 && a != null && !a.startsWith("CarPlay")) przycisk(dol, "Spróbuj drugiego sposobu", false, () -> { cpWariant = 1; etap = 0; g.zbuduj(); });
-            przycisk(dol, "Dalej", true, () -> {
-                if (a != null && a.startsWith("CarPlay")) { Motyw.prefs(g).edit().putInt("carplay", cpWariant).apply(); g.dopiszDiag("CARPLAY: zapisano sposób " + (cpWariant + 1)); }
-                dalej(K_FM);
-            });
-        }
     }
 
     private void krokFm() {
@@ -432,15 +405,83 @@ final class TestWAucie {
     private void krokCan() {
         tytul("Drzwi i światła");
         opis("Zrób po kolei, spokojnie:\n1.  Otwórz i zamknij drzwi kierowcy.\n2.  Włącz i wyłącz światła mijania.\n3.  Wciśnij i puść hamulec.\n\nPotem stuknij „Zrobione”.", 24);
-        przycisk(dol, "Pomiń", false, () -> { odp.put("Drzwi i światła", "pominięte"); dalej(K_TELEFON); });
-        przycisk(dol, "Zrobione", true, () -> { odp.put("Drzwi i światła", "zrobione"); g.dopiszDiag("DRZWI/ŚWIATŁA: koniec"); dalej(K_TELEFON); });
+        przycisk(dol, "Pomiń", false, () -> { odp.put("Drzwi i światła", "pominięte"); dalej(K_KONIEC); });
+        przycisk(dol, "Zrobione", true, () -> { odp.put("Drzwi i światła", "zrobione"); g.dopiszDiag("DRZWI/ŚWIATŁA: koniec"); dalej(K_KONIEC); });
     }
 
-    private void krokTelefon() {
-        tytul("Telefon");
-        opis("Jeśli możesz: zadzwoń z iPhone'a do kogoś albo na pocztę głosową, powiedz kilka słów i rozłącz się. Potem odpowiedz.", 24);
-        pytanie("Telefon – czy druga strona Cię słyszała", "Czy druga strona Cię słyszała?", "Tak", "Nie", "Nie dzwoniłem");
-        przycisk(dol, "Dalej", true, () -> dalej(K_KONIEC));
+    /** Nawigacja: otwieramy ją, kierowca ustawia dowolny cel; gdy przyjdą wskazówki, X5 System wraca i pokazuje, co dostał. */
+    private void krokNawigacja() {
+        Motyw m = g.m;
+        tytul("Nawigacja");
+        String pkg = g.nawiPakiet();
+        String nazwa = pkg.isEmpty() ? "" : g.nazwaAplikacji(pkg);
+        if (pkg.isEmpty()) {
+            opis("Na radiu nie ma aplikacji do nawigacji. Zainstaluj OsmAnd (przycisk niżej otworzy Sklep Play), potem wróć do testu.", 24);
+            przycisk(dol, "Pomiń", false, () -> { odp.put("Nawigacja", "brak aplikacji"); dalej(K_CAN); });
+            przycisk(dol, "Zainstaluj OsmAnd", true, () -> g.sklep("net.osmand"));
+            return;
+        }
+        if (etap == 0) {
+            opis("Stuknij przycisk – otworzy się " + nazwa + ". Wpisz dowolny cel (np. „Zamek Lublin”) i włącz prowadzenie. "
+                    + "Nic więcej nie rób: X5 System sam wróci, gdy nawigacja zacznie prowadzić.", 24);
+            przycisk(dol, "Pomiń", false, () -> { odp.put("Nawigacja", "pominięta"); dalej(K_CAN); });
+            przycisk(dol, "Otwórz " + nazwa, true, () -> {
+                etap = 1;
+                nawiStart = System.currentTimeMillis();
+                g.dopiszDiag("NAWIGACJA: otwieram " + pkg);
+                g.uruchomCicho(pkg);
+                czekajNaNawigacje();
+                g.zbuduj();
+            });
+        } else if (etap == 1) {
+            opis("Ustaw cel w nawigacji i włącz prowadzenie – X5 System wróci sam.", 24);
+            przycisk(dol, "Wróciłem ręcznie – dalej", true, () -> { etap = 2; g.zbuduj(); });
+        } else {
+            String[] n = Sluchacz.nawigacja;
+            if (n == null) {
+                opis("X5 System nie dostał z nawigacji żadnych wskazówek (" + nazwa + " ich nie wysyła albo prowadzenie się nie zaczęło).", 22);
+            } else {
+                opis("Tak X5 System pokaże to na Starcie, w kafelku mapy:", 22);
+                LinearLayout pod = Ui.pion(g, 6);
+                pod.setPadding(22, 16, 22, 16);
+                pod.setBackground(Ui.pelne(m.nakladka, 14, m.ramka, 1));
+                LinearLayout r = Ui.poziom(g, 14);
+                r.setGravity(Gravity.CENTER_VERTICAL);
+                ImageView iv = new ImageView(g);
+                if (Sluchacz.nawigacjaIkona != null) iv.setImageBitmap(Sluchacz.nawigacjaIkona);
+                else { iv.setImageResource(R.drawable.ic_turn); iv.setColorFilter(m.txt); }
+                r.addView(iv, Ui.lp(52, 52));
+                r.addView(Ui.tekst(g, n[0], 40, m.txt, Ui.J300));
+                pod.addView(r);
+                if (!n[1].isEmpty()) pod.addView(Ui.tekst(g, n[1], 20, m.sub, Ui.J400));
+                if (!n[2].isEmpty()) pod.addView(Ui.tekst(g, n[2], 20, m.akcent, Ui.J400));
+                tresc.addView(pod, Ui.lpM(Ui.WRAP, Ui.WRAP, 0, 12, 0, 0));
+            }
+            pytanie("Nawigacja – zgadza się z aplikacją", "Czy to zgadza się z tym, co pokazywała nawigacja?", "Tak", "Nie", "Nic nie było");
+            opis("Po teście zakończ prowadzenie: stuknij mapę na Starcie → w nawigacji „Zakończ”.", 18);
+            przycisk(dol, "Dalej", true, () -> dalej(K_CAN));
+        }
+    }
+
+    private void czekajNaNawigacje() {
+        g.h.postDelayed(new Runnable() {
+            long pierwsza = 0;
+            @Override public void run() {
+                if (krok != K_NAWI || etap != 1) return;
+                long t = System.currentTimeMillis();
+                boolean jest = Sluchacz.nawigacja != null && Sluchacz.nawigacjaCzas >= nawiStart;
+                if (jest && pierwsza == 0) { pierwsza = t; g.dopiszDiag("NAWIGACJA prowadzi: " + Sluchacz.nawigacjaSurowe); }
+                // po pierwszych wskazówkach czekamy 6 s (pierwsza zapowiedź głosowa), najdłużej 3 minuty
+                if ((pierwsza > 0 && t - pierwsza > 6000) || t - nawiStart > 180_000) {
+                    g.dopiszDiag("NAWIGACJA: " + (pierwsza > 0 ? "ostatnie: " + Sluchacz.nawigacjaSurowe : "brak wskazówek po 3 min") + "; na ekranie " + Klawisze.naEkranie);
+                    odp.put("Nawigacja – powiadomienie", Sluchacz.nawigacjaSurowe.isEmpty() ? "brak" : Sluchacz.nawigacjaSurowe);
+                    etap = 2;
+                    if (!g.naWierzchu()) g.wrocNaWierzch(); else g.zbuduj();
+                    return;
+                }
+                g.h.postDelayed(this, 1000);
+            }
+        }, 1000);
     }
 
     private void krokKoniec() {

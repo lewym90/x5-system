@@ -8,6 +8,8 @@ Działa jak zwykła aplikacja (nie zastępuje ekranu fabrycznego). Radio, telefo
 
 **Wersja 1.2:** mapa na kafelkach Esri (CARTO wymaga już klucza), stuknięcie mapy i przycisk głosowy otwierają CarPlay, Radio FM / DAB+ widać na karcie muzyki, źródła muzyki zawsze na ekranie Muzyka, jasny górny pas w jasnym motywie, „Żywe niebo” według prawdziwego wschodu i zachodu słońca, przyciski kierownicy przejmowane przed radiem, prowadzony „Test w aucie” krok po kroku, strona w radiu na porcie 8771.
 
+**Wersja 1.3:** stuknięcie mapy na Starcie i przycisk głosowy otwierają nawigację (OsmAnd, HERE WeGo albo Mapy Google – do wyboru w Ustawieniach → Nawigacja); gdy prowadzi, w kafelku mapy widać strzałkę, odległość do manewru, ulicę i czas dojazdu. Przycisk „Do domu” na dole. CarPlay i Mapy Google przeniesione do Aplikacji. Test w aucie bez kroków CarPlay i telefonu, z krokiem Nawigacja.
+
 ---
 
 ## X5 Zwiad (poprzednia aplikacja diagnostyczna – można ją odinstalować)
