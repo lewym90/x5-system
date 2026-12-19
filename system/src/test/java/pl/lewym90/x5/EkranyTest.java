@@ -67,7 +67,8 @@ public class EkranyTest {
 
     static byte[] kafelZPliku(java.io.File f) {
         android.database.sqlite.SQLiteDatabase db = android.database.sqlite.SQLiteDatabase.openDatabase(f.getPath(), null, android.database.sqlite.SQLiteDatabase.OPEN_READONLY);
-        try (android.database.Cursor k = db.rawQuery("select tile_data from tiles limit 1", null)) { k.moveToFirst(); return k.getBlob(0); } finally { db.close(); }
+        // środkowy z 3×3 kafli (zapis próbki: 3×3 wokół miasta)
+        try (android.database.Cursor k = db.rawQuery("select tile_data from tiles order by tile_column, tile_row limit 1 offset 4", null)) { k.moveToFirst(); return k.getBlob(0); } finally { db.close(); }
     }
 
     static void wywolaj(Object o, String metoda, Object... arg) throws Exception {
@@ -215,9 +216,17 @@ public class EkranyTest {
             android.location.Location l0 = new android.location.Location("gps");
             l0.setLatitude(51.2465); l0.setLongitude(22.5684); l0.setTime(System.currentTimeMillis());
             wywolaj(a, "nowaPozycja", l0);
-            Bitmap duzy = MapaOffline.rysuj(MapaOffline.Mvt.czytaj(java.nio.file.Files.readAllBytes(new java.io.File("src/test/resources/mapa-test.mbtiles").toPath()).length > 0
-                    ? kafelZPliku(mp) : null), true);
-            try (FileOutputStream o = new FileOutputStream("build/ekrany/mapa-offline-kafel14.png")) { duzy.compress(Bitmap.CompressFormat.PNG, 100, o); }
+            // prawdziwe kafle (Lublin z mapy Polski; Kraków i Warszawa tylko gdy leżą w /tmp/mapa – podgląd przy budowaniu)
+            String[][] miasta = { { mp.getPath(), "lublin" }, { "/tmp/mapa/krakow.mbtiles", "krakow" }, { "/tmp/mapa/warszawa.mbtiles", "warszawa" } };
+            for (String[] mi : miasta) {
+                if (!new java.io.File(mi[0]).exists()) continue;
+                for (boolean ciem : new boolean[] { true, false }) {
+                    long t0 = System.nanoTime();
+                    Bitmap duzy = MapaOffline.rysuj(MapaOffline.Mvt.czytaj(kafelZPliku(new java.io.File(mi[0]))), ciem);
+                    System.out.println("MAPA RYSOWANIE " + mi[1] + (ciem ? " ciemny " : " jasny ") + (System.nanoTime() - t0) / 1_000_000 + " ms");
+                    try (FileOutputStream o = new FileOutputStream("build/ekrany/mapa-offline-" + mi[1] + (ciem ? "-ciemny" : "-jasny") + ".png")) { duzy.compress(Bitmap.CompressFormat.PNG, 100, o); }
+                }
+            }
             for (String tr : new String[] { "ciemny", "jasny" }) {
                 a.getSharedPreferences("x5", 0).edit().putString("tryb", tr).commit();
                 wywolaj(a, "pokaz", "start"); ShadowLooper.idleMainLooper();

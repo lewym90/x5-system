@@ -112,8 +112,8 @@ final class MapaView extends View {
             Bitmap b = kafel(x, y);
             if (b == null) continue;
             float px = (float) (sx + (x - fx) * T), py = (float) (sy + (y - fy) * T);
-            // kafle z mapy w radiu są RGB_565 i mają już kolory motywu; kafle Esri przyciemniamy filtrem
-            c.drawBitmap(b, null, new android.graphics.RectF(px, py, px + T, py + T), b.getConfig() == Bitmap.Config.RGB_565 ? pOff : p);
+            // kafle z mapy w radiu mają już kolory motywu; kafle Esri przyciemniamy filtrem
+            c.drawBitmap(b, null, new android.graphics.RectF(px, py, px + T, py + T), MapaOffline.nasz(b) ? pOff : p);
         }
         rysujTrase(c, fx * T - sx, fy * T - sy, w, hh);
         c.save();

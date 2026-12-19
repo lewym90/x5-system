@@ -31,6 +31,9 @@ final class MapaOffline {
     private static String otwarta;
     private static long sprawdzono = 0;
     private static final LruCache<String, Bitmap> RYSUNKI = new LruCache<>(6);
+    /** Kafle narysowane z mapy w radiu (MapaView rysuje je bez filtra przyciemniającego, który dostają kafle Esri). */
+    private static final java.util.Set<Bitmap> NASZE = java.util.Collections.synchronizedSet(java.util.Collections.newSetFromMap(new java.util.WeakHashMap<>()));
+    static boolean nasz(Bitmap b) { return NASZE.contains(b); }
 
     private MapaOffline() {}
 
@@ -103,7 +106,9 @@ final class MapaOffline {
                 }
             }
         }
-        return Bitmap.createBitmap(duzy, (x16 & 3) * 256, (y16 & 3) * 256, 256, 256);
+        Bitmap b = Bitmap.createBitmap(duzy, (x16 & 3) * 256, (y16 & 3) * 256, 256, 256);
+        NASZE.add(b);
+        return b;
     }
 
     // ================================================================== rysowanie (styl jak szara mapa Esri „Canvas”)
@@ -114,11 +119,11 @@ final class MapaOffline {
                 obrys, drobna, srednia, glowna, autostrada, obrysGlowna, sciezka, tory, napis, poswiata;
         Styl(boolean c) {
             if (c) {
-                tlo = 0xFF141518; las = 0xFF171C1A; trawa = 0xFF161B18; mokradlo = 0xFF151B1B; piasek = 0xFF1A1A18;
-                zabudowa = 0xFF18191C; przemysl = 0xFF1A1A1E; cmentarz = 0xFF171B18; woda = 0xFF0C1821;
-                budynek = 0xFF1F2024; budynekObrys = 0xFF25262A;
-                obrys = 0xFF0C0D0F; drobna = 0xFF2A2C31; srednia = 0xFF33363C; glowna = 0xFF393C43; autostrada = 0xFF44474F; obrysGlowna = 0xFF0A0B0D;
-                sciezka = 0xFF26282C; tory = 0xFF2C2E33; napis = 0xFF8C9098; poswiata = 0xFF141518;
+                tlo = 0xFF16171A; las = 0xFF181E1B; trawa = 0xFF181E1A; mokradlo = 0xFF171D1D; piasek = 0xFF1C1C1A;
+                zabudowa = 0xFF1A1B1E; przemysl = 0xFF1C1C20; cmentarz = 0xFF191D1A; woda = 0xFF0E1C27;
+                budynek = 0xFF222428; budynekObrys = 0xFF2A2B30;
+                obrys = 0xFF0D0E10; drobna = 0xFF33353B; srednia = 0xFF3A3C43; glowna = 0xFF41444B; autostrada = 0xFF4C4F57; obrysGlowna = 0xFF0B0C0E;
+                sciezka = 0xFF2E3035; tory = 0xFF33353A; napis = 0xFF9DA1A9; poswiata = 0xFF16171A;
             } else {
                 tlo = 0xFFEEF0F2; las = 0xFFDEE7DC; trawa = 0xFFE1EADD; mokradlo = 0xFFDDE6E3; piasek = 0xFFEAE6DC;
                 zabudowa = 0xFFE8E9EC; przemysl = 0xFFE5E4E8; cmentarz = 0xFFDFE6DC; woda = 0xFFC3D4E4;
@@ -162,7 +167,7 @@ final class MapaOffline {
 
     static Bitmap rysuj(List<Mvt.Cecha> cechy, boolean ciemny) {
         Styl s = new Styl(ciemny);
-        Bitmap b = Bitmap.createBitmap(ROZM, ROZM, Bitmap.Config.RGB_565);
+        Bitmap b = Bitmap.createBitmap(ROZM, ROZM, Bitmap.Config.ARGB_8888);   // RGB_565 barwiło jasne szarości na różowo
         Canvas c = new Canvas(b);
         c.drawColor(s.tlo);
         Paint f = new Paint(Paint.ANTI_ALIAS_FLAG);
