@@ -1,6 +1,10 @@
 # X5 System
 
-## ⬇️ [POBIERZ X5 SYSTEM (stuknij tutaj)](https://github.com/lewym90/x5-system/raw/main/pobierz/x5-system.apk)
+## ⬇️ [POBIERZ X5 SYSTEM 1.4.3 (stuknij tutaj)](https://github.com/lewym90/x5-system/raw/main/pobierz/x5-system.apk)
+
+**Aktualna wersja: 1.4.3** (19.12.2026). Numer wersji widać w X5 System: Ustawienia → System.
+
+**Mapa Polski bez internetu:** [wydanie „mapa-polska”](https://github.com/lewym90/x5-system/releases/tag/mapa-polska) – pobierasz ją w X5 System: Ustawienia → Nawigacja → Mapa bez internetu → Pobierz (ok. 0,9 GB, najlepiej przez Wi-Fi). GitHub odświeża ją co miesiąc.
 
 Własny system na ekran radia z Androidem w BMW X5 (E53): Start z zegarem, pogodą i stanem drogi, planem z Kalendarza, mapą i muzyką z iPhone'a; Aplikacje; Ustawienia (motyw jasny/ciemny/automatyczny, 6 kolorów, tło górnego pasa); przyciski kierownicy; wbudowana diagnostyka (Zwiad 2).
 
@@ -11,6 +15,14 @@ Działa jak zwykła aplikacja (nie zastępuje ekranu fabrycznego). Radio, telefo
 **Wersja 1.3:** stuknięcie mapy na Starcie i przycisk głosowy otwierają nawigację (OsmAnd, HERE WeGo albo Mapy Google – do wyboru w Ustawieniach → Nawigacja); gdy prowadzi, w kafelku mapy widać strzałkę, odległość do manewru, ulicę i czas dojazdu. Przycisk „Do domu” na dole. CarPlay i Mapy Google przeniesione do Aplikacji. Nad aplikacjami otwartymi z X5 System (nawigacja, radio…) jest okrągły przycisk „X5” – stuknięcie wraca na Start, można go przeciągnąć. Test w aucie bez kroków CarPlay i telefonu, z krokiem Nawigacja.
 
 **Wersja 1.3.1:** czytelniejsze instrukcje w teście w aucie – ponumerowane kroki, wyróżnione przyciski do stuknięcia, odliczanie przy czekaniu, prostsze pytania.
+
+**Wersja 1.4:** Twoja nawigacja (lewym90.github.io/nawigacja) wbudowana w X5 System – stuknięcie mapy na Starcie ją otwiera, okrągłe „X5” w prawym górnym rogu wraca na Start, a nawigacja dalej prowadzi i mówi pod spodem. Na kafelku mapy strzałka, odległość, opis manewru, przyjazd i linia trasy. „Do domu” prowadzi Twoją nawigacją. Nowe „Żywe niebo”: wyraźne, w kolorze motywu, słońce i księżyc według pory dnia, chmury, deszcz i śnieg według pogody. Ustawienia → Diagnostyka → „Sprawdź nawigację”.
+
+**Wersja 1.4.1:** nowe tła górnego pasa (X5 z boku, droga o świcie, znak BMW na masce) w jasnym motywie i nowy znak BMW w ciemnym, w 6 kolorach.
+
+**Wersja 1.4.2:** dopracowany wygląd: ekran Muzyka na cały ekran (duża okładka, tytuł i wykonawca w całości, duże przyciski poprzedni/następny), karta muzyki na Starcie z pełnym tytułem, Ustawienia → Wygląd na całą szerokość.
+
+**Wersja 1.4.3:** mapa Polski bez internetu na kafelku mapy na Starcie – pozycja i okolica widać bez zasięgu (ulice z nazwami, budynki, lasy, woda, tory). Poza Polską mapa dalej z internetu.
 
 ---
 
