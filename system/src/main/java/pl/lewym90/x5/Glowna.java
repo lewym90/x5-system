@@ -69,6 +69,8 @@ public class Glowna extends Activity {
     private boolean nocPasa;           // stan nieba na pasie, gdy był budowany ekran
     private Widoki.Niebo niebo;        // „żywe niebo” na pasie Startu (null, gdy go nie ma)
     StartNowy start;                   // nowy wygląd Startu (A–D) albo null = obecny
+    KartaKalendarza karta;             // otwarta karta Kalendarza na Starcie albo null
+    boolean kalOtwarty;                // karta ma być otwarta (przetrwa przebudowę ekranu)
     TestWAucie test;                   // prowadzony test (null = nie trwa)
     Nawigacja nawi;                    // moja nawigacja (strona lewym90.github.io/nawigacja) – warstwa pod ekranem
     private String poNawigacji = "start";   // dokąd wraca przycisk „X5” z nawigacji
@@ -215,6 +217,7 @@ public class Glowna extends Activity {
     }
 
     @Override public void onBackPressed() {
+        if (biezacy.equals("start") && karta != null) { karta.zamknij(); return; }
         if (biezacy.equals("test") && test != null) { test.przerwij(); return; }
         if (biezacy.equals("nawigacja")) { wrocZNawigacji(); return; }
         if (!biezacy.equals("start")) { pokaz("start"); return; }
@@ -269,7 +272,7 @@ public class Glowna extends Activity {
     }
 
     // ================================================================== budowa ekranów
-    void pokaz(String co) { biezacy = co; zbuduj(); }
+    void pokaz(String co) { if (!co.equals("start")) kalOtwarty = false; biezacy = co; zbuduj(); }
 
     /** Czy jest noc – ze wschodu i zachodu słońca (pogoda), a zanim przyjdzie – z kalendarza. Niezależne od motywu. */
     boolean nocTeraz() { return pogoda != null && pogoda.wschod > 0 ? pogoda.noc(System.currentTimeMillis()) : Motyw.nocZegar(); }
@@ -281,7 +284,7 @@ public class Glowna extends Activity {
         root.setBackgroundColor(m.bg);
         ekran.setBackgroundColor(m.bg);
         ekran.removeAllViews();
-        start = null;
+        start = null; karta = null;
         ekran.setVisibility(naw ? View.GONE : View.VISIBLE);
         nawi.pokaz(naw);
         tvZegar = tvData = tvTemp = tvMiasto = tvStatus = tvL2 = tvL3 = tvZegarMaly = null;
@@ -308,6 +311,7 @@ public class Glowna extends Activity {
             ekran.setBackgroundColor(start.tlo());
             root.setBackgroundColor(start.tlo());
             start.buduj();
+            if (kalOtwarty) { karta = new KartaKalendarza(this, styl); karta.pokaz(); }
             return;
         }
         boolean zdjecie = m.tloZdjecie();
@@ -387,6 +391,7 @@ public class Glowna extends Activity {
         kartaMapa(408, 210, 464, 380);
         kartaMuzyka(888, 210, 372, 380, false);
         dok(null);
+        if (kalOtwarty) { karta = new KartaKalendarza(this, styl); karta.pokaz(); }
     }
 
     private void kartaKalendarz(int x, int y, int w, int hh) {
@@ -395,7 +400,7 @@ public class Glowna extends Activity {
         boxKal = Ui.pion(this, 0);
         boxKal.setPadding(22, 20, 22, 20);
         k.addView(boxKal, new FrameLayout.LayoutParams(Ui.MATCH, Ui.MATCH));
-        k.setOnClickListener(v -> { if (adresKalendarza().isEmpty()) { sekcja = "kalendarz"; pokaz("ustawienia"); } else { kalendarzPobrany = 0; pobierzKalendarz(); } });
+        k.setOnClickListener(v -> { if (adresKalendarza().isEmpty()) { sekcja = "kalendarz"; pokaz("ustawienia"); } else pokazKalendarz(); });
     }
 
     private void kartaMapa(int x, int y, int w, int hh) {
@@ -662,8 +667,8 @@ public class Glowna extends Activity {
     }
 
     private void dok(String aktywny) {
-        String[][] el = { { "dom", "Do domu" }, { "phone", "Telefon" }, { "radio", "Radio" }, { "eq", "Korektor" }, { "car", "Samochód" }, { "apps", "Aplikacje" } };
-        int[] ik = { R.drawable.ic_home, R.drawable.ic_phone, R.drawable.ic_radio, R.drawable.ic_eq, R.drawable.ic_car, R.drawable.ic_apps };
+        String[][] el = { { "dom", "Do domu" }, { "phone", "Telefon" }, { "radio", "Radio" }, { "eq", "Korektor" }, { "cal", "Kalendarz" }, { "apps", "Aplikacje" } };
+        int[] ik = { R.drawable.ic_home, R.drawable.ic_phone, R.drawable.ic_radio, R.drawable.ic_eq, R.drawable.ic_calendar, R.drawable.ic_apps };
         int sz = (W - 40 - 5 * 14) / 6;
         for (int i = 0; i < el.length; i++) {
             LinearLayout b = Ui.poziom(this, 12);
@@ -687,9 +692,62 @@ public class Glowna extends Activity {
             case 1: if (!uruchomCicho("com.imotor.contacts")) if (!uruchomCicho("com.imotor.dialer")) toast("Brak aplikacji telefonu"); break;
             case 2: uruchom("com.imotor.fmam", "Radio"); break;
             case 3: korektor(); break;
-            case 4: if (!skladnik("com.clw.vehicleinfos", "com.clw.vehicleinfos.VehicleInfos")) uruchom("com.clw.vehicleinfos", "Informacje o aucie"); break;
+            case 4: pokazKalendarz(); break;
             case 5: pokaz(biezacy.equals("aplikacje") ? "start" : "aplikacje"); break;
         }
+    }
+
+    /** Kafelek „Kalendarz” w doku: otwiera albo zamyka kartę Kalendarza na Starcie (z innego ekranu – przechodzi na Start). */
+    void pokazKalendarz() {
+        if (!biezacy.equals("start")) { kalOtwarty = true; pokaz("start"); pobierzJesliStary(); return; }
+        if (karta != null) { karta.zamknij(); return; }
+        kalOtwarty = true;
+        karta = new KartaKalendarza(this, StartNowy.styl(this));
+        karta.pokaz();
+        pobierzJesliStary();
+    }
+
+    private void pobierzJesliStary() { if (!adresKalendarza().isEmpty() && System.currentTimeMillis() - kalendarzPobrany > 60_000L) pobierzKalendarz(); }
+
+    void kartaZamknieta(KartaKalendarza k) { if (karta == k) { karta = null; kalOtwarty = false; } }
+
+    /** „Prowadź” przy wpisie z Kalendarza: nawigacja z wpisanym miejscem. */
+    void prowadzDoWpisu(Dane.Wpis a) {
+        otworzNawigacje();
+        if (nawiWlasna() && a != null && !a.miejsce.isEmpty()) nawi.szukaj(a.miejsce);
+    }
+
+    void pobierzKalendarzTeraz() { kalendarzPobrany = 0; bladKalendarza = null; odswiezKalendarz(); pobierzKalendarz(); }
+
+    /** Ustawienia → Samochód: ekrany auta z aplikacji producenta radia (dawny kafelek „Samochód” w doku). */
+    private void panelSamochod(LinearLayout p) {
+        tytulSekcji(p, "Samochód", "ekrany auta z aplikacji producenta radia");
+        String[][] a = {
+                { "com.clw.vehicleinfos.VehicleInfos", "Informacje o aucie", "dane z magistrali CAN" },
+                { "com.clw.vehicleinfos.Door", "Drzwi i klapa", "co jest otwarte" },
+                { "com.clw.vehicleinfos.OriginalVehicleInfos", "Oryginalne informacje auta", "ekran zgodny z BMW" } };
+        for (int i = 0; i < a.length; i++) {
+            final String kl = a[i][0];
+            boolean jest = getPackageManager().resolveActivity(new Intent().setComponent(new ComponentName("com.clw.vehicleinfos", kl)), 0) != null;
+            if (i > 0 && !jest) continue;   // pierwszy zawsze (jak dawny kafelek), pozostałe tylko gdy są w radiu
+            LinearLayout w = Ui.poziom(this, 18);
+            w.setGravity(Gravity.CENTER_VERTICAL);
+            w.addView(Ui.ikona(this, i == 1 ? R.drawable.ic_car : i == 2 ? R.drawable.ic_info : R.drawable.ic_car, m.akcent, 28));
+            LinearLayout t = Ui.pion(this, 2);
+            t.addView(Ui.tekst(this, a[i][1], 21, m.txt, Ui.J400));
+            t.addView(Ui.tekst(this, a[i][2], 16, m.dim, Ui.J400));
+            w.addView(t, Ui.lpW(0, Ui.WRAP, 1));
+            TextView btn = Ui.tekst(this, "Otwórz", 18, m.txt, Ui.J400);
+            btn.setPadding(26, 0, 26, 0); btn.setGravity(Gravity.CENTER_VERTICAL);
+            btn.setBackground(Ui.kafel(m));
+            btn.setOnClickListener(v -> { if (!skladnik("com.clw.vehicleinfos", kl)) uruchom("com.clw.vehicleinfos", "Informacje o aucie"); });
+            w.addView(btn, Ui.lp(Ui.WRAP, 52));
+            p.addView(w, Ui.lpM(Ui.MATCH, 76, 0, 0, 0, 0));
+            p.addView(Ui.kreska(this, m.ramka), Ui.lp(Ui.MATCH, 1));
+        }
+        TextView o = Ui.tekst(this, "Kafelek „Samochód” z doku jest teraz tutaj. W jego miejscu w doku jest Kalendarz.", 17, m.dim, Ui.J400);
+        o.setSingleLine(false); o.setMaxLines(2);
+        p.addView(o, Ui.lpM(Ui.MATCH, Ui.WRAP, 0, 16, 0, 0));
     }
 
     private void naglowek(String tytul) {
@@ -773,9 +831,9 @@ public class Glowna extends Activity {
     // ------------------------------------------------------------------ USTAWIENIA
     private void ekranUstawienia() {
         naglowek("Ustawienia");
-        String[][] sek = { { "wyglad", "Wygląd" }, { "nawigacja", "Nawigacja" }, { "kalendarz", "Kalendarz" }, { "kierownica", "Kierownica" }, { "system", "System" }, { "diagnostyka", "Diagnostyka" } };
-        int[] ik = { R.drawable.ic_palette, R.drawable.ic_nav, R.drawable.ic_calendar, R.drawable.ic_wheel, R.drawable.ic_info, R.drawable.ic_pulse };
-        LinearLayout nav = Ui.pion(this, 6);
+        String[][] sek = { { "wyglad", "Wygląd" }, { "nawigacja", "Nawigacja" }, { "kalendarz", "Kalendarz" }, { "kierownica", "Kierownica" }, { "samochod", "Samochód" }, { "system", "System" }, { "diagnostyka", "Diagnostyka" } };
+        int[] ik = { R.drawable.ic_palette, R.drawable.ic_nav, R.drawable.ic_calendar, R.drawable.ic_wheel, R.drawable.ic_car, R.drawable.ic_info, R.drawable.ic_pulse };
+        LinearLayout nav = Ui.pion(this, 4);
         nav.setPadding(14, 14, 14, 14);
         nav.setBackground(Ui.karta(m));
         for (int i = 0; i < sek.length; i++) {
@@ -787,7 +845,7 @@ public class Glowna extends Activity {
             r.addView(Ui.tekst(this, sek[i][1], 21, akt ? m.txt : m.sub, akt ? Ui.J500 : Ui.J400));
             final String s = sek[i][0];
             r.setOnClickListener(v -> { sekcja = s; zbuduj(); });
-            nav.addView(r, Ui.lp(Ui.MATCH, 62));
+            nav.addView(r, Ui.lp(Ui.MATCH, 60));
         }
         Ui.w(ekran, nav, 20, 94, 320, 494);
         FrameLayout panel = Ui.w(ekran, new FrameLayout(this), 356, 94, W - 376, 494);
@@ -805,6 +863,7 @@ public class Glowna extends Activity {
             case "kalendarz": panelKalendarz(p); break;
             case "nawigacja": panelNawigacja(p); break;
             case "kierownica": panelKierownica(p); break;
+            case "samochod": panelSamochod(p); break;
             case "system": panelSystem(p); break;
             case "diagnostyka": panelDiagnostyka(p); break;
             default: panelWyglad(p);
@@ -1122,6 +1181,7 @@ public class Glowna extends Activity {
 
     private void odswiezKalendarz() {
         if (start != null) start.odswiez(StartNowy.KAL);
+        if (karta != null) karta.odswiez();
         if (boxKal == null) return;
         boxKal.removeAllViews();
         LinearLayout gl = Ui.poziom(this, 0);
@@ -1207,7 +1267,9 @@ public class Glowna extends Activity {
                 TextView l = Ui.tekst(this, dzien(b.data, dzis, jutro) + " · " + (b.calyDzien ? "CAŁY DZIEŃ" : b.start), 15, m.dim, Ui.J400);
                 l.setLetterSpacing(0.08f);
                 c.addView(l);
-                c.addView(Ui.tekst(this, b.tytul, 22, m.txt, Ui.J400));
+                TextView bt = Ui.tekst(this, "", 22, m.txt, Ui.J400);
+                Ui.dopasuj(bt, b.tytul, 372 - 44 - 21, 22, 17, 1);   // szer. karty − marginesy − kropka; długi tytuł: mniejsze litery zamiast „…”
+                c.addView(bt);
                 r.addView(c, Ui.lpW(0, Ui.WRAP, 1));
                 boxKal.addView(r, Ui.lpM(Ui.MATCH, Ui.WRAP, 0, 4, 0, 4));
             }
@@ -1590,7 +1652,7 @@ public class Glowna extends Activity {
     private void nawiZmiana() {
         if (nawi.prowadzi != usluga) {
             usluga = nawi.prowadzi;
-            if (usluga) { NawiUsluga.start(this, nawi.krotko()); dopiszDiag("NAWIGACJA: prowadzi – " + nawi.krotko()); }
+            if (usluga) { NawiUsluga.start(this, nawi.krotko()); dopiszDiag("NAWIGACJA: prowadzi – " + nawi.krotko()); if (karta != null) karta.zamknij(); }
             else { NawiUsluga.stop(this); dopiszDiag("NAWIGACJA: koniec prowadzenia"); if (!naWierzchu && lm != null) try { lm.removeUpdates(lokalizacja); } catch (Throwable ignored) { } }
         } else if (usluga) NawiUsluga.odswiez(this, nawi.krotko());
         odswiezNawigacje();

@@ -62,7 +62,7 @@ final class StartSzyba extends StartNowy {
         kTyt = t("", 24, LOD, e4);
         kOpis = t("", 15, SUB, e4);
         kal.addView(kKiedy); kal.addView(kTyt, Ui.lpM(Ui.WRAP, Ui.WRAP, 0, 6, 0, 0)); kal.addView(kOpis, Ui.lpM(Ui.WRAP, Ui.WRAP, 0, 4, 0, 0));
-        kal.setOnClickListener(v -> { if (g.adresKalendarza().isEmpty()) kalendarzUstawienia(); });
+        kal.setOnClickListener(v -> { if (!man().on) kalendarzKarta(); });
         Ui.w(e, kal, 40, 30, 520, Ui.WRAP);
         zegRog = Ui.pion(g, 0);
         rZeg = t("", 64, LOD, e2); rZeg.setLetterSpacing(0.03f);

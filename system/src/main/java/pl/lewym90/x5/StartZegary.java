@@ -97,6 +97,8 @@ final class StartZegary extends StartNowy {
         lB = t("", 18, SUB, b4); lB.setGravity(Gravity.CENTER);
         Ui.w(e, lA, 40, 510, 352, 30);
         Ui.w(e, lB, 40, 544, 352, 24);
+        lA.setOnClickListener(v -> { if (!man().on) kalendarzKarta(); });
+        lB.setOnClickListener(v -> { if (!man().on) kalendarzKarta(); });
 
         // mapa w chromowanej ramce
         FrameLayout ramka = Ui.w(e, new FrameLayout(g), 420, 156, 440, 420);

@@ -171,13 +171,16 @@ abstract class StartNowy {
 
     void kalendarzUstawienia() { g.sekcja = "kalendarz"; g.pokaz("ustawienia"); }
 
+    /** Stuknięcie wpisu z Kalendarza na Starcie: karta Kalendarza (albo połączenie, gdy niepołączony). */
+    void kalendarzKarta() { if (g.adresKalendarza().isEmpty()) kalendarzUstawienia(); else g.pokazKalendarz(); }
+
     void dostepPowiadomien() {
         try { g.startActivity(new Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)); } catch (Throwable t) { g.toast("Nie udało się otworzyć"); }
     }
 
-    /** Akcje doku: 0 Do domu, 1 Telefon, 2 Radio, 3 Korektor, 4 Samochód, 5 Aplikacje. */
-    static final String[] DOK = { "Do domu", "Telefon", "Radio", "Korektor", "Samochód", "Aplikacje" };
-    static final int[] DOK_IK = { R.drawable.ic_home, R.drawable.ic_phone, R.drawable.ic_radio, R.drawable.ic_eq, R.drawable.ic_car, R.drawable.ic_apps };
+    /** Akcje doku: 0 Do domu, 1 Telefon, 2 Radio, 3 Korektor, 4 Kalendarz (karta), 5 Aplikacje. Samochód jest w Ustawieniach. */
+    static final String[] DOK = { "Do domu", "Telefon", "Radio", "Korektor", "Kalendarz", "Aplikacje" };
+    static final int[] DOK_IK = { R.drawable.ic_home, R.drawable.ic_phone, R.drawable.ic_radio, R.drawable.ic_eq, R.drawable.ic_calendar, R.drawable.ic_apps };
 
     // ================================================================== klocki
     TextView t(String s, float px, int kol, Typeface f) { return Ui.tekst(g, s, px, kol, f); }
@@ -544,7 +547,7 @@ abstract class StartNowy {
             kJedz.setOnClickListener(v -> prowadzDo(wpis));
             nacisk(kJedz);
             p.addView(kJedz, Ui.lpM(Ui.WRAP, 52, 0, 14, 0, 0));
-            p.setOnClickListener(v -> { if (g.adresKalendarza().isEmpty()) kalendarzUstawienia(); });
+            p.setOnClickListener(v -> kalendarzKarta());
             return p;
         }
 
@@ -953,7 +956,7 @@ abstract class StartNowy {
             kJedz.setOnClickListener(v -> prowadzDo(wpis));
             nacisk(kJedz);
             kalP.addView(kJedz, Ui.lp(Ui.WRAP, 60));
-            kalP.setOnClickListener(v -> { if (g.adresKalendarza().isEmpty()) kalendarzUstawienia(); });
+            kalP.setOnClickListener(v -> kalendarzKarta());
             dol.addView(kalP, Ui.lp(Ui.MATCH, Ui.WRAP));
             szybkie = Ui.poziom(g, 10);
             dol.addView(szybkie, Ui.lpM(Ui.MATCH, Ui.WRAP, 0, 10, 0, 0));
