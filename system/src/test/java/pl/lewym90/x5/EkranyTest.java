@@ -132,6 +132,40 @@ public class EkranyTest {
         Sluchacz.nawigacja = null;
         ustaw(a, "sekcja", "nawigacja"); wywolaj(a, "pokaz", "ustawienia"); ShadowLooper.idleMainLooper(); zapisz(a, "ustawienia-nawigacja");
 
+        // moja nawigacja prowadzi: manewr, czas dojazdu i linia trasy na kafelku mapy
+        android.location.Location loc = new android.location.Location("gps");
+        loc.setLatitude(51.2465); loc.setLongitude(22.5684); loc.setSpeed(12); loc.setBearing(10); loc.setTime(System.currentTimeMillis());
+        wywolaj(a, "nowaPozycja", loc);
+        double[] tr = new double[80];
+        for (int i = 0; i < 20; i++) { tr[2 * i] = 22.5684; tr[2 * i + 1] = 51.2465 + i * 0.0002; }
+        for (int i = 20; i < 40; i++) { tr[2 * i] = 22.5684 + (i - 19) * 0.0003; tr[2 * i + 1] = 51.2465 + 19 * 0.0002; }
+        MapaView.trasa(tr);
+        Nawigacja n = a.nawi;
+        n.prowadzi = true; n.ikona = "right"; n.dyst = "300 m"; n.tekst = "Skręć w prawo w aleję Kraśnicką"; n.eta = "14:32"; n.zostalo = "12 km"; n.czas = "15 min";
+        wywolaj(a, "pokaz", "start"); ShadowLooper.idleMainLooper(); zapisz(a, "start-moja-nawigacja");
+        a.getSharedPreferences("x5", 0).edit().putString("tryb", "jasny").commit();
+        n.ikona = ""; n.tekst = "Zjedź lekko w lewo na S17"; n.dyst = "1,2 km";
+        wywolaj(a, "pokaz", "start"); ShadowLooper.idleMainLooper(); zapisz(a, "start-moja-nawigacja-jasny");
+        a.getSharedPreferences("x5", 0).edit().putString("tryb", "auto").commit();
+        n.prowadzi = false; MapaView.trasa(null);
+        wywolaj(a, "pokaz", "nawigacja"); ShadowLooper.idleMainLooper(); zapisz(a, "nawigacja-ekran");
+        wywolaj(a, "pokaz", "start"); ShadowLooper.idleMainLooper();
+
+        // żywe niebo: oba motywy, różne pory i pogoda
+        Object[][] nieba = { { "ciemny", 0, false }, { "ciemny", 61, false }, { "ciemny", 0, true }, { "jasny", 2, false }, { "jasny", 71, false }, { "jasny", 0, true } };
+        for (Object[] q : nieba) {
+            boolean noc = (Boolean) q[2];
+            p.kod = (Integer) q[1];
+            if (noc) { p.wschod = System.currentTimeMillis() - 3600_000L * 30; p.zachod = System.currentTimeMillis() - 3600_000L * 25; }
+            else { p.wschod = System.currentTimeMillis() - 3600_000L * 3; p.zachod = System.currentTimeMillis() + 3600_000L * 5; }
+            a.getSharedPreferences("x5", 0).edit().putString("tryb", (String) q[0]).putString("tlo", "niebo").putInt("kolor", 1).commit();
+            ustaw(a, "pogoda", p); ustaw(a, "pogodaPobrana", System.currentTimeMillis());
+            wywolaj(a, "pokaz", "start"); ShadowLooper.idleMainLooper();
+            zapisz(a, "niebo-" + q[0] + "-" + (noc ? "noc" : "dzien") + "-" + q[1]);
+        }
+        p.kod = 2; p.wschod = System.currentTimeMillis() - 3600_000L * 30; p.zachod = System.currentTimeMillis() - 3600_000L * 25;
+        a.getSharedPreferences("x5", 0).edit().putString("tryb", "auto").putString("tlo", "bmw").commit();
+
         // diagnostyka: testy statyczne i nasłuch nie mogą się wysypać
         final StringBuilder wynik = new StringBuilder();
         Thread th = new Thread(() -> {

@@ -125,7 +125,7 @@ final class DiagDodatki {
         log.dopisz("Sieć…");
         s.append("\n=== INTERNET (czas odpowiedzi) ===\n");
         String[][] adresy = { { "pogoda", "https://api.open-meteo.com/v1/forecast?latitude=51.25&longitude=22.57&current=temperature_2m" },
-                { "mapa", "https://a.basemaps.cartocdn.com/dark_all/16/37192/21803.png" }, { "okładki", "https://itunes.apple.com/search?term=test&limit=1" },
+                { "mapa", "https://services.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Base/MapServer/tile/16/21803/37192" }, { "nawigacja", "https://lewym90.github.io/nawigacja/js/x5.js" }, { "okładki", "https://itunes.apple.com/search?term=test&limit=1" },
                 { "google", "https://www.google.com/generate_204" } };
         for (String[] a : adresy) {
             long t0 = System.currentTimeMillis();

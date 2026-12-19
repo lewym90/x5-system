@@ -67,7 +67,11 @@ public class Glowna extends Activity {
     String biezacy = "start";
     private String sekcja = "wyglad";
     private boolean nocPasa;           // stan nieba na pasie, gdy był budowany ekran
+    private Widoki.Niebo niebo;        // „żywe niebo” na pasie Startu (null, gdy go nie ma)
     TestWAucie test;                   // prowadzony test (null = nie trwa)
+    Nawigacja nawi;                    // moja nawigacja (strona lewym90.github.io/nawigacja) – warstwa pod ekranem
+    private String poNawigacji = "start";   // dokąd wraca przycisk „X5” z nawigacji
+    private boolean usluga = false;          // działa usługa „nawigacja prowadzi”
     private boolean naWierzchu = false;
     private boolean zewnetrzna = false;   // X5 właśnie otworzył inną aplikację (nawigację, radio…) – wtedy pokazujemy przycisk powrotu
     private View powrot;
@@ -121,6 +125,10 @@ public class Glowna extends Activity {
         pelnyEkran();
         root = new FrameLayout(this);
         ekran = new FrameLayout(this);
+        ekran.setClickable(true);   // puste miejsca ekranu nie przepuszczają stuknięć do schowanej nawigacji
+        nawi = new Nawigacja(this);
+        nawi.zmiana = this::nawiZmiana;
+        root.addView(nawi.warstwa, new FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
         root.addView(ekran, new FrameLayout.LayoutParams(W, H));
         root.addOnLayoutChangeListener((v, l, t, r, bt, ol, ot, or, ob) -> skaluj());
         setContentView(root);
@@ -138,7 +146,12 @@ public class Glowna extends Activity {
         });
         serwer.start();
         Sluchacz.zmiana = () -> h.post(this::odswiezNawigacje);
+        // od 1.4 domyślnie moja nawigacja (raz przestawiamy także wcześniejszy wybór OsmAnd / HERE / Google)
+        if (!p.getBoolean("nawi_14", false)) p.edit().putString("nawi", NAWI_WLASNA).putBoolean("nawi_14", true).apply();
+        if (getIntent() != null && "nawigacja".equals(getIntent().getStringExtra("ekran"))) biezacy = "nawigacja";
         zbuduj();
+        // nawigację wczytujemy chwilę po starcie, żeby po stuknięciu mapy była od razu gotowa
+        h.postDelayed(() -> { if (nawiWlasna() && !isFinishing()) nawi.utworz(); }, 6000);
         if (checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) != PackageManager.PERMISSION_GRANTED)
             requestPermissions(new String[] { Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION }, 1);
     }
@@ -165,7 +178,13 @@ public class Glowna extends Activity {
         Klawisze.przechwyt = null;
         if (zewnetrzna && !isFinishing()) pokazPowrot();
         h.removeCallbacks(tik);
-        if (lm != null) try { lm.removeUpdates(lokalizacja); } catch (Throwable ignored) { }
+        // gdy moja nawigacja prowadzi, GPS zostaje włączony także w tle (usługa „nawigacja prowadzi” trzyma pełną częstotliwość)
+        if (lm != null && !nawi.prowadzi) try { lm.removeUpdates(lokalizacja); } catch (Throwable ignored) { }
+    }
+
+    @Override protected void onNewIntent(Intent i) {
+        super.onNewIntent(i);
+        if (i != null && "nawigacja".equals(i.getStringExtra("ekran"))) pokaz("nawigacja");
     }
 
     @Override protected void onDestroy() {
@@ -173,6 +192,9 @@ public class Glowna extends Activity {
         serwer.stop();
         odt.stop();
         ukryjPowrot();
+        nawi.zniszcz();
+        if (usluga) { usluga = false; NawiUsluga.stop(this); }
+        if (lm != null) try { lm.removeUpdates(lokalizacja); } catch (Throwable ignored) { }
         Sluchacz.zmiana = null;
         zakonczNasluch();
     }
@@ -186,6 +208,7 @@ public class Glowna extends Activity {
 
     @Override public void onBackPressed() {
         if (biezacy.equals("test") && test != null) { test.przerwij(); return; }
+        if (biezacy.equals("nawigacja")) { wrocZNawigacji(); return; }
         if (!biezacy.equals("start")) { pokaz("start"); return; }
         // na Starcie przycisk Wstecz nic nie robi – to jest ekran główny
     }
@@ -215,7 +238,7 @@ public class Glowna extends Activity {
                 ostatniaMinuta = minuta;
                 odswiezZegar();
                 if (m != null && m.tryb.equals("auto") && pogoda != null && pogoda.noc(t) != m.ciemny) { zbuduj(); }
-                else if (m != null && biezacy.equals("start") && !m.tloZdjecie() && nocTeraz() != nocPasa) { zbuduj(); }
+                ustawNiebo();
                 if (t - pogodaPobrana > 15 * 60_000L) pobierzPogode();
                 if (t - kalendarzPobrany > 5 * 60_000L) pobierzKalendarz(); else odswiezKalendarz();
                 if (Sluchacz.nawigacja != null && t - Sluchacz.nawigacjaCzas > 10 * 60_000L) { Sluchacz.nawigacja = null; odswiezNawigacje(); }
@@ -243,11 +266,14 @@ public class Glowna extends Activity {
     void zbuduj() {
         m = Motyw.wczytaj(this, pogoda == null ? null : pogoda.noc(System.currentTimeMillis()));
         nocPasa = nocTeraz();
+        boolean naw = biezacy.equals("nawigacja");
         root.setBackgroundColor(m.bg);
         ekran.setBackgroundColor(m.bg);
         ekran.removeAllViews();
+        ekran.setVisibility(naw ? View.GONE : View.VISIBLE);
+        nawi.pokaz(naw);
         tvZegar = tvData = tvTemp = tvMiasto = tvStatus = tvL2 = tvL3 = tvZegarMaly = null;
-        ivPogoda = ivStatus = ivL2 = null; chip = boxKal = null; mapa = null; kompas = null; manewr = eta = null;
+        ivPogoda = ivStatus = ivL2 = null; chip = boxKal = null; mapa = null; kompas = null; manewr = eta = null; niebo = null;
         tvManewr = tvManewrTekst = tvEta = tvPredkosc = tvGps = null; ivManewr = null;
         ivOkladka = ivPlay = null; tvZrodlo = tvTytul = tvWyk = tvT1 = tvT2 = null; pasek = null; muzykaTresc = muzykaBrak = postep = null;
         tvBrakTytul = tvBrakOpis = null; tvLog = null; logScroll = null; ivQr = null; chipCarPlay = null; chipyZrodel = null;
@@ -256,6 +282,7 @@ public class Glowna extends Activity {
             case "muzyka": ekranMuzyka(); break;
             case "aplikacje": ekranAplikacje(); break;
             case "ustawienia": ekranUstawienia(); break;
+            case "nawigacja": break;   // cały ekran to strona nawigacji (warstwa pod spodem)
             default: ekranStart();
         }
         odswiezZegar(); odswiezPogode(); odswiezKalendarz(); odswiezMuzyke(); odswiezNawigacje(); odswiezPozycje();
@@ -264,8 +291,8 @@ public class Glowna extends Activity {
     // ------------------------------------------------------------------ START
     private void ekranStart() {
         boolean zdjecie = m.tloZdjecie();
-        // zdjęcie: jasne w jasnym motywie, ciemne w ciemnym; żywe niebo: zawsze według prawdziwej pory dnia
-        boolean pasCiemny = zdjecie ? m.ciemny : nocPasa;
+        // pas zawsze w jasności motywu (zdjęcie i żywe niebo); niebo pokazuje prawdziwą porę dnia i pogodę
+        boolean pasCiemny = m.ciemny;
         pasJasny = !pasCiemny;
         int bTxt = pasCiemny ? 0xFFEEE8E2 : 0xFF1A1C20, bSub = pasCiemny ? 0xFFD0C8C0 : 0xFF454B54, bDim = pasCiemny ? 0xFFB3AAA1 : 0xFF646B75;
 
@@ -281,7 +308,9 @@ public class Glowna extends Activity {
             g.setBackground(new GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT, new int[] { 0xEB000000 | b, 0xCC000000 | b, b }));
             pas.addView(g, new FrameLayout.LayoutParams(900, 210));
         } else {
-            pas.addView(new Widoki.Niebo(this, nocPasa), new FrameLayout.LayoutParams(W, 210));
+            float[] sn = stanNieba();
+            niebo = new Widoki.Niebo(this, m.ciemny, sn[0] > 0, pogoda == null ? 1 : pogoda.kod, sn[1], sn[2] > 0);
+            pas.addView(niebo, new FrameLayout.LayoutParams(W, 210));
         }
         View f = new View(this);
         f.setBackground(new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, new int[] { m.bg & 0x00FFFFFF, m.bg }));
@@ -409,7 +438,7 @@ public class Glowna extends Activity {
         chipCarPlay.setGravity(Gravity.CENTER_VERTICAL);
         chipCarPlay.setBackground(Ui.pelne(m.nakladka, 14, m.ramka, 1));
         chipCarPlay.addView(Ui.ikona(this, R.drawable.ic_nav, m.akcent, 24));
-        chipCarPlay.addView(Ui.tekst(this, nawiPakiet().isEmpty() ? "Brak nawigacji – Ustawienia" : "Dokąd jedziemy?", 17, m.txt, Ui.J400));
+        chipCarPlay.addView(Ui.tekst(this, !nawiWlasna() && nawiPakiet().isEmpty() ? "Brak nawigacji – Ustawienia" : "Dokąd jedziemy?", 17, m.txt, Ui.J400));
         FrameLayout.LayoutParams lc = new FrameLayout.LayoutParams(Ui.WRAP, 44);
         lc.leftMargin = 14; lc.topMargin = 14;
         k.addView(chipCarPlay, lc);
@@ -798,7 +827,7 @@ public class Glowna extends Activity {
             ramka.setPadding(3, 3, 3, 3);
             ramka.setBackground(Ui.pelne(0, 14, akt ? m.akcent : m.ramka, akt ? 3 : 1));
             View podglad;
-            if (Motyw.TLA[i].equals("niebo")) podglad = new Widoki.Niebo(this, nocTeraz());
+            if (Motyw.TLA[i].equals("niebo")) { float[] sn = stanNieba(); podglad = new Widoki.Niebo(this, m.ciemny, sn[0] > 0, pogoda == null ? 1 : pogoda.kod, sn[1], sn[2] > 0); }
             else {
                 ImageView iv = new ImageView(this);
                 Bitmap b = obraz("tla/pas-" + Motyw.TLA[i] + "-" + Motyw.KOLORY[m.kolor] + (m.ciemny ? "" : "-jasny") + ".jpg");
@@ -970,7 +999,33 @@ public class Glowna extends Activity {
     }
 
     // ================================================================== odświeżanie zawartości
+    /** {noc 1/0, miejsce słońca lub księżyca na łuku 0..1, złota godzina 1/0} – ze wschodu i zachodu słońca z pogody. */
+    float[] stanNieba() {
+        long t = System.currentTimeMillis();
+        Dane.Pogoda p = pogoda;
+        if (p == null || p.wschod <= 0 || p.zachod <= p.wschod) {
+            java.util.Calendar c = java.util.Calendar.getInstance();
+            float godz = c.get(java.util.Calendar.HOUR_OF_DAY) + c.get(java.util.Calendar.MINUTE) / 60f;
+            boolean noc = Motyw.nocZegar();
+            return new float[] { noc ? 1 : 0, noc ? ((godz + 7) % 24) / 14f : (godz - 7) / 10f, 0 };
+        }
+        long dzien = p.zachod - p.wschod, dzienMs = 86_400_000L;
+        if (t >= p.wschod && t < p.zachod) {
+            boolean zl = t - p.wschod < 50 * 60_000L || p.zachod - t < 50 * 60_000L;
+            return new float[] { 0, (t - p.wschod) / (float) dzien, zl ? 1 : 0 };
+        }
+        long od = t >= p.zachod ? t - p.zachod : t - (p.zachod - dzienMs);
+        return new float[] { 1, od / (float) (dzienMs - dzien), 0 };
+    }
+
+    private void ustawNiebo() {
+        if (niebo == null) return;
+        float[] sn = stanNieba();
+        niebo.ustaw(sn[0] > 0, pogoda == null ? 1 : pogoda.kod, sn[1], sn[2] > 0);
+    }
+
     private void odswiezPogode() {
+        ustawNiebo();
         if (tvTemp == null) return;
         Dane.Pogoda p = pogoda;
         if (p == null) { tvTemp.setText("–"); tvMiasto.setText(miasto.isEmpty() ? "pobieram pogodę…" : miasto); chip.setVisibility(View.INVISIBLE); tvL2.setText(""); tvL3.setText(""); ivL2.setVisibility(View.INVISIBLE); return; }
@@ -1161,6 +1216,24 @@ public class Glowna extends Activity {
 
     private void odswiezNawigacje() {
         if (manewr == null) return;
+        if (nawi.prowadzi) {
+            manewr.setVisibility(View.VISIBLE);
+            if (chipCarPlay != null) chipCarPlay.setVisibility(View.GONE);
+            tvManewr.setText(nawi.dyst.isEmpty() ? "–" : nawi.dyst);
+            ivManewr.clearColorFilter();
+            ivManewr.setImageBitmap(Widoki.strzalka(nawi.ikona, nawi.tekst, 104, m.akcent));
+            String t = nawi.tekst + (nawi.znak.isEmpty() ? "" : " · " + nawi.znak);
+            tvManewrTekst.setText(t);
+            tvManewrTekst.setVisibility(t.isEmpty() ? View.GONE : View.VISIBLE);
+            StringBuilder e = new StringBuilder();
+            if (!nawi.eta.isEmpty()) e.append("Przyjazd ").append(nawi.eta);
+            if (!nawi.zostalo.isEmpty()) e.append(e.length() > 0 ? "   ·   " : "").append(nawi.zostalo);
+            if (!nawi.czas.isEmpty()) e.append(e.length() > 0 ? "   ·   " : "").append(nawi.czas);
+            if (e.length() > 0) { eta.setVisibility(View.VISIBLE); tvEta.setText(e.toString()); tvPredkosc.setVisibility(View.GONE); }
+            else eta.setVisibility(View.GONE);
+            odswiezPozycje();
+            return;
+        }
         String[] n = Sluchacz.nawigacja;
         if (n != null && !(n[0].isEmpty() && n[1].isEmpty())) {
             manewr.setVisibility(View.VISIBLE);
@@ -1218,6 +1291,7 @@ public class Glowna extends Activity {
     }
 
     private void nowaPozycja(Location l) {
+        nawi.pozycja(l);
         double staraLat = lat, staraLon = lon;
         lat = l.getLatitude(); lon = l.getLongitude();
         maFix = true;
@@ -1351,7 +1425,36 @@ public class Glowna extends Activity {
         return "";
     }
 
+    static final String NAWI_WLASNA = "x5";
+    /** Moja nawigacja (strona w X5 System) – domyślnie od 1.4; OsmAnd / HERE / Google do wyboru w Ustawieniach. */
+    boolean nawiWlasna() { String p = Motyw.prefs(this).getString("nawi", NAWI_WLASNA); return p.isEmpty() || p.equals(NAWI_WLASNA); }
+
+    /** Zmiana stanu prowadzenia w mojej nawigacji: kafelek na Starcie, usługa „nawigacja prowadzi”, powiadomienie. */
+    private void nawiZmiana() {
+        if (nawi.prowadzi != usluga) {
+            usluga = nawi.prowadzi;
+            if (usluga) { NawiUsluga.start(this, nawi.krotko()); dopiszDiag("NAWIGACJA: prowadzi – " + nawi.krotko()); }
+            else { NawiUsluga.stop(this); dopiszDiag("NAWIGACJA: koniec prowadzenia"); if (!naWierzchu && lm != null) try { lm.removeUpdates(lokalizacja); } catch (Throwable ignored) { } }
+        } else if (usluga) NawiUsluga.odswiez(this, nawi.krotko());
+        odswiezNawigacje();
+        if (mapa != null) mapa.invalidate();
+    }
+
+    /** Przycisk „X5” w nawigacji (i Wstecz): powrót na Start albo do testu, z którego ją otwarto. */
+    void wrocZNawigacji() {
+        String dokad = poNawigacji;
+        poNawigacji = "start";
+        if (dokad.equals("test") && test != null) { test.zNawigacji(); pokaz("test"); return; }
+        pokaz("start");
+    }
+
     void otworzNawigacje() {
+        if (nawiWlasna()) {
+            if (biezacy.equals("nawigacja")) return;
+            poNawigacji = biezacy.equals("test") && test != null ? "test" : "start";
+            pokaz("nawigacja");
+            return;
+        }
         String p = nawiPakiet();
         if (p.isEmpty()) { toast("Brak aplikacji do nawigacji – zainstaluj OsmAnd"); sekcja = "nawigacja"; pokaz("ustawienia"); return; }
         uruchom(p, nazwaAplikacji(p));
@@ -1360,6 +1463,24 @@ public class Glowna extends Activity {
     /** „Do domu”: nawigacja od razu prowadzi do miejsca zapisanego w Ustawieniach → Nawigacja. */
     void doDomu() {
         SharedPreferences pr = Motyw.prefs(this);
+        if (nawiWlasna()) {
+            // dom z „Moje adresy” w nawigacji, a gdy go tam nie ma – dom ustawiony w X5 System
+            double la = pr.contains("dom_lat") ? Double.longBitsToDouble(pr.getLong("dom_lat", 0)) : Double.NaN;
+            double lo = pr.contains("dom_lon") ? Double.longBitsToDouble(pr.getLong("dom_lon", 0)) : Double.NaN;
+            otworzNawigacje();
+            if (nawi.prowadzi) return;
+            nawi.doDomu(la, lo, w -> {
+                dopiszDiag("DO DOMU (moja nawigacja): " + w);
+                switch (w) {
+                    case "ok": case "prowadzi": break;
+                    case "brak-domu": toast("Zapisz dom: w nawigacji wpisz adres domu i w „Opcje trasy” stuknij „Dom”"); break;
+                    case "brak-gps": toast("Czekam na sygnał GPS – stuknij „Do domu” za chwilę"); break;
+                    case "brak-trasy": toast("Nie udało się wyznaczyć trasy do domu – sprawdź internet"); break;
+                    default: toast("Nawigacja nie przyjęła celu (" + w + ")");
+                }
+            });
+            return;
+        }
         if (!pr.contains("dom_lat")) { toast("Najpierw ustaw dom: Ustawienia → Nawigacja"); sekcja = "nawigacja"; pokaz("ustawienia"); return; }
         double la = Double.longBitsToDouble(pr.getLong("dom_lat", 0)), lo = Double.longBitsToDouble(pr.getLong("dom_lon", 0));
         String p = nawiPakiet();
@@ -1385,26 +1506,40 @@ public class Glowna extends Activity {
 
     private void panelNawigacja(LinearLayout p) {
         tytulSekcji(p, "Nawigacja", "otwiera się po stuknięciu mapy na Starcie i przyciskiem głosowym");
-        String wybrana = nawiPakiet();
+        boolean wlasna = nawiWlasna();
+        String wybrana = wlasna ? NAWI_WLASNA : nawiPakiet();
         LinearLayout r = Ui.poziom(this, 12);
         String os = osmand();
-        String[][] apki = { { os.isEmpty() ? "net.osmand" : os, "OsmAnd" }, { P_HERE, "HERE WeGo" }, { P_GMAPS, "Mapy Google" } };
+        String[][] apki = { { NAWI_WLASNA, "Moja nawigacja" }, { os.isEmpty() ? "net.osmand" : os, "OsmAnd" }, { P_HERE, "HERE WeGo" }, { P_GMAPS, "Mapy Google" } };
         for (String[] a : apki) {
-            boolean jest = zainstalowana(a[0]), akt = a[0].equals(wybrana);
-            TextView c = Ui.tekst(this, (akt ? "✓  " : "") + a[1] + (jest ? "" : " – zainstaluj"), 19, akt ? m.txt : m.sub, akt ? Ui.J500 : Ui.J400);
-            c.setGravity(Gravity.CENTER); c.setPadding(24, 0, 24, 0);
+            boolean jest = a[0].equals(NAWI_WLASNA) || zainstalowana(a[0]), akt = a[0].equals(wybrana);
+            TextView c = Ui.tekst(this, (akt ? "✓  " : "") + a[1] + (jest ? "" : "  ↓"), 19, akt ? m.txt : m.sub, akt ? Ui.J500 : Ui.J400);
+            c.setGravity(Gravity.CENTER); c.setPadding(22, 0, 22, 0);
             c.setBackground(akt ? Ui.pelne(m.akcentA(0x2E), 26, m.akcent, 2) : Ui.pelne(0, 26, m.ciemny ? 0x33FFFFFF : 0x2E000000, 1));
             c.setOnClickListener(v -> {
                 if (!jest) { sklep(a[0]); return; }
-                Motyw.prefs(this).edit().putString("nawi", a[0]).apply(); zbuduj();
+                Motyw.prefs(this).edit().putString("nawi", a[0]).apply();
+                if (a[0].equals(NAWI_WLASNA)) nawi.utworz();
+                zbuduj();
             });
             r.addView(c, Ui.lp(Ui.WRAP, 54));
         }
         p.addView(r);
-        TextView o = Ui.tekst(this, "Na Starcie w kafelku mapy widać wtedy następny manewr, odległość i czas dojazdu. Najwięcej podaje OsmAnd "
-                + "(strzałkę, ulicę, czas) – działa bez internetu, mapy województw pobierasz w nim raz.", 17, m.dim, Ui.J400);
-        o.setSingleLine(false); o.setMaxLines(3);
-        p.addView(o, Ui.lpM(Ui.MATCH, Ui.WRAP, 0, 14, 0, 0));
+        if (wlasna) {
+            LinearLayout w = Ui.poziom(this, 14);
+            w.setGravity(Gravity.CENTER_VERTICAL);
+            String st = nawi.web == null ? "jeszcze nie otwarta" : nawi.gotowa ? (nawi.prowadzi ? "prowadzi – " + nawi.krotko() : "gotowa") : "wczytuje się…";
+            TextView o = Ui.tekst(this, "Twoja nawigacja z lewym90.github.io/nawigacja – działa też pod Startem i w tle. Teraz: " + st, 17, m.dim, Ui.J400);
+            o.setSingleLine(false); o.setMaxLines(2);
+            w.addView(o, Ui.lpW(0, Ui.WRAP, 1));
+            w.addView(przyciskTekstowy(R.drawable.ic_web, "Wczytaj od nowa", v -> { nawi.odswiez(); toast("Wczytuję najnowszą wersję nawigacji"); }), Ui.lp(Ui.WRAP, 58));
+            p.addView(w, Ui.lpM(Ui.MATCH, Ui.WRAP, 0, 14, 0, 0));
+        } else {
+            TextView o = Ui.tekst(this, "Na Starcie w kafelku mapy widać wtedy następny manewr, odległość i czas dojazdu. Najwięcej podaje OsmAnd "
+                    + "(strzałkę, ulicę, czas) – działa bez internetu, mapy województw pobierasz w nim raz.", 17, m.dim, Ui.J400);
+            o.setSingleLine(false); o.setMaxLines(3);
+            p.addView(o, Ui.lpM(Ui.MATCH, Ui.WRAP, 0, 14, 0, 0));
+        }
 
         SharedPreferences pr = Motyw.prefs(this);
         boolean dom = pr.contains("dom_lat");
@@ -1554,12 +1689,12 @@ public class Glowna extends Activity {
     void zlozRaport(String odpowiedzi) {
         String muz = "\n=== MUZYKA TERAZ ===\npokazuję: " + odt.pakiet() + ", tytuł: " + (odt.tytul().isEmpty() ? "-" : "jest") + ", okładka: " + (odt.okladka() != null) + ", gra: " + odt.gra() + "\n" + odt.opisWszystkich();
         String poz = "GPS: " + (maFix ? "jest" : "brak") + ", kurs " + Math.round(kurs) + "°, prędkość " + Math.round(predkosc * 3.6f) + " km/h\n";
-        String naw = "Nawigacja: wybrana " + nawiPakiet() + ", dom " + (Motyw.prefs(this).contains("dom_lat") ? "ustawiony" : "brak")
+        String naw = "Nawigacja: wybrana " + (nawiWlasna() ? "moja nawigacja (strona)" : nawiPakiet()) + ", dom " + (Motyw.prefs(this).contains("dom_lat") ? "ustawiony" : "brak")
                 + ", ostatnie powiadomienie: " + (Sluchacz.nawigacjaSurowe.isEmpty() ? "brak" : Sluchacz.nawigacjaSurowe) + "\n";
         String zgody = naw + "Zgody: dostępność=" + Klawisze.dziala + ", powiadomienia=" + Sluchacz.polaczony + ", nakładka=" + Settings.canDrawOverlays(this)
                 + ", serwer=" + (Serwer.blad == null ? "ok" : Serwer.blad) + ", wersja " + BuildConfig.VERSION_NAME + "\n";
         serwer.raport = "X5 SYSTEM " + BuildConfig.VERSION_NAME + " – RAPORT Z TESTU W AUCIE\n" + zgody + "\n=== ODPOWIEDZI ===\n" + odpowiedzi
-                + "\n" + raportDiag + muz + poz + "\n=== DZIENNIK TESTU ===\n" + diagLog;
+                + "\n" + raportDiag + muz + poz + nawi.opis() + "\n=== DZIENNIK TESTU ===\n" + diagLog;
     }
 
     void pokazQrRaportu() {

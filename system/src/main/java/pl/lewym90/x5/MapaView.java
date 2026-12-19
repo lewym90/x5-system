@@ -41,6 +41,18 @@ final class MapaView extends View {
     private final int akcent;
     private double lat = Double.NaN, lon;
     private float kurs = 0;
+    private final Paint linia = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Path droga = new Path();
+
+    /** Trasa z mojej nawigacji (pary lon, lat) – przeliczona raz na piksele świata przy powiększeniu Z. null = brak. */
+    private static volatile double[] trasaXY;
+    static void trasa(double[] lonLat) {
+        if (lonLat == null || lonLat.length < 4) { trasaXY = null; return; }
+        double[] xy = new double[lonLat.length - (lonLat.length & 1)];
+        for (int i = 0; i + 1 < lonLat.length; i += 2) { xy[i] = tx(lonLat[i], Z) * T; xy[i + 1] = ty(lonLat[i + 1], Z) * T; }
+        trasaXY = xy;
+    }
+    static boolean maTrase() { return trasaXY != null; }
 
     MapaView(Context c, boolean ciemny, int akcent) {
         super(c);
@@ -98,6 +110,7 @@ final class MapaView extends View {
             float px = (float) (sx + (x - fx) * T), py = (float) (sy + (y - fy) * T);
             c.drawBitmap(b, null, new android.graphics.RectF(px, py, px + T, py + T), p);
         }
+        rysujTrase(c, fx * T - sx, fy * T - sy, w, hh);
         c.save();
         c.translate(sx, sy);
         c.rotate(kurs);
@@ -107,6 +120,28 @@ final class MapaView extends View {
         strz.setStyle(Paint.Style.FILL); strz.setColor(akcent);
         c.drawPath(strzalka, strz);
         c.restore();
+    }
+
+    private void rysujTrase(Canvas c, double ox, double oy, int w, int hh) {
+        double[] t = trasaXY;
+        if (t == null) return;
+        droga.rewind();
+        float px = 0, py = 0;
+        boolean pin = false, pen = false;
+        for (int i = 0; i + 1 < t.length; i += 2) {
+            float x = (float) (t[i] - ox), y = (float) (t[i + 1] - oy);
+            boolean in = x > -300 && x < w + 300 && y > -300 && y < hh + 300;
+            if (in || pin) {
+                if (!pen) { if (i > 0) droga.moveTo(px, py); else droga.moveTo(x, y); pen = true; }
+                droga.lineTo(x, y);
+            } else pen = false;
+            px = x; py = y; pin = in;
+        }
+        linia.setStyle(Paint.Style.STROKE); linia.setStrokeCap(Paint.Cap.ROUND); linia.setStrokeJoin(Paint.Join.ROUND);
+        linia.setStrokeWidth(13); linia.setColor(ciemny ? 0xE6000000 : 0xF2FFFFFF);
+        c.drawPath(droga, linia);
+        linia.setStrokeWidth(8); linia.setColor(akcent);
+        c.drawPath(droga, linia);
     }
 
     private Bitmap kafel(int x, int y) {

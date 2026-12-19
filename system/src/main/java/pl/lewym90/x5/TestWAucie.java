@@ -521,8 +521,63 @@ final class TestWAucie {
         przycisk(dol, "Zrobione", true, () -> { odp.put("Drzwi i światła", "zrobione"); g.dopiszDiag("DRZWI/ŚWIATŁA: koniec"); dalej(K_KONIEC); });
     }
 
+    /** Przycisk „X5” w mojej nawigacji wrócił do testu. */
+    void zNawigacji() {
+        if (krok != K_NAWI || etap != 1) return;
+        etap = 2;
+        long ile = (System.currentTimeMillis() - nawiStart) / 1000;
+        g.dopiszDiag("NAWIGACJA (moja): powrót do testu po " + ile + " s; prowadzi " + g.nawi.prowadzi + " – " + g.nawi.krotko());
+        odp.put("Moja nawigacja – czas w nawigacji", ile + " s");
+        odp.put("Moja nawigacja – X5 widział", g.nawi.prowadzi ? g.nawi.krotko() : "nie prowadziła");
+    }
+
+    /** Moja nawigacja: kierowca ustawia cel i jedzie; po powrocie (przycisk „X5”) pytamy o płynność, głos i muzykę. */
+    private void krokMojaNawigacja() {
+        Motyw m = g.m;
+        tytul("Moja nawigacja");
+        if (etap == 0) {
+            instrukcja(
+                    "Stuknij „Otwórz nawigację” w prawym dolnym rogu.",
+                    "Wpisz dowolny cel (np. Zamek Lublin), wybierz go i stuknij „Start”.",
+                    "Jedź normalnie 2–3 minuty. Niech gra muzyka – posłuchaj, czy nawigacja mówi.",
+                    "Stuknij okrągły „X5” w prawym górnym rogu – wrócisz tutaj.");
+            uwaga("Nawigacja prowadzi dalej pod spodem. X5 System sam mierzy, jak płynnie działa.");
+            przycisk(dol, "Pomiń", false, () -> { odp.put("Moja nawigacja", "pominięta"); dalej(K_CAN); });
+            przycisk(dol, "Otwórz nawigację", true, () -> {
+                etap = 1;
+                nawiStart = System.currentTimeMillis();
+                g.dopiszDiag("NAWIGACJA (moja): otwieram; strona " + (g.nawi.gotowa ? "gotowa" : "jeszcze się wczytuje"));
+                g.otworzNawigacje();
+            });
+        } else if (etap == 1) {
+            opis("Wróć do nawigacji i ustaw cel – albo, jeśli już jechałeś, stuknij „Dalej”.", 24);
+            przycisk(dol, "Wróć do nawigacji", false, g::otworzNawigacje);
+            przycisk(dol, "Dalej", true, () -> { zNawigacji(); etap = 2; g.zbuduj(); });
+        } else {
+            String st = g.nawi.prowadzi ? "Na Starcie w kafelku: " + g.nawi.krotko() : "Nawigacja teraz nie prowadzi (nie było trasy albo już dojechałeś).";
+            opis(st, 21);
+            pytanieWiersz("Moja nawigacja – płynność", "Mapa w jeździe", "Płynnie", "Tnie się", "Bardzo wolno");
+            pytanieWiersz("Moja nawigacja – głos", "Słychać wskazówki?", "Tak", "Nie");
+            pytanieWiersz("Moja nawigacja – muzyka", "Muzyka przy wskazówce", "Ścisza się", "Staje", "Nie grała");
+            uwaga("Zaznacz odpowiedzi, potem „Dalej”. Nawigację zakończysz w niej przyciskiem „Zakończ”.");
+            przycisk(dol, "Dalej", true, () -> dalej(K_CAN));
+        }
+    }
+
+    /** Pytanie w jednym wierzchu: tekst po lewej, odpowiedzi po prawej (mieszczą się trzy na ekranie). */
+    private void pytanieWiersz(String klucz, String tekst, String... opcje) {
+        Motyw m = g.m;
+        LinearLayout r = Ui.poziom(g, 12);
+        r.setGravity(Gravity.CENTER_VERTICAL);
+        r.addView(Ui.tekst(g, tekst, 23, m.txt, Ui.J500), Ui.lpW(0, Ui.WRAP, 1));
+        String wybrana = odp.get(klucz);
+        for (String o : opcje) r.addView(odpowiedz(klucz, o, wybrana), Ui.lp(Ui.WRAP, 58));
+        tresc.addView(r, Ui.lpM(Ui.MATCH, Ui.WRAP, 0, 18, 0, 0));
+    }
+
     /** Nawigacja: otwieramy ją, kierowca ustawia dowolny cel; gdy przyjdą wskazówki, X5 System wraca i pokazuje, co dostał. */
     private void krokNawigacja() {
+        if (g.nawiWlasna()) { krokMojaNawigacja(); return; }
         Motyw m = g.m;
         tytul("Nawigacja");
         String pkg = g.nawiPakiet();
