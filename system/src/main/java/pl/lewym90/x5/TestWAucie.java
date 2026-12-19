@@ -36,6 +36,7 @@ final class TestWAucie {
 
     private final Glowna g;
     private final boolean tylkoKierownica;
+    private final boolean tylkoNawigacja;     // „Sprawdź nawigację” z Ustawień: tylko krok nawigacji i raport
     private int krok;
     private int etap = 0;                      // w krokach z aplikacją: 0 przed, 1 czekamy, 2 po powrocie
     private final Map<String, String> odp = new LinkedHashMap<>();
@@ -52,6 +53,7 @@ final class TestWAucie {
         this.g = g;
         this.krok = krok;
         this.tylkoKierownica = krok == K_KIEROWNICA;
+        this.tylkoNawigacja = krok == K_NAWI;
     }
 
     // ------------------------------------------------------------------ zdarzenia z Glowna
@@ -129,10 +131,10 @@ final class TestWAucie {
         przerwij.setGravity(Gravity.CENTER); przerwij.setBackground(Ui.kafel(m));
         przerwij.setOnClickListener(v -> przerwij());
         Ui.w(ekran, przerwij, 20, 14, 170, 54);
-        TextView nag = Ui.tekst(g, tylkoKierownica ? "PRZYCISKI NA KIEROWNICY" : krok == K_START ? "TEST W AUCIE" : "TEST W AUCIE  ·  KROK " + krok + " Z " + wszystkie, 19, m.txt, Ui.J400);
+        TextView nag = Ui.tekst(g, tylkoKierownica ? "PRZYCISKI NA KIEROWNICY" : tylkoNawigacja ? "SPRAWDZAM MOJĄ NAWIGACJĘ" : krok == K_START ? "TEST W AUCIE" : "TEST W AUCIE  ·  KROK " + krok + " Z " + wszystkie, 19, m.txt, Ui.J400);
         nag.setLetterSpacing(0.25f);
         Ui.w(ekran, nag, 214, 30, 800, 28);
-        if (!tylkoKierownica) {
+        if (!tylkoKierownica && !tylkoNawigacja) {
             Ui.w(ekran, Ui.kreska(g, m.ciemny ? 0x24FFFFFF : 0x1A000000), 20, 84, 1240, 4);
             Ui.w(ekran, Ui.kreska(g, m.akcent), 20, 84, Math.round(1240f * krok / wszystkie), 4);
         }
@@ -542,7 +544,7 @@ final class TestWAucie {
                     "Jedź normalnie 2–3 minuty. Niech gra muzyka – posłuchaj, czy nawigacja mówi.",
                     "Stuknij okrągły „X5” w prawym górnym rogu – wrócisz tutaj.");
             uwaga("Nawigacja prowadzi dalej pod spodem. X5 System sam mierzy, jak płynnie działa.");
-            przycisk(dol, "Pomiń", false, () -> { odp.put("Moja nawigacja", "pominięta"); dalej(K_CAN); });
+            przycisk(dol, "Pomiń", false, () -> { odp.put("Moja nawigacja", "pominięta"); dalej(tylkoNawigacja ? K_KONIEC : K_CAN); });
             przycisk(dol, "Otwórz nawigację", true, () -> {
                 etap = 1;
                 nawiStart = System.currentTimeMillis();
@@ -560,7 +562,7 @@ final class TestWAucie {
             pytanieWiersz("Moja nawigacja – głos", "Słychać wskazówki?", "Tak", "Nie");
             pytanieWiersz("Moja nawigacja – muzyka", "Muzyka przy wskazówce", "Ścisza się", "Staje", "Nie grała");
             uwaga("Zaznacz odpowiedzi, potem „Dalej”. Nawigację zakończysz w niej przyciskiem „Zakończ”.");
-            przycisk(dol, "Dalej", true, () -> dalej(K_CAN));
+            przycisk(dol, "Dalej", true, () -> dalej(tylkoNawigacja ? K_KONIEC : K_CAN));
         }
     }
 

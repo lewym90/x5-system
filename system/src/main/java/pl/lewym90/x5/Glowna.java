@@ -944,6 +944,13 @@ public class Glowna extends Activity {
         start.setBackground(Ui.kafelAkcent(m));
         start.setOnClickListener(v -> startTestu(0));
         r.addView(start, Ui.lp(Ui.WRAP, 68));
+        if (nawiWlasna()) {
+            TextView nt = Ui.tekst(this, "Sprawdź nawigację", 19, m.txt, Ui.J400);
+            nt.setGravity(Gravity.CENTER); nt.setPadding(26, 0, 26, 0);
+            nt.setBackground(Ui.kafel(m));
+            nt.setOnClickListener(v -> startTestu(TestWAucie.K_NAWI));
+            r.addView(nt, Ui.lp(Ui.WRAP, 68));
+        }
         if (serwer.raport.length() > 0) {
             TextView qr = Ui.tekst(this, "Pokaż kod do pobrania raportu", 19, m.txt, Ui.J400);
             qr.setGravity(Gravity.CENTER); qr.setPadding(26, 0, 26, 0);
