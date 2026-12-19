@@ -100,7 +100,9 @@ public class Glowna extends Activity {
     private TextView tvManewr, tvManewrTekst, tvEta, tvPredkosc, tvGps;
     private ImageView ivManewr;
     private ImageView ivOkladka, ivPlay;
-    private TextView tvZrodlo, tvTytul, tvWyk, tvT1, tvT2;
+    private TextView tvZrodlo, tvTytul, tvWyk, tvAlbum, tvT1, tvT2;
+    private boolean muzykaDuza;
+    private int szerTytulu, szerWyk;
     private Widoki.Pasek pasek;
     private LinearLayout muzykaTresc, muzykaBrak, postep;
     private TextView tvBrakTytul, tvBrakOpis;
@@ -275,7 +277,7 @@ public class Glowna extends Activity {
         tvZegar = tvData = tvTemp = tvMiasto = tvStatus = tvL2 = tvL3 = tvZegarMaly = null;
         ivPogoda = ivStatus = ivL2 = null; chip = boxKal = null; mapa = null; kompas = null; manewr = eta = null; niebo = null;
         tvManewr = tvManewrTekst = tvEta = tvPredkosc = tvGps = null; ivManewr = null;
-        ivOkladka = ivPlay = null; tvZrodlo = tvTytul = tvWyk = tvT1 = tvT2 = null; pasek = null; muzykaTresc = muzykaBrak = postep = null;
+        ivOkladka = ivPlay = null; tvZrodlo = tvTytul = tvWyk = tvAlbum = tvT1 = tvT2 = null; pasek = null; muzykaTresc = muzykaBrak = postep = null;
         tvBrakTytul = tvBrakOpis = null; tvLog = null; logScroll = null; ivQr = null; chipCarPlay = null; chipyZrodel = null;
         switch (biezacy) {
             case "test": if (test != null) { test.buduj(); break; } biezacy = "start"; ekranStart(); break;
@@ -449,37 +451,29 @@ public class Glowna extends Activity {
     private void kartaMuzyka(int x, int y, int w, int hh, boolean duza) {
         FrameLayout k = Ui.w(ekran, new FrameLayout(this), x, y, w, hh);
         if (!duza) { k.setBackground(Ui.karta(m)); k.setOnClickListener(v -> pokaz("muzyka")); }
-        int gora = 0;
-        if (duza) {
-            // źródła widać zawsze – także gdy nic nie gra
-            chipyZrodel = Ui.poziom(this, 10);
-            k.addView(chipyZrodel, new FrameLayout.LayoutParams(Ui.MATCH, 48));
-            gora = 76;
-        }
-
-        muzykaTresc = Ui.pion(this, 0);
-        muzykaTresc.setPadding(duza ? 0 : 20, duza ? 0 : 20, duza ? 0 : 20, duza ? 0 : 16);
-        FrameLayout.LayoutParams lt = new FrameLayout.LayoutParams(Ui.MATCH, Ui.MATCH);
-        lt.topMargin = gora;
-        k.addView(muzykaTresc, lt);
+        muzykaDuza = duza;
 
         ivOkladka = new ImageView(this);
         ivOkladka.setScaleType(ImageView.ScaleType.CENTER_CROP);
-        Ui.zaokraglij(ivOkladka, duza ? 14 : 10);
+        Ui.zaokraglij(ivOkladka, duza ? 18 : 12);
         tvZrodlo = Ui.etykieta(this, "", m.dim);
-        tvZrodlo.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, 13);
-        tvTytul = Ui.tekst(this, "", duza ? 52 : 28, m.txt, Ui.J500);
-        tvWyk = Ui.tekst(this, "", duza ? 27 : 19, m.sub, Ui.J400);
+        tvZrodlo.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, duza ? 15 : 13);
+        tvTytul = Ui.tekst(this, "", duza ? 54 : 27, m.txt, Ui.J500);
+        tvTytul.setLineSpacing(0, 1.02f);
+        tvWyk = Ui.tekst(this, "", duza ? 30 : 21, m.sub, Ui.J400);
+        tvAlbum = Ui.tekst(this, "", 22, m.dim, Ui.J400);
         pasek = new Widoki.Pasek(this, m.akcent, m.ciemny ? 0x29FFFFFF : 0x1F000000, m.ciemny ? 0xFFF2EDE8 : m.akcent);
-        tvT1 = Ui.tekst(this, "0:00", duza ? 17 : 15, m.dim, Ui.J400);
-        tvT2 = Ui.tekst(this, "0:00", duza ? 17 : 15, m.dim, Ui.J400);
-        postep = Ui.poziom(this, 12);
+        tvT1 = Ui.tekst(this, "0:00", duza ? 20 : 15, m.dim, Ui.J400);
+        tvT2 = Ui.tekst(this, "0:00", duza ? 20 : 15, m.dim, Ui.J400);
+        postep = Ui.poziom(this, 14);
+        postep.setGravity(Gravity.CENTER_VERTICAL);
         postep.addView(tvT1);
-        postep.addView(pasek, Ui.lpW(0, 20, 1));
+        postep.addView(pasek, Ui.lpW(0, duza ? 26 : 20, 1));
         postep.addView(tvT2);
 
-        int duzy = duza ? 108 : 84, maly = duza ? 84 : 66;
-        LinearLayout ster = Ui.poziom(this, duza ? 44 : 34);
+        // poprzedni / graj / następny – duże, okrągłe pola do stukania w jeździe
+        int duzy = duza ? 128 : 88, maly = duza ? 104 : 72;
+        LinearLayout ster = Ui.poziom(this, duza ? 30 : 26);
         ster.setGravity(Gravity.CENTER_VERTICAL | (duza ? Gravity.START : Gravity.CENTER_HORIZONTAL));
         ImageView prev = przyciskOkragly(R.drawable.ic_prev, maly, false);
         prev.setOnClickListener(v -> odt.poprzedni());
@@ -489,53 +483,62 @@ public class Glowna extends Activity {
         next.setOnClickListener(v -> odt.nastepny());
         ster.addView(prev, Ui.lp(maly, maly)); ster.addView(ivPlay, Ui.lp(duzy, duzy)); ster.addView(next, Ui.lp(maly, maly));
 
+        muzykaTresc = Ui.pion(this, 0);
+        FrameLayout obszar;   // tu stoi treść albo „Nic nie gra”
         if (duza) {
-            LinearLayout r = Ui.poziom(this, 48);
-            r.setGravity(Gravity.CENTER_VERTICAL);
-            r.addView(ivOkladka, Ui.lp(400, 400));
-            LinearLayout pr = Ui.pion(this, 0);
-            pr.addView(tvZrodlo);
-            pr.addView(tvTytul, Ui.lpM(Ui.MATCH, Ui.WRAP, 0, 8, 0, 0));
-            pr.addView(tvWyk, Ui.lpM(Ui.MATCH, Ui.WRAP, 0, 8, 0, 0));
-            pr.addView(postep, Ui.lpM(Ui.MATCH, Ui.WRAP, 0, 30, 0, 0));
+            // okładka na całą wysokość po lewej, po prawej tytuł w całości, pasek i sterowanie
+            int ok = hh - 8;
+            Ui.w(k, ivOkladka, 0, 4, ok, ok);
+            int px = ok + 40;
+            szerTytulu = w - px; szerWyk = w - px;
+            obszar = Ui.w(k, new FrameLayout(this), px, 4, w - px, ok);
+            muzykaTresc.addView(tvZrodlo);
+            muzykaTresc.addView(tvTytul, Ui.lpM(Ui.MATCH, Ui.WRAP, 0, 10, 0, 0));
+            muzykaTresc.addView(tvWyk, Ui.lpM(Ui.MATCH, Ui.WRAP, 0, 10, 0, 0));
+            muzykaTresc.addView(tvAlbum, Ui.lpM(Ui.MATCH, Ui.WRAP, 0, 8, 0, 0));
+            muzykaTresc.addView(new View(this), Ui.lpW(Ui.MATCH, 0, 1));
+            muzykaTresc.addView(postep, Ui.lp(Ui.MATCH, Ui.WRAP));
             LinearLayout dol = Ui.poziom(this, 12);
             dol.setGravity(Gravity.CENTER_VERTICAL);
-            dol.addView(ster, Ui.lpW(0, Ui.WRAP, 1));
-            dol.addView(przyciskTekstowy(R.drawable.ic_apps, "Aplikacja", v -> otworzZrodlo()), Ui.lp(Ui.WRAP, 64));
-            dol.addView(przyciskTekstowy(R.drawable.ic_eq, "Korektor", v -> korektor()), Ui.lp(Ui.WRAP, 64));
-            pr.addView(dol, Ui.lpM(Ui.MATCH, Ui.WRAP, 0, 28, 0, 0));
-            r.addView(pr, Ui.lpW(0, Ui.WRAP, 1));
-            muzykaTresc.addView(r, Ui.lp(Ui.MATCH, Ui.MATCH));
-            muzykaTresc.setGravity(Gravity.CENTER_VERTICAL);
+            dol.addView(ster, Ui.lpW(0, duzy, 1));
+            LinearLayout boki = Ui.pion(this, 12);
+            boki.addView(przyciskTekstowy(R.drawable.ic_apps, "Aplikacja", v -> otworzZrodlo()), Ui.lp(206, 58));
+            boki.addView(przyciskTekstowy(R.drawable.ic_eq, "Korektor", v -> korektor()), Ui.lp(206, 58));
+            dol.addView(boki, Ui.lp(Ui.WRAP, Ui.WRAP));
+            muzykaTresc.addView(dol, Ui.lpM(Ui.MATCH, Ui.WRAP, 0, 24, 0, 0));
+            obszar.addView(muzykaTresc, new FrameLayout.LayoutParams(Ui.MATCH, Ui.MATCH));
         } else {
-            LinearLayout r = Ui.poziom(this, 18);
+            // u góry okładka i wykonawca, pod spodem tytuł na całą szerokość karty (dwie linie), pasek, sterowanie
+            obszar = k;
+            muzykaTresc.setPadding(20, 20, 20, 16);
+            int wew = w - 40, ok = 112;
+            szerTytulu = wew; szerWyk = wew - ok - 16;
+            LinearLayout r = Ui.poziom(this, 16);
             r.setGravity(Gravity.CENTER_VERTICAL);
-            r.addView(ivOkladka, Ui.lp(132, 132));
-            LinearLayout pr = Ui.pion(this, 2);
+            r.addView(ivOkladka, Ui.lp(ok, ok));
+            LinearLayout pr = Ui.pion(this, 6);
             pr.addView(tvZrodlo);
-            pr.addView(tvTytul, Ui.lpM(Ui.MATCH, Ui.WRAP, 0, 6, 0, 0));
             pr.addView(tvWyk);
             r.addView(pr, Ui.lpW(0, Ui.WRAP, 1));
             muzykaTresc.addView(r);
-            muzykaTresc.addView(postep, Ui.lpM(Ui.MATCH, Ui.WRAP, 0, 22, 0, 0));
-            View luz = new View(this);
-            muzykaTresc.addView(luz, Ui.lpW(Ui.MATCH, 0, 1));
-            muzykaTresc.addView(ster, Ui.lp(Ui.MATCH, Ui.WRAP));
+            muzykaTresc.addView(tvTytul, Ui.lpM(Ui.MATCH, Ui.WRAP, 0, 14, 0, 0));
+            muzykaTresc.addView(new View(this), Ui.lpW(Ui.MATCH, 0, 1));
+            muzykaTresc.addView(postep, Ui.lpM(Ui.MATCH, Ui.WRAP, 0, 8, 0, 0));
+            muzykaTresc.addView(ster, Ui.lpM(Ui.MATCH, Ui.WRAP, 0, 12, 0, 0));
+            k.addView(muzykaTresc, new FrameLayout.LayoutParams(Ui.MATCH, Ui.MATCH));
         }
 
         // brak dostępu albo nic nie gra
-        muzykaBrak = Ui.pion(this, 10);
+        muzykaBrak = Ui.pion(this, 12);
         muzykaBrak.setGravity(Gravity.CENTER);
         muzykaBrak.setPadding(24, 24, 24, 24);
-        muzykaBrak.addView(Ui.ikona(this, R.drawable.ic_music, m.akcent, duza ? 64 : 44));
-        tvBrakTytul = Ui.tekst(this, "", duza ? 32 : 24, m.txt, Ui.J500);
+        muzykaBrak.addView(Ui.ikona(this, R.drawable.ic_music, m.akcent, duza ? 72 : 44));
+        tvBrakTytul = Ui.tekst(this, "", duza ? 38 : 24, m.txt, Ui.J500);
         tvBrakTytul.setGravity(Gravity.CENTER);
-        tvBrakOpis = Ui.tekst(this, "", duza ? 20 : 17, m.sub, Ui.J400);
+        tvBrakOpis = Ui.tekst(this, "", duza ? 23 : 17, m.sub, Ui.J400);
         tvBrakOpis.setGravity(Gravity.CENTER); tvBrakOpis.setSingleLine(false); tvBrakOpis.setMaxLines(3);
         muzykaBrak.addView(tvBrakTytul); muzykaBrak.addView(tvBrakOpis, Ui.lp(Ui.MATCH, Ui.WRAP));
-        FrameLayout.LayoutParams lb = new FrameLayout.LayoutParams(Ui.MATCH, Ui.MATCH);
-        lb.topMargin = gora;
-        k.addView(muzykaBrak, lb);
+        obszar.addView(muzykaBrak, new FrameLayout.LayoutParams(Ui.MATCH, Ui.MATCH));
     }
 
     private LinearLayout przyciskTekstowy(int ikona, String tekst, View.OnClickListener l) {
@@ -564,12 +567,12 @@ public class Glowna extends Activity {
         for (String[] z : ZRODLA) {
             boolean akt = !pkg.isEmpty() && ("," + z[2] + ",").contains("," + pkg + ",");
             boolean jest = zainstalowana(z[1]);
-            TextView c = Ui.tekst(this, z[0], 18, akt ? m.txt : m.sub, akt ? Ui.J500 : Ui.J400);
+            TextView c = Ui.tekst(this, z[0], 19, akt ? m.txt : m.sub, akt ? Ui.J500 : Ui.J400);
             c.setPadding(22, 0, 22, 0); c.setGravity(Gravity.CENTER_VERTICAL);
             c.setBackground(akt ? Ui.pelne(m.akcentA(0x29), 24, m.akcent, 2) : Ui.pelne(0, 24, m.ciemny ? 0x33FFFFFF : 0x2E000000, 1));
             if (!jest) c.setAlpha(0.4f);
             c.setOnClickListener(v -> zmienZrodlo(z));
-            chipyZrodel.addView(c, Ui.lp(Ui.WRAP, 48));
+            chipyZrodel.addView(c, Ui.lp(Ui.WRAP, 50));
         }
     }
 
@@ -616,8 +619,8 @@ public class Glowna extends Activity {
     private ImageView przyciskOkragly(int ikona, int rozm, boolean glowny) {
         ImageView v = new ImageView(this);
         v.setImageResource(ikona);
-        v.setScaleType(ImageView.ScaleType.CENTER_INSIDE);
-        int pad = Math.round(rozm * (glowny ? 0.31f : 0.27f));
+        v.setScaleType(ImageView.ScaleType.FIT_CENTER);   // ikona rośnie razem z przyciskiem (CENTER_INSIDE zostawiał 24 px)
+        int pad = Math.round(rozm * (glowny ? 0.32f : 0.30f));
         v.setPadding(pad, pad, pad, pad);
         if (glowny) {
             GradientDrawable g = new GradientDrawable();
@@ -628,7 +631,15 @@ public class Glowna extends Activity {
             g.setStroke(2, m.akcent);
             v.setBackground(g);
             v.setColorFilter(m.ciemny ? 0xFFF2EDE8 : m.akcent);
-        } else v.setColorFilter(m.txt);
+        } else {
+            GradientDrawable g = new GradientDrawable();
+            g.setShape(GradientDrawable.OVAL);
+            g.setColor(m.ciemny ? 0x14FFFFFF : 0xFFFFFFFF);
+            g.setStroke(1, m.ciemny ? 0x29FFFFFF : 0x24000000);
+            v.setBackground(g);
+            v.setElevation(m.ciemny ? 0 : 2);
+            v.setColorFilter(m.txt);
+        }
         return v;
     }
 
@@ -684,7 +695,11 @@ public class Glowna extends Activity {
     // ------------------------------------------------------------------ MUZYKA
     private void ekranMuzyka() {
         naglowek("Muzyka");
-        kartaMuzyka(40, 96, W - 80, 494, true);
+        // źródła w pasku tytułu – widać je zawsze, także gdy nic nie gra
+        chipyZrodel = Ui.poziom(this, 10);
+        chipyZrodel.setGravity(Gravity.CENTER_VERTICAL);
+        Ui.w(ekran, chipyZrodel, 300, 13, 720, 50);
+        kartaMuzyka(40, 90, W - 80, 504, true);
         dok(null);
     }
 
@@ -796,7 +811,7 @@ public class Glowna extends Activity {
             b.setOnClickListener(v -> { Motyw.prefs(this).edit().putString("tryb", t[0]).apply(); zbuduj(); });
             seg.addView(b, Ui.lpW(0, 52, 1));
         }
-        p.addView(seg, Ui.lp(620, Ui.WRAP));
+        p.addView(seg, Ui.lp(Ui.MATCH, Ui.WRAP));
 
         tytulSekcji(p, "Kolor", "przyciski, trasa na mapie, podświetlenia");
         LinearLayout kol = Ui.poziom(this, 8);
@@ -811,12 +826,12 @@ public class Glowna extends Activity {
             if (akt) g.setStroke(4, m.txt);
             kolko.setBackground(g);
             c.addView(kolko, Ui.lp(56, 56));
-            c.addView(Ui.tekst(this, Motyw.NAZWY_KOLOROW[i], 16, akt ? m.txt : m.dim, Ui.J400));
+            c.addView(Ui.tekst(this, Motyw.NAZWY_KOLOROW[i], 17, akt ? m.txt : m.dim, akt ? Ui.J500 : Ui.J400));
             final int nr = i;
             c.setOnClickListener(v -> { Motyw.prefs(this).edit().putInt("kolor", nr).apply(); zbuduj(); });
-            kol.addView(c, Ui.lp(96, Ui.WRAP));
+            kol.addView(c, Ui.lpW(0, Ui.WRAP, 1));
         }
-        p.addView(kol);
+        p.addView(kol, Ui.lp(Ui.MATCH, Ui.WRAP));
 
         tytulSekcji(p, "Tło górnego pasa", "na ekranie Start");
         LinearLayout tla = Ui.poziom(this, 16);
@@ -826,24 +841,28 @@ public class Glowna extends Activity {
             FrameLayout ramka = new FrameLayout(this);
             ramka.setPadding(3, 3, 3, 3);
             ramka.setBackground(Ui.pelne(0, 14, akt ? m.akcent : m.ramka, akt ? 3 : 1));
-            View podglad;
-            if (Motyw.TLA[i].equals("niebo")) { float[] sn = stanNieba(); podglad = new Widoki.Niebo(this, m.ciemny, sn[0] > 0, pogoda == null ? 1 : pogoda.kod, sn[1], sn[2] > 0); }
-            else {
-                ImageView iv = new ImageView(this);
-                Bitmap b = obraz("tla/pas-" + Motyw.TLA[i] + "-" + Motyw.KOLORY[m.kolor] + (m.ciemny ? "" : "-jasny") + ".jpg");
-                if (b != null) iv.setImageBitmap(Bitmap.createBitmap(b, b.getWidth() - 470, 0, 470, b.getHeight()));
-                iv.setScaleType(ImageView.ScaleType.CENTER_CROP);
-                podglad = iv;
-            }
+            // podgląd: prawa część pasa (tam stoi auto / znak / słońce), jak na Starcie
+            ImageView podglad = new ImageView(this);
+            Bitmap b;
+            if (Motyw.TLA[i].equals("niebo")) {
+                float[] sn = stanNieba();
+                Widoki.Niebo nb = new Widoki.Niebo(this, m.ciemny, sn[0] > 0, pogoda == null ? 1 : pogoda.kod, sn[1], sn[2] > 0);
+                nb.measure(View.MeasureSpec.makeMeasureSpec(W, View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(210, View.MeasureSpec.EXACTLY));
+                nb.layout(0, 0, W, 210);
+                b = Bitmap.createBitmap(W, 210, Bitmap.Config.ARGB_8888);
+                nb.draw(new android.graphics.Canvas(b));
+            } else b = obraz("tla/pas-" + Motyw.TLA[i] + "-" + Motyw.KOLORY[m.kolor] + (m.ciemny ? "" : "-jasny") + ".jpg");
+            if (b != null) podglad.setImageBitmap(Bitmap.createBitmap(b, b.getWidth() - 470, 0, 470, b.getHeight()));
+            podglad.setScaleType(ImageView.ScaleType.CENTER_CROP);
             Ui.zaokraglij(podglad, 11);
             ramka.addView(podglad, new FrameLayout.LayoutParams(Ui.MATCH, Ui.MATCH));
-            c.addView(ramka, Ui.lp(176, 76));
-            c.addView(Ui.tekst(this, Motyw.NAZWY_TEL[i], 16, akt ? m.txt : m.dim, Ui.J400));
+            c.addView(ramka, Ui.lp(Ui.MATCH, 80));
+            c.addView(Ui.tekst(this, Motyw.NAZWY_TEL[i], 17, akt ? m.txt : m.dim, akt ? Ui.J500 : Ui.J400));
             final String t = Motyw.TLA[i];
             c.setOnClickListener(v -> { Motyw.prefs(this).edit().putString("tlo", t).apply(); zbuduj(); });
-            tla.addView(c, Ui.lp(176, Ui.WRAP));
+            tla.addView(c, Ui.lpW(0, Ui.WRAP, 1));
         }
-        p.addView(tla);
+        p.addView(tla, Ui.lp(Ui.MATCH, Ui.WRAP));
     }
 
     private void panelKalendarz(LinearLayout p) {
@@ -1168,6 +1187,7 @@ public class Glowna extends Activity {
         if (muzykaTresc == null) return;
         if (!odt.dostep() && Sluchacz.polaczony) odt.start(() -> h.post(this::odswiezMuzyke));
         odswiezChipy();
+        if (muzykaDuza && ivOkladka != null && (!odt.dostep() || !odt.jest())) { ivOkladka.setImageBitmap(obraz("tla/winyl.jpg")); ivOkladka.setAlpha(0.55f); }
         if (!odt.dostep()) {
             muzykaTresc.setVisibility(View.INVISIBLE); muzykaBrak.setVisibility(View.VISIBLE);
             tvBrakTytul.setText("Muzyka");
@@ -1191,9 +1211,17 @@ public class Glowna extends Activity {
         boolean radio = odt.radio();
         if (radio && tyt.isEmpty()) { tyt = wyk.isEmpty() ? zr : wyk; if (tyt.equals(wyk)) wyk = ""; }
         tvZrodlo.setText(zr.toUpperCase(PL));
-        tvTytul.setText(tyt.isEmpty() ? "—" : tyt);
-        tvWyk.setText(wyk);
+        // tytuł i wykonawca w całości: mniejsze litery zamiast „…”
+        Ui.dopasuj(tvTytul, tyt.isEmpty() ? "—" : tyt, szerTytulu, muzykaDuza ? 54 : 27, muzykaDuza ? 34 : 19, 2);
+        Ui.dopasuj(tvWyk, wyk, szerWyk, muzykaDuza ? 30 : 21, muzykaDuza ? 22 : 16, 2);
         tvWyk.setVisibility(wyk.isEmpty() ? View.GONE : View.VISIBLE);
+        if (tvAlbum != null) {
+            String alb = odt.album();
+            if (alb.equalsIgnoreCase(tyt) || alb.equalsIgnoreCase(wyk)) alb = "";
+            tvAlbum.setText(alb);
+            tvAlbum.setVisibility(alb.isEmpty() || !muzykaDuza ? View.GONE : View.VISIBLE);
+        }
+        ivOkladka.setAlpha(1f);
         ivPlay.setImageResource(odt.gra() ? R.drawable.ic_pause : R.drawable.ic_play);
         Bitmap b = odt.okladka();
         if (b == null && !radio) b = Dane.okladkaZPamieci(wyk + "|" + tyt);

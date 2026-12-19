@@ -67,6 +67,28 @@ final class Ui {
     static Drawable kafel(Motyw m) { return gradient(m.kafel1, m.kafel2, 16, m.ramka, 1); }
     static Drawable kafelAkcent(Motyw m) { return gradient(m.akcentTint1, m.akcentTint2, 16, m.akcentA(0xA6), 1); }
 
+    /**
+     * Tekst w całości zamiast „…”: dobiera wielkość liter od maks w dół do min, aż zmieści się w podanej szerokości
+     * i liczbie linii. Dopiero gdy nawet przy min się nie mieści, ucina końcówkę.
+     */
+    static void dopasuj(TextView v, CharSequence t, int szer, float maks, float min, int linie) {
+        if (t == null) t = "";
+        v.setSingleLine(false);
+        v.setMaxLines(linie);
+        v.setEllipsize(TextUtils.TruncateAt.END);
+        android.text.TextPaint p = new android.text.TextPaint(v.getPaint());
+        float s = maks;
+        if (szer > 0 && t.length() > 0) {
+            for (; s > min; s -= 1f) {
+                p.setTextSize(s);
+                android.text.StaticLayout l = android.text.StaticLayout.Builder.obtain(t, 0, t.length(), p, szer).setIncludePad(false).build();
+                if (l.getLineCount() <= linie) break;
+            }
+        }
+        v.setTextSize(TypedValue.COMPLEX_UNIT_PX, Math.max(min, s));
+        v.setText(t);
+    }
+
     static ImageView ikona(Context c, int res, int kolor, int rozm) {
         ImageView v = new ImageView(c);
         v.setImageResource(res);

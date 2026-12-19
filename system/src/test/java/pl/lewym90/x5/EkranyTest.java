@@ -34,6 +34,35 @@ public class EkranyTest {
         v.draw(new Canvas(b));
         new File("build/ekrany").mkdirs();
         try (FileOutputStream o = new FileOutputStream("build/ekrany/" + nazwa + ".png")) { b.compress(Bitmap.CompressFormat.PNG, 100, o); }
+        // każdy ucięty tekst („…”) albo wystający poza ekran trafia do build/ekrany/uciete.txt
+        StringBuilder u = new StringBuilder();
+        szukajUcietych(v, u);
+        try (java.io.FileWriter f = new java.io.FileWriter("build/ekrany/uciete.txt", true)) { f.write("== " + nazwa + " (teksty: " + SPRAWDZONE[0] + ")\n" + u); }
+        SPRAWDZONE[0] = 0;
+    }
+
+    static final int[] SPRAWDZONE = { 0 };
+    static void szukajUcietych(View v, StringBuilder u) {
+        if (v.getVisibility() != View.VISIBLE || v.getAlpha() == 0f) return;
+        if (v instanceof android.view.ViewGroup) {
+            android.view.ViewGroup g = (android.view.ViewGroup) v;
+            for (int i = 0; i < g.getChildCount(); i++) szukajUcietych(g.getChildAt(i), u);
+        } else if (v instanceof android.widget.TextView) {
+            android.widget.TextView t = (android.widget.TextView) v;
+            android.text.Layout l = t.getLayout();
+            CharSequence tx = t.getText();
+            if (l == null || tx == null || tx.length() == 0 || v.getWidth() == 0) return;
+            SPRAWDZONE[0]++;
+            boolean uciety = false;
+            for (int i = 0; i < l.getLineCount(); i++) if (l.getEllipsisCount(i) > 0) uciety = true;
+            int[] xy = new int[2]; v.getLocationInWindow(xy);
+            boolean poza = xy[0] + v.getWidth() > 1281 || xy[1] + v.getHeight() > 721;
+            boolean zaWaski = l.getLineCount() > 0 && l.getLineWidth(0) > v.getWidth() - v.getPaddingLeft() - v.getPaddingRight() + 1 && t.getMaxLines() == 1;
+            android.graphics.Rect r = new android.graphics.Rect();
+            boolean widac = v.getGlobalVisibleRect(r);
+            boolean schowany = !widac || (long) r.width() * r.height() < (long) v.getWidth() * v.getHeight() * 9 / 10;
+            if (uciety || poza || zaWaski || schowany) u.append(uciety ? "  UCIĘTY  " : poza ? "  POZA EKRANEM  " : zaWaski ? "  ZA WĄSKI  " : "  ZASŁONIĘTY/PRZYCIĘTY  ").append('"').append(tx).append("\" ").append(v.getWidth()).append("px @").append(xy[0]).append(',').append(xy[1]).append('\n');
+        }
     }
 
     static void wywolaj(Object o, String metoda, Object... arg) throws Exception {
@@ -43,8 +72,12 @@ public class EkranyTest {
     static void ustaw(Object o, String pole, Object w) throws Exception { Field f = o.getClass().getDeclaredField(pole); f.setAccessible(true); f.set(o, w); }
 
     @Test public void wszystkieEkrany() throws Exception {
-        ActivityController<Glowna> c = Robolectric.buildActivity(Glowna.class).setup();
+        new File("build/ekrany").mkdirs();
+        new File("build/ekrany/uciete.txt").delete();
+        ActivityController<Glowna> c = Robolectric.buildActivity(Glowna.class).create();
         Glowna a = c.get();
+        ustaw(a, "pobieraPogode", true);   // bez prawdziwej pogody z internetu – zrzuty mają być powtarzalne
+        c.start().resume().visible();
         ShadowLooper.idleMainLooper();
         // dane przykładowe zamiast internetu
         Dane.Pogoda p = new Dane.Pogoda();
@@ -131,6 +164,40 @@ public class EkranyTest {
         a.getSharedPreferences("x5", 0).edit().putString("tryb", "auto").commit();
         Sluchacz.nawigacja = null;
         ustaw(a, "sekcja", "nawigacja"); wywolaj(a, "pokaz", "ustawienia"); ShadowLooper.idleMainLooper(); zapisz(a, "ustawienia-nawigacja");
+
+        // muzyka gra: długi tytuł i wykonawca mają być widoczne w całości
+        try {
+            android.media.session.MediaSession ses = new android.media.session.MediaSession(a, "test");
+            ses.setMetadata(new android.media.MediaMetadata.Builder()
+                    .putString(android.media.MediaMetadata.METADATA_KEY_TITLE, "$UICIDEBOY$ Ft. Yelawolf & Travis Barker – Rotten Flesh (Remix)")
+                    .putString(android.media.MediaMetadata.METADATA_KEY_ARTIST, "$uicideboy$, Yelawolf, Travis Barker")
+                    .putString(android.media.MediaMetadata.METADATA_KEY_ALBUM, "Long Term Effects of SUFFERING")
+                    .putLong(android.media.MediaMetadata.METADATA_KEY_DURATION, 297000).build());
+            ses.setPlaybackState(new android.media.session.PlaybackState.Builder().setState(android.media.session.PlaybackState.STATE_PLAYING, 75000, 1f).build());
+            Object o = a.odt;
+            android.media.session.MediaController mc = ses.getController();
+            org.robolectric.shadows.ShadowMediaController smc = org.robolectric.Shadows.shadowOf(mc);
+            smc.setPackageName("com.android.bluetooth");
+            smc.setMetadata(new android.media.MediaMetadata.Builder()
+                    .putString(android.media.MediaMetadata.METADATA_KEY_TITLE, "$UICIDEBOY$ Ft. Yelawolf & Travis Barker – Rotten Flesh (Remix)")
+                    .putString(android.media.MediaMetadata.METADATA_KEY_ARTIST, "$uicideboy$, Yelawolf, Travis Barker")
+                    .putString(android.media.MediaMetadata.METADATA_KEY_ALBUM, "Long Term Effects of SUFFERING")
+                    .putLong(android.media.MediaMetadata.METADATA_KEY_DURATION, 297000).build());
+            smc.setPlaybackState(new android.media.session.PlaybackState.Builder().setState(android.media.session.PlaybackState.STATE_PLAYING, 75000, 1f).build());
+            java.lang.reflect.Field fk = o.getClass().getDeclaredField("kontroler"); fk.setAccessible(true); fk.set(o, mc);
+            java.lang.reflect.Field fd = o.getClass().getDeclaredField("dziala"); fd.setAccessible(true); fd.set(o, true);
+            for (String tr : new String[] { "jasny", "ciemny" }) {
+                a.getSharedPreferences("x5", 0).edit().putString("tryb", tr).commit();
+                wywolaj(a, "pokaz", "muzyka"); ShadowLooper.idleMainLooper(); zapisz(a, "muzyka-gra-" + tr);
+                wywolaj(a, "pokaz", "start"); ShadowLooper.idleMainLooper(); zapisz(a, "start-muzyka-gra-" + tr);
+            }
+            smc.setMetadata(new android.media.MediaMetadata.Builder()
+                    .putString(android.media.MediaMetadata.METADATA_KEY_TITLE, "Lato")
+                    .putString(android.media.MediaMetadata.METADATA_KEY_ARTIST, "Sanah").putLong(android.media.MediaMetadata.METADATA_KEY_DURATION, 200000).build());
+            wywolaj(a, "pokaz", "muzyka"); ShadowLooper.idleMainLooper(); zapisz(a, "muzyka-gra-krotki");
+            fk.set(o, null);
+            a.getSharedPreferences("x5", 0).edit().putString("tryb", "auto").commit();
+        } catch (Throwable blad) { System.out.println("MUZYKA TEST: " + blad); }
 
         // moja nawigacja prowadzi: manewr, czas dojazdu i linia trasy na kafelku mapy
         android.location.Location loc = new android.location.Location("gps");

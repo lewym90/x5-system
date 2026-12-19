@@ -88,7 +88,11 @@ def bmw(jasny):
         a = rozjasnij(a, tlo_zrodla(a))
     # znaczek: środek ~(1695, 315), wysokość pierścienia ~305 px → ~158 px, środek w (1150, 96)
     sk = 158 / 305
-    return plotno(a, sk, int(round(1150 - 1695 * sk)), int(round(96 - 315 * sk)), tlo), None
+    img = plotno(a, sk, int(round(1160 - 1695 * sk)), int(round(96 - 315 * sk)), tlo)
+    # lewa krawędź maski łagodnie znika w tle przed x≈930, żeby tekst pogody na Starcie stał na czystym tle
+    r = np.clip((np.arange(W) - 700) / 230.0, 0, 1)
+    r = (r * r * (3 - 2 * r))[None, :, None]
+    return img * r + tlo * (1 - r), None
 
 
 if __name__ == '__main__':

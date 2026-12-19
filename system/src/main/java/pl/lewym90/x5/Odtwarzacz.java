@@ -150,6 +150,8 @@ final class Odtwarzacz {
         if (a.isEmpty() && radio()) a = tekst(MediaMetadata.METADATA_KEY_ALBUM);
         return a;
     }
+    /** Album (bez radia – tam w albumie bywa nazwa stacji). */
+    String album() { return radio() ? "" : tekst(MediaMetadata.METADATA_KEY_ALBUM); }
     private String tekst(String k) {
         if (kontroler == null || kontroler.getMetadata() == null) return "";
         CharSequence s = kontroler.getMetadata().getText(k);
