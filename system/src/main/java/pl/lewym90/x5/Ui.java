@@ -6,6 +6,7 @@ import android.graphics.Outline;
 import android.graphics.Typeface;
 import android.graphics.drawable.Drawable;
 import android.graphics.drawable.GradientDrawable;
+import android.graphics.drawable.LayerDrawable;
 import android.text.TextUtils;
 import android.util.TypedValue;
 import android.view.Gravity;
@@ -21,13 +22,25 @@ import android.widget.TextView;
 final class Ui {
     static Typeface J300, J400, J500, J600, ZEGAR;
 
+    private static Typeface JOST300, JOST400, JOST500, JOST600;
+
     static void czcionki(Context c) {
-        if (J400 != null) return;
-        J300 = Typeface.createFromAsset(c.getAssets(), "fonty/jost300.ttf");
-        J400 = Typeface.createFromAsset(c.getAssets(), "fonty/jost400.ttf");
-        J500 = Typeface.createFromAsset(c.getAssets(), "fonty/jost500.ttf");
-        J600 = Typeface.createFromAsset(c.getAssets(), "fonty/jost600.ttf");
+        if (JOST400 != null) return;
+        J300 = JOST300 = Typeface.createFromAsset(c.getAssets(), "fonty/jost300.ttf");
+        J400 = JOST400 = Typeface.createFromAsset(c.getAssets(), "fonty/jost400.ttf");
+        J500 = JOST500 = Typeface.createFromAsset(c.getAssets(), "fonty/jost500.ttf");
+        J600 = JOST600 = Typeface.createFromAsset(c.getAssets(), "fonty/jost600.ttf");
         ZEGAR = Typeface.createFromAsset(c.getAssets(), "fonty/cormorant500.ttf");
+    }
+
+    /** Czcionki całej aplikacji wg wyglądu: „Zegary X5” – Barlow Semi Condensed, „Szyba” – Encode Sans Expanded, reszta – Jost. */
+    static void czcionkiStylu(Context c, String styl) {
+        czcionki(c);
+        switch (styl) {
+            case StartNowy.ZEGARY: J300 = font(c, "barlow300"); J400 = font(c, "barlow400"); J500 = font(c, "barlow500"); J600 = font(c, "barlow600"); break;
+            case StartNowy.SZYBA: J300 = font(c, "enc200"); J400 = font(c, "enc400"); J500 = font(c, "enc600"); J600 = font(c, "enc600"); break;
+            default: J300 = JOST300; J400 = JOST400; J500 = JOST500; J600 = JOST600;
+        }
     }
 
     /** Czcionki nowych wyglądów Startu (Barlow Semi Condensed – „Zegary X5”, Encode Sans Expanded – „Szyba”), wczytywane przy pierwszym użyciu. */
@@ -74,9 +87,61 @@ final class Ui {
         return g;
     }
 
-    static Drawable karta(Motyw m) { return gradient(m.karta1, m.karta2, 18, m.ciemny ? m.akcentA(0x42) : 0x14000000, 1); }
-    static Drawable kafel(Motyw m) { return gradient(m.kafel1, m.kafel2, 16, m.ramka, 1); }
-    static Drawable kafelAkcent(Motyw m) { return gradient(m.akcentTint1, m.akcentTint2, 16, m.akcentA(0xA6), 1); }
+    /** Karta (duży panel) w wyglądzie z Ustawień → Wygląd. */
+    static Drawable karta(Motyw m) {
+        switch (m.styl) {
+            case StartNowy.MAPA: return gradient(m.karta1, m.karta2, 26, m.ramka, 1);
+            case StartNowy.ZEGARY: {   // chromowana ramka jak wokół mapy na Starcie
+                GradientDrawable ch = new GradientDrawable(GradientDrawable.Orientation.TL_BR, new int[] { 0xFFE9ECEF, 0xFF6B7077, 0xFF2A2D31, 0xFF8D9298, 0xFFF4F6F8 });
+                ch.setCornerRadius(24);
+                GradientDrawable in = new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, new int[] { m.karta1, m.karta2 });
+                in.setCornerRadius(21);
+                LayerDrawable l = new LayerDrawable(new Drawable[] { ch, in });
+                l.setLayerInset(1, 3, 3, 3, 3);
+                return l;
+            }
+            case StartNowy.NASTROJ: return gradient(m.karta1, m.karta2, 30, m.ramka, 1);
+            case StartNowy.SZYBA: return gradient(m.karta1, m.karta2, 24, m.ramka, 1);
+            default: return gradient(m.karta1, m.karta2, 18, m.ciemny ? m.akcentA(0x42) : 0x14000000, 1);
+        }
+    }
+
+    /** Zwykły przycisk / kafelek. */
+    static Drawable kafel(Motyw m) {
+        switch (m.styl) {
+            case StartNowy.ZEGARY: {
+                GradientDrawable kg = new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, m.ciemny ? new int[] { 0xFF2B2D31, 0xFF17181B, 0xFF101113 } : new int[] { 0xFFFFFFFF, 0xFFE9EBEE, 0xFFD7DADF });
+                kg.setCornerRadius(14);
+                kg.setStroke(1, m.ramka);
+                return kg;
+            }
+            case StartNowy.MAPA: return pelne(m.kafel1, 18, m.ramka, 1);
+            case StartNowy.NASTROJ: return pelne(m.kafel1, 26, m.ramka, 1);
+            case StartNowy.SZYBA: return pelne(m.kafel1, 18, m.ramka, 1);
+            default: return gradient(m.kafel1, m.kafel2, 16, m.ramka, 1);
+        }
+    }
+
+    /** Przycisk główny (tekst na nim: m.naAkc). */
+    static Drawable kafelAkcent(Motyw m) {
+        switch (m.styl) {
+            case StartNowy.MAPA: {
+                GradientDrawable gd = new GradientDrawable(GradientDrawable.Orientation.TL_BR, new int[] { m.akcentTint1, m.akcentTint2 });
+                gd.setCornerRadius(18);
+                return gd;
+            }
+            case StartNowy.ZEGARY: {   // klawisz z pomarańczową kreską podświetlenia u góry
+                LayerDrawable l = new LayerDrawable(new Drawable[] { kafel(m), pelne(m.akcent, 1, 0, 0) });
+                l.setLayerGravity(1, Gravity.TOP | Gravity.FILL_HORIZONTAL);
+                l.setLayerHeight(1, 3);
+                l.setLayerInsetLeft(1, 22); l.setLayerInsetRight(1, 22); l.setLayerInsetTop(1, 9);
+                return l;
+            }
+            case StartNowy.NASTROJ: return pelne(m.txt, 26, 0, 0);
+            case StartNowy.SZYBA: return pelne(m.txt, 18, 0, 0);
+            default: return gradient(m.akcentTint1, m.akcentTint2, 16, m.akcentA(0xA6), 1);
+        }
+    }
 
     /**
      * Tekst w całości zamiast „…”: dobiera wielkość liter od maks w dół do min, aż zmieści się w podanej szerokości

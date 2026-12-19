@@ -24,22 +24,61 @@ final class Motyw {
     final String tlo;       // bmw | x5 | droga | niebo
     final boolean ciemny;   // wynik (dla auto zależy od pory dnia)
 
+    /** Wygląd Startu (Ustawienia → Wygląd): od 1.8 każdy ekran aplikacji idzie za nim – barwy, karty, przyciski, czcionki. */
+    final String styl;
+
     // paleta
     final int bg, karta1, karta2, ramka, ramkaAkcent, txt, sub, dim, akcent, akcentTint1, akcentTint2, kafel1, kafel2, nakladka;
+    /** Tekst i ikony na przycisku głównym (kafelAkcent). */
+    final int naAkc;
 
-    private Motyw(String tryb, int kolor, String tlo, boolean ciemny) {
-        this.tryb = tryb; this.kolor = kolor; this.tlo = tlo; this.ciemny = ciemny;
-        if (ciemny) {
-            bg = 0xFF07080A; karta1 = 0xFF17171A; karta2 = 0xFF0D0D10; kafel1 = 0xFF1D1D21; kafel2 = 0xFF101013;
-            ramka = 0x1FFFFFFF; txt = 0xFFEEE8E2; sub = 0xFFD0C8C0; dim = 0xFFB3AAA1; nakladka = 0xEB0C0C0E;
-            akcent = AKCENT_CIEMNY[kolor]; akcentTint1 = TINT_CIEMNY_1[kolor]; akcentTint2 = TINT_CIEMNY_2[kolor];
-        } else {
-            bg = 0xFFECEEF1; karta1 = 0xFFFFFFFF; karta2 = 0xFFF5F6F8; kafel1 = 0xFFFFFFFF; kafel2 = 0xFFF1F2F4;
-            ramka = 0x1A14181E; txt = 0xFF1A1C20; sub = 0xFF454B54; dim = 0xFF646B75; nakladka = 0xF2FFFFFF;
-            akcent = AKCENT_JASNY[kolor]; akcentTint1 = TINT_JASNY_1[kolor]; akcentTint2 = TINT_JASNY_2[kolor];
+    private Motyw(String tryb, int kolor, String tlo, boolean ciemny, String styl) {
+        this.tryb = tryb; this.kolor = kolor; this.tlo = tlo; this.ciemny = ciemny; this.styl = styl;
+        int ak = ciemny ? AKCENT_CIEMNY[kolor] : AKCENT_JASNY[kolor];
+        switch (styl) {
+            case StartNowy.MAPA:   // szkło nad mapą
+                if (ciemny) { bg = 0xFF0B0D11; karta1 = 0xE00E1218; karta2 = 0xE60B0E14; kafel1 = 0x17FFFFFF; kafel2 = 0x0DFFFFFF; ramka = 0x1FFFFFFF;
+                    txt = 0xFFEEF1F5; sub = 0xFFA3ACB9; dim = 0xFF7F8895; nakladka = 0xEB0B0E14; naAkc = 0xFF1A1006; }
+                else { bg = 0xFFE9ECEF; karta1 = 0xE6FFFFFF; karta2 = 0xEBFFFFFF; kafel1 = 0x0D000000; kafel2 = 0x08000000; ramka = 0x1A0F172A;
+                    txt = 0xFF1A1D23; sub = 0xFF5B6472; dim = 0xFF737C89; nakladka = 0xF2FFFFFF; naAkc = 0xFFFFFFFF; }
+                akcent = ak; akcentTint1 = StartNowy.jasniej(ak); akcentTint2 = ak;
+                break;
+            case StartNowy.ZEGARY:   // czarny lakier, chrom, pomarańczowe podświetlenie jak w konsoli E53 (kolor stały)
+                if (ciemny) { bg = 0xFF000000; karta1 = 0xFF1B1C20; karta2 = 0xFF08080A; kafel1 = 0xFF2B2D31; kafel2 = 0xFF101113; ramka = 0x1FFFFFFF;
+                    txt = 0xFFF2F3F5; sub = 0xFF9A9EA6; dim = 0xFF7A7E86; nakladka = 0xEB08080A; naAkc = 0xFFF2F3F5; }
+                else { bg = 0xFFE3E5E9; karta1 = 0xFFFCFCFD; karta2 = 0xFFE3E5E9; kafel1 = 0xFFFFFFFF; kafel2 = 0xFFD7DADF; ramka = 0x33000000;
+                    txt = 0xFF16181C; sub = 0xFF5E636B; dim = 0xFF7D828A; nakladka = 0xF2FCFCFD; naAkc = 0xFF16181C; }
+                akcent = StartZegary.led(!ciemny); akcentTint1 = kafel1; akcentTint2 = kafel2;
+                break;
+            case StartNowy.NASTROJ:   // barwy okładki w tle, mleczne karty, czarne albo białe pigułki
+                if (ciemny) { bg = 0xFF0D0B1A; karta1 = 0xB3191428; karta2 = 0xC7140F22; kafel1 = 0x1FFFFFFF; kafel2 = 0x14FFFFFF; ramka = 0x29FFFFFF;
+                    txt = 0xFFFFFFFF; sub = 0xBFFFFFFF; dim = 0x8CFFFFFF; nakladka = 0xE6151124; naAkc = 0xFF1A1430; akcentTint1 = akcentTint2 = 0xFFFFFFFF; }
+                else { bg = 0xFFEEF0F5; karta1 = 0xD9FFFFFF; karta2 = 0xE6FFFFFF; kafel1 = 0xA6FFFFFF; kafel2 = 0x99FFFFFF; ramka = 0x1A000000;
+                    txt = 0xFF15121E; sub = 0xB815121E; dim = 0x8C15121E; nakladka = 0xF2FFFFFF; naAkc = 0xFFFFFFFF; akcentTint1 = akcentTint2 = 0xFF15121E; }
+                akcent = ak;
+                break;
+            case StartNowy.SZYBA:   // wyświetlacz na szybie: lodowy błękit (noc) albo granat (dzień), cienkie linie
+                if (ciemny) { bg = 0xFF03050B; karta1 = 0xE6070B16; karta2 = 0xF203050B; kafel1 = 0x14D6F4FF; kafel2 = 0x0AD6F4FF; ramka = 0x33D6F4FF;
+                    txt = 0xFFD6F4FF; sub = 0xB3D6F4FF; dim = 0x80D6F4FF; nakladka = 0xF203050B; naAkc = 0xFF03050B; akcent = 0xFF8FE6FF; akcentTint1 = akcentTint2 = 0xFFD6F4FF; }
+                else { bg = 0xFFC9D2DC; karta1 = 0xF2F7FAFD; karta2 = 0xEBE6ECF3; kafel1 = 0x99FFFFFF; kafel2 = 0x80FFFFFF; ramka = 0x330B2545;
+                    txt = 0xFF0B2545; sub = 0xB30B2545; dim = 0x8C0B2545; nakladka = 0xF2F7FAFD; naAkc = 0xFFFFFFFF; akcent = 0xFF1F6FD1; akcentTint1 = akcentTint2 = 0xFF0B2545; }
+                break;
+            default:
+                if (ciemny) {
+                    bg = 0xFF07080A; karta1 = 0xFF17171A; karta2 = 0xFF0D0D10; kafel1 = 0xFF1D1D21; kafel2 = 0xFF101013;
+                    ramka = 0x1FFFFFFF; txt = 0xFFEEE8E2; sub = 0xFFD0C8C0; dim = 0xFFB3AAA1; nakladka = 0xEB0C0C0E;
+                    akcentTint1 = TINT_CIEMNY_1[kolor]; akcentTint2 = TINT_CIEMNY_2[kolor]; naAkc = 0xFFF6EEE6;
+                } else {
+                    bg = 0xFFECEEF1; karta1 = 0xFFFFFFFF; karta2 = 0xFFF5F6F8; kafel1 = 0xFFFFFFFF; kafel2 = 0xFFF1F2F4;
+                    ramka = 0x1A14181E; txt = 0xFF1A1C20; sub = 0xFF454B54; dim = 0xFF646B75; nakladka = 0xF2FFFFFF;
+                    akcentTint1 = TINT_JASNY_1[kolor]; akcentTint2 = TINT_JASNY_2[kolor]; naAkc = txt;
+                }
+                akcent = ak;
         }
         ramkaAkcent = (akcent & 0x00FFFFFF) | 0x66000000;
     }
+
+    boolean klasyczny() { return styl.equals(StartNowy.KLASYCZNY); }
 
     /** Akcent wybranego koloru w wersji na ciemne tło (nowe wyglądy Startu są zawsze ciemne). */
     static int akcentCiemny(int kolor) { return AKCENT_CIEMNY[kolor < 0 || kolor >= AKCENT_CIEMNY.length ? 1 : kolor]; }
@@ -77,6 +116,6 @@ final class Motyw {
             if (jestNoc != null) ciemny = jestNoc;
             else ciemny = nocZegar();
         }
-        return new Motyw(tryb, kolor, tlo, ciemny);
+        return new Motyw(tryb, kolor, tlo, ciemny, StartNowy.styl(c));
     }
 }

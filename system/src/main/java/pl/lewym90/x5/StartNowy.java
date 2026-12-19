@@ -86,6 +86,8 @@ abstract class StartNowy {
         String dyst = "", tekst = "", znak = "", eta = "", zostalo = "", czas = "", lim = "", ikona = "", linia = "";
         Bitmap ik;
         float postep = -1;
+        int[][] pasy;          // pasy ruchu z mojej nawigacji (null = brak)
+        boolean pasyMij;
     }
 
     Man man() {
@@ -94,6 +96,7 @@ abstract class StartNowy {
         if (n.prowadzi) {
             x.on = x.wlasna = true;
             x.dyst = n.dyst; x.tekst = n.tekst; x.znak = n.znak; x.eta = n.eta; x.zostalo = n.zostalo; x.czas = n.czas; x.lim = n.lim; x.ikona = n.ikona;
+            x.pasy = n.pasy; x.pasyMij = n.pasyMij;
             double k = Nawigacja.km(n.zostalo);
             if (n.kmStart > 0 && k > 0) x.postep = (float) Math.max(0, Math.min(1, 1 - k / n.kmStart));
             return x;
@@ -435,6 +438,7 @@ abstract class StartNowy {
         private View ePasek, ePasekTlo;
         private LinearLayout predk;
         private TextView vPred, znak;
+        private Widoki.Pasy mPasy;
         private Dane.Wpis wpis;
         private String barwyKlucz = "";
 
@@ -571,6 +575,8 @@ abstract class StartNowy {
             p.addView(mTekst, Ui.lpM(Ui.MATCH, Ui.WRAP, 0, 16, 0, 0));
             mZnak = t("", 18, SUB, Ui.J400);
             p.addView(mZnak, Ui.lpM(Ui.WRAP, Ui.WRAP, 0, 8, 0, 0));
+            mPasy = new Widoki.Pasy(g, 54, 62, TXT, (TXT & 0xFFFFFF) | 0x47000000, (TXT & 0xFFFFFF) | 0x33000000, (akcent & 0xFFFFFF) | (jasny ? 0x26000000 : 0x38000000), Ui.J400);
+            p.addView(mPasy, Ui.lpM(Ui.WRAP, Ui.WRAP, 0, 16, 0, 0));
             p.setOnClickListener(v -> g.otworzNawigacje());
             return p;
         }
@@ -775,6 +781,7 @@ abstract class StartNowy {
                     mJedn.setText(l[1]);
                     Ui.dopasuj(mTekst, x.tekst, 456 - 50, 26, 19, 2);
                     mZnak.setText(x.znak); mZnak.setVisibility(x.znak.isEmpty() ? View.GONE : View.VISIBLE);
+                    mPasy.ustaw(x.pasy, x.pasyMij);
                     boolean kol = x.wlasna && !(x.eta.isEmpty() && x.zostalo.isEmpty());
                     eKolumny.setVisibility(kol ? View.VISIBLE : View.GONE);
                     eLinia.setVisibility(kol ? View.GONE : View.VISIBLE);
@@ -808,7 +815,8 @@ abstract class StartNowy {
         private LinearLayout gora, dol, szukajP, manP, etaP, kalP, szybkie;
         private ImageView ivMan;
         private TextView mDyst, mJedn, mTekst, eDoj, eZost, eCzas, eLinia, kKiedy, kTyt, kOpis, kJedz;
-        private LinearLayout eKol;
+        private LinearLayout eKol, pasyP;
+        private Widoki.Pasy mPasy;
         private Dane.Wpis wpis;
         private String barwyKlucz = "";
         Nastroj(Glowna g) {
@@ -929,6 +937,13 @@ abstract class StartNowy {
             ((LinearLayout.LayoutParams) mTekst.getLayoutParams()).weight = 1;
             manP.setOnClickListener(v -> g.otworzNawigacje());
             gora.addView(manP, Ui.lp(Ui.MATCH, Ui.WRAP));
+            pasyP = pigulka(18, 10, 18, 10);
+            pasyP.setGravity(Gravity.CENTER);
+            mPasy = new Widoki.Pasy(g, 50, 56, TXT, (TXT & 0xFFFFFF) | 0x4D000000, (TXT & 0xFFFFFF) | 0x33000000, (TXT & 0xFFFFFF) | 0x1A000000, Ui.J400);
+            pasyP.addView(mPasy);
+            pasyP.setOnClickListener(v -> g.otworzNawigacje());
+            gora.addView(pasyP, Ui.lpM(Ui.WRAP, Ui.WRAP, 0, 10, 0, 0));
+            ((LinearLayout.LayoutParams) pasyP.getLayoutParams()).gravity = Gravity.CENTER_HORIZONTAL;
 
             dol = Ui.pion(g, 0);
             FrameLayout.LayoutParams lb = new FrameLayout.LayoutParams(Ui.MATCH, Ui.WRAP, Gravity.BOTTOM); lb.setMargins(18, 0, 18, 18);
@@ -1036,6 +1051,7 @@ abstract class StartNowy {
             if ((co & (NAWI | KAL | ZEGAR)) != 0) {
                 szukajP.setVisibility(x.on ? View.GONE : View.VISIBLE);
                 manP.setVisibility(x.on ? View.VISIBLE : View.GONE);
+                if (!x.on) pasyP.setVisibility(View.GONE);
                 etaP.setVisibility(x.on ? View.VISIBLE : View.GONE);
                 Object[] k = kalendarz();
                 wpis = (Dane.Wpis) k[3];
@@ -1060,6 +1076,7 @@ abstract class StartNowy {
                     String[] l = liczba(x.dyst);
                     mDyst.setText(l[0]); mJedn.setText(l[1]);
                     Ui.dopasuj(mTekst, x.tekst, 230, 20, 16, 2);
+                    pasyP.setVisibility(mPasy.ustaw(x.pasy, x.pasyMij) ? View.VISIBLE : View.GONE);
                     boolean kol = x.wlasna && !(x.eta.isEmpty() && x.zostalo.isEmpty());
                     eKol.setVisibility(kol ? View.VISIBLE : View.GONE);
                     eLinia.setVisibility(kol ? View.GONE : View.VISIBLE);

@@ -148,6 +148,7 @@ final class DiagDodatki {
         s.append(pominDab ? "(pominięte)" : dab(c)).append('\n');
 
         log.dopisz("Odtwarzacze…");
+        if (c instanceof Glowna) s.append("\n=== ŹRÓDŁA MUZYKI (włączanie z X5, od 1.8) ===\n").append(Zrodla.opis((Glowna) c));
         s.append("\n=== AKTYWNE ODTWARZACZE (MediaSession) ===\n");
         s.append(sesje(c)).append('\n');
 

@@ -26,7 +26,7 @@ final class Odtwarzacz {
     interface Zmiana { void odswiez(); }
 
     static final String P_BT = "com.android.bluetooth", P_BT_APL = "com.imotor.btmusic", P_FM = "com.imotor.fmam",
-            P_DAB = "com.ex.dabplayer.pad", P_YT = "com.google.android.youtube";
+            P_DAB = "com.ex.dabplayer.pad", P_YT = "com.google.android.youtube", P_SPOTIFY = "com.spotify.music";
 
     private final Context c;
     private final Handler h = new Handler(Looper.getMainLooper());
@@ -133,6 +133,7 @@ final class Odtwarzacz {
         if (pkg.equals(P_BT) || pkg.equals(P_BT_APL)) return "iPhone · Bluetooth";
         if (pkg.equals(P_FM)) return "Radio FM";
         if (pkg.equals(P_DAB)) return "DAB+";
+        if (pkg.equals(P_SPOTIFY)) return "Spotify";
         if (pkg.equals(P_YT)) return "YouTube";
         if (pkg.equals("com.spotify.music")) return "Spotify";
         return null;
@@ -182,6 +183,26 @@ final class Odtwarzacz {
         StringBuilder s = new StringBuilder();
         for (MediaController m : wszystkie) s.append("  ").append(m == kontroler ? "▶ " : "  ").append(DiagDodatki.opis(m)).append('\n');
         return s.length() == 0 ? "  (brak odtwarzaczy)\n" : s.toString();
+    }
+
+    // ---- źródła (Zrodla)
+    MediaController kontrolerDla(String pkg) {
+        for (MediaController m : wszystkie) if (m.getPackageName().equals(pkg)) return m;
+        return null;
+    }
+
+    boolean graPakiet(String pkg) {
+        for (MediaController m : wszystkie) if (m.getPackageName().equals(pkg) && graStan(stan(m))) return true;
+        return false;
+    }
+
+    /** Pauza dla wszystkiego, co gra, poza nowym źródłem (radio FM pomijamy – pauza mogłaby wyciszyć tuner na stałe). */
+    void pauzaPozaPakietem(String pkg) {
+        for (MediaController m : wszystkie) {
+            String p = m.getPackageName();
+            if (p.equals(pkg) || p.equals(P_FM) || !graStan(stan(m))) continue;
+            try { m.getTransportControls().pause(); } catch (Throwable ignored) { }
+        }
     }
 
     // ---- sterowanie

@@ -14,6 +14,101 @@ import java.util.Random;
 /** Małe rysowane widoki: pasek postępu utworu, żywe niebo, strzałki manewrów. */
 final class Widoki {
 
+    /**
+     * Pasy ruchu jak na karcie manewru w nawigacji: pas = strzałki (kąt 0 = prosto, ujemny = w lewo, −180 = zawracanie),
+     * pasy do jazdy jasne, pozostałe przygaszone, między pasami przerywane linie jak na jezdni.
+     * mij = pasy mijanego skrzyżowania (nad nimi mały podpis, żeby nie przeczyły dużej strzałce).
+     */
+    static final class Pasy extends View {
+        private final Paint p = new Paint(Paint.ANTI_ALIAS_FLAG), tx = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final Path sc = new Path();
+        private int[][] pasy;
+        private boolean mij;
+        private final int on, off, linia, podsw;
+        private final int szer, wys;
+        static final int PODPIS = 24;
+
+        /** szer, wys – jeden pas; on – kolor pasów do jazdy, off – pozostałych; podsw – tło pasa do jazdy (0 = brak). */
+        Pasy(Context c, int szer, int wys, int on, int off, int linia, int podsw, android.graphics.Typeface f) {
+            super(c);
+            this.szer = szer; this.wys = wys; this.on = on; this.off = off; this.linia = linia; this.podsw = podsw;
+            p.setStrokeCap(Paint.Cap.ROUND); p.setStrokeJoin(Paint.Join.ROUND);
+            tx.setTypeface(f); tx.setTextSize(17); tx.setColor(off); tx.setTextAlign(Paint.Align.CENTER);
+        }
+
+        /** Zwraca true, gdy jest co pokazać. */
+        boolean ustaw(int[][] pasy, boolean mij) {
+            boolean jest = pasy != null && pasy.length >= 2;
+            if (!java.util.Arrays.deepEquals(this.pasy, pasy) || this.mij != mij) {
+                this.pasy = pasy; this.mij = mij;
+                requestLayout(); invalidate();
+            }
+            setVisibility(jest ? VISIBLE : GONE);
+            return jest;
+        }
+
+        @Override protected void onMeasure(int ws, int hs) {
+            int n = pasy == null ? 0 : pasy.length;
+            setMeasuredDimension(Math.max(1, n * szer), wys + (mij ? PODPIS : 0));
+        }
+
+        @Override protected void onDraw(Canvas c) {
+            if (pasy == null) return;
+            int n = pasy.length;
+            float y0 = mij ? PODPIS : 0, w = getWidth();
+            float x0 = (w - n * szer) / 2f;
+            if (mij) c.drawText("na najbliższym skrzyżowaniu", w / 2f, 16, tx);
+            for (int i = 0; i < n; i++) {
+                float lx = x0 + i * szer;
+                boolean akt = pasy[i].length > 0 && pasy[i][0] == 1;
+                if (akt && podsw != 0) {
+                    p.setStyle(Paint.Style.FILL); p.setColor(podsw);
+                    c.drawRoundRect(lx + 3, y0 + 2, lx + szer - 3, y0 + wys - 2, 10, 10, p);
+                }
+                if (i > 0) {   // przerywana linia między pasami
+                    p.setStyle(Paint.Style.STROKE); p.setStrokeWidth(2); p.setColor(linia);
+                    for (float y = y0 + 6; y < y0 + wys - 6; y += 12) c.drawLine(lx, y, lx, Math.min(y + 6, y0 + wys - 6), p);
+                }
+                p.setColor(akt ? on : off);
+                strzalki(c, lx + szer / 2f, y0, pasy[i]);
+            }
+        }
+
+        /** Cały pas jedną ścieżką – przy półprzezroczystym kolorze złączenia nie robią się ciemniejsze kropki. */
+        private void strzalki(Canvas c, float cx, float y0, int[] pas) {
+            float h = wys, baza = y0 + h * 0.88f, staw = y0 + h * 0.50f, dl = h * 0.34f, grot = h * 0.15f;
+            p.setStyle(Paint.Style.STROKE); p.setStrokeWidth(Math.max(3f, h * 0.085f));
+            sc.reset();
+            sc.moveTo(cx, baza); sc.lineTo(cx, staw);
+            for (int k = 1; k < pas.length; k++) {
+                int a = pas[k];
+                if (a <= -170 || a >= 170) {   // zawracanie: łuk w lewo i w dół
+                    float r = szer * 0.17f;
+                    sc.moveTo(cx, staw);
+                    sc.arcTo(cx - 2 * r, staw - r, cx, staw + r, 0, -180, false);
+                    sc.lineTo(cx - 2 * r, staw + h * 0.16f);
+                    grot(cx - 2 * r, staw + h * 0.16f, 180, grot);
+                    continue;
+                }
+                double r = Math.toRadians(a);
+                float tx2 = cx + (float) Math.sin(r) * dl * (Math.abs(a) >= 90 ? 0.9f : 1f), ty2 = staw - (float) Math.cos(r) * dl;
+                if (a == 0) ty2 = y0 + h * 0.12f;
+                sc.moveTo(cx, staw);
+                if (Math.abs(a) >= 90) sc.quadTo(cx, ty2, tx2, ty2); else sc.lineTo(tx2, ty2);
+                grot(tx2, ty2, Math.abs(a) >= 90 ? (a > 0 ? 90 : -90) : a, grot);
+            }
+            c.drawPath(sc, p);
+        }
+
+        private void grot(float x, float y, float kat, float d) {
+            double r = Math.toRadians(kat);
+            double b1 = r + Math.PI - Math.toRadians(40), b2 = r + Math.PI + Math.toRadians(40);
+            sc.moveTo(x + (float) Math.sin(b1) * d, y - (float) Math.cos(b1) * d);
+            sc.lineTo(x, y);
+            sc.lineTo(x + (float) Math.sin(b2) * d, y - (float) Math.cos(b2) * d);
+        }
+    }
+
     static final class Pasek extends View {
         private final Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
         private final int akcent, tor, galka;

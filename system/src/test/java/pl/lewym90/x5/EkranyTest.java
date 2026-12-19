@@ -48,7 +48,8 @@ public class EkranyTest {
         if (v.getVisibility() != View.VISIBLE || v.getAlpha() == 0f) return;
         if (v instanceof android.view.ViewGroup) {
             android.view.ViewGroup g = (android.view.ViewGroup) v;
-            boolean p = przewijany || (v instanceof android.widget.ScrollView && g.getChildCount() > 0 && g.getChildAt(0).getHeight() > v.getHeight());
+            boolean p = przewijany || (v instanceof android.widget.ScrollView && g.getChildCount() > 0 && g.getChildAt(0).getHeight() > v.getHeight())
+                    || v instanceof android.widget.AbsListView;   // lista (np. kontakty) też się przewija
             for (int i = 0; i < g.getChildCount(); i++) szukajUcietych(g.getChildAt(i), u, p);
         } else if (v instanceof android.widget.TextView) {
             android.widget.TextView t = (android.widget.TextView) v;

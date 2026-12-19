@@ -40,6 +40,8 @@ final class StartZegary extends StartNowy {
     private ImageView ivMan;
     private TextView mDyst, mJedn, mKier, mUl, cMin, cKm, cEta;
     private TextView tyt, wyk;
+    private Widoki.Pasy mPasy;
+    private FrameLayout pasyP;
     private Dane.Wpis wpis;
 
     StartZegary(Glowna g) {
@@ -138,6 +140,14 @@ final class StartZegary extends StartNowy {
         manRow.addView(ul, Ui.lpW(0, Ui.WRAP, 1));
         manRow.setOnClickListener(v -> g.otworzNawigacje());
         w.addView(manRow, new FrameLayout.LayoutParams(Ui.MATCH, Ui.WRAP));
+        // pasy ruchu pod manewrem: podświetlone jak klawisze
+        pasyP = new FrameLayout(g);
+        pasyP.setBackground(szklo(jasny ? 0xE6FFFFFF : 0xCC000000, 14, jasny ? 0xFFC3C7CD : 0xFF3A3D42));
+        pasyP.setPadding(14, 8, 14, 8);
+        mPasy = new Widoki.Pasy(g, 46, 52, LED, jasny ? 0x592A2D31 : 0x59D9DBDF, jasny ? 0x332A2D31 : 0x33D9DBDF, 0, b4);
+        pasyP.addView(mPasy, new FrameLayout.LayoutParams(Ui.WRAP, Ui.WRAP, Gravity.CENTER));
+        FrameLayout.LayoutParams lpp = new FrameLayout.LayoutParams(Ui.WRAP, Ui.WRAP, Gravity.CENTER_HORIZONTAL); lpp.topMargin = 112;
+        w.addView(pasyP, lpp);
 
         celRow = Ui.poziom(g, 0);
         celRow.setPadding(22, 0, 22, 16);
@@ -252,6 +262,7 @@ final class StartZegary extends StartNowy {
         }
         if ((co & (NAWI | KAL | ZEGAR)) != 0) {
             manRow.setVisibility(x.on ? View.VISIBLE : View.GONE);
+            pasyP.setVisibility(x.on && mPasy.ustaw(x.pasy, x.pasyMij) ? View.VISIBLE : View.GONE);
             celRow.setVisibility(x.on ? View.VISIBLE : View.GONE);
             szuk.setVisibility(x.on ? View.GONE : View.VISIBLE);
             klawCele.setVisibility(x.on ? View.GONE : View.VISIBLE);

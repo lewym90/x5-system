@@ -135,7 +135,7 @@ public class WygladyTest {
                 zrzut(a, "wyglad-" + s + "-bez" + (z == 1 ? "" : "-cisza"));
                 if (z == 0) continue;
                 n.prowadzi = true; n.ikona = "right"; n.dyst = "350 m"; n.tekst = "Skręć w prawo w ulicę Nadbystrzycką"; n.znak = "";
-                n.eta = "18:27"; n.zostalo = "6,7 km"; n.czas = "14 min"; n.lim = "50"; n.kmStart = 8.0;
+                n.eta = "18:27"; n.zostalo = "6,7 km"; n.czas = "14 min"; n.lim = "50"; n.kmStart = 8.0; n.pasy = new int[][] { { 0, -90 }, { 0, 0 }, { 0, 0 }, { 1, 90 } };
                 MapaView.trasa(trasa);
                 wywolaj(a, "pokaz", "start");
                 zrzut(a, "wyglad-" + s + "-nawi");
@@ -149,7 +149,7 @@ public class WygladyTest {
             wywolaj(a, "pokaz", "start");
             zrzut(a, "wyglad-" + s + "-jasny-bez");
             n.prowadzi = true; n.ikona = "right"; n.dyst = "350 m"; n.tekst = "Skręć w prawo w ulicę Nadbystrzycką"; n.znak = "";
-            n.eta = "18:27"; n.zostalo = "6,7 km"; n.czas = "14 min"; n.lim = "50"; n.kmStart = 8.0;
+            n.eta = "18:27"; n.zostalo = "6,7 km"; n.czas = "14 min"; n.lim = "50"; n.kmStart = 8.0; n.pasy = new int[][] { { 0, -90 }, { 0, 0 }, { 0, 0 }, { 1, 90 } };
             MapaView.trasa(trasa);
             wywolaj(a, "pokaz", "start");
             zrzut(a, "wyglad-" + s + "-jasny-nawi");

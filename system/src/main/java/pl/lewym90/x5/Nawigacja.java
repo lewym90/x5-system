@@ -72,6 +72,8 @@ final class Nawigacja {
     // prowadzenie (z mostu)
     boolean prowadzi = false, symulacja = false;
     String ikona = "", dyst = "", tekst = "", znak = "", eta = "", zostalo = "", czas = "", lim = "";
+    /** Pasy ruchu przy manewrze: [aktywny 0/1, kąty strzałek…] na pas, null = brak; pasyMij = mijane skrzyżowanie. */
+    int[][] pasy = null; boolean pasyMij = false;
     /** Długość trasy na początku prowadzenia (km) – do paska postępu na Starcie. */
     double kmStart = 0;
     /** Moje adresy i ostatnie cele z nawigacji: [nazwa, opis, lat, lon, rodzaj (home/work/other/recent)]. */
@@ -327,6 +329,19 @@ final class Nawigacja {
     private Wynik wynikDomu;
 
     /** „Zostało 6,7 km” / „850 m” → kilometry (0, gdy nie da się odczytać). */
+    static int[][] pasy(org.json.JSONArray a) {
+        if (a == null || a.length() < 2) return null;
+        try {
+            int[][] w = new int[a.length()][];
+            for (int i = 0; i < a.length(); i++) {
+                org.json.JSONArray l = a.getJSONArray(i);
+                w[i] = new int[l.length()];
+                for (int k = 0; k < l.length(); k++) w[i][k] = l.getInt(k);
+            }
+            return w;
+        } catch (Exception e) { return null; }
+    }
+
     static double km(String s) {
         if (s == null) return 0;
         java.util.regex.Matcher m = java.util.regex.Pattern.compile("([0-9]+(?:[.,][0-9]+)?)\\s*(km|m)\\b").matcher(s.replace('\u00a0', ' '));
@@ -458,14 +473,15 @@ final class Nawigacja {
             g.h.post(() -> {
                 try {
                     JSONObject o = new JSONObject(json);
+                    boolean byl = prowadzi;
                     prowadzi = o.optBoolean("on");
                     symulacja = o.optBoolean("sym");
-                    boolean byl = prowadzi;
+                    pasy = pasy(o.optJSONArray("pasy")); pasyMij = o.optInt("pasyMij", 0) == 1;
                     ikona = o.optString("ikona"); dyst = o.optString("dyst"); tekst = o.optString("tekst"); znak = o.optString("znak");
                     eta = o.optString("eta"); zostalo = o.optString("zostalo"); czas = o.optString("czas"); lim = o.optString("lim");
                     double km = km(zostalo);
                     if (prowadzi && (!byl || km > kmStart)) kmStart = km;
-                    if (!prowadzi) { ikona = dyst = tekst = znak = eta = zostalo = czas = lim = ""; kmStart = 0; MapaView.trasa(null); }
+                    if (!prowadzi) { ikona = dyst = tekst = znak = eta = zostalo = czas = lim = ""; kmStart = 0; pasy = null; MapaView.trasa(null); }
                     manewry++;
                     if (!g.naWierzchu()) manewryWTle++;
                 } catch (Throwable ignored) { }

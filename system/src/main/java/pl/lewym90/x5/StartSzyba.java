@@ -34,6 +34,7 @@ final class StartSzyba extends StartNowy {
     private Typeface e2, e4, e6;
     private Droga droga;
     private LinearLayout kal, zegRog, srodek, predk, prawyDol, dokadP;
+    private Widoki.Pasy mPasy;
     private TextView kKiedy, kTyt, kOpis, rZeg, rData, sDuzy, sJedn, sLinia, vPred, znak, eGodz, eOpis, cele;
     private TextView mTyt, mWyk;
     private ImageView ivGrajD;
@@ -105,6 +106,8 @@ final class StartSzyba extends StartNowy {
         srodek.addView(r, Ui.lp(Ui.MATCH, Ui.WRAP));
         sLinia = t("", 26, LOD, e4); sLinia.setGravity(Gravity.CENTER);
         srodek.addView(sLinia, Ui.lpM(Ui.MATCH, Ui.WRAP, 0, -12, 0, 0));
+        mPasy = new Widoki.Pasy(g, 52, 58, LOD2, (LOD & 0xFFFFFF) | 0x4D000000, (LOD & 0xFFFFFF) | 0x33000000, (LOD2 & 0xFFFFFF) | 0x1F000000, e4);
+        srodek.addView(mPasy, Ui.lpM(Ui.WRAP, Ui.WRAP, 0, 14, 0, 0));
         srodek.setOnClickListener(v -> g.otworzNawigacje());
         Ui.w(e, srodek, 160, 76, W - 320, Ui.WRAP);
 
@@ -178,6 +181,7 @@ final class StartSzyba extends StartNowy {
         if ((co & (ZEGAR | POGODA | NAWI)) != 0) {
             rZeg.setText(godzina());
             rData.setText(data() + (g.pogoda == null ? "" : ", " + temp()));
+            mPasy.ustaw(x.on ? x.pasy : null, x.pasyMij);
             if (!x.on) {
                 sDuzy.setText(godzina()); sJedn.setText("");
                 Dane.Pogoda p = g.pogoda;
