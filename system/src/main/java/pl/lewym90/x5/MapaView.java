@@ -64,15 +64,23 @@ final class MapaView extends View {
     }
     static boolean maTrase() { return trasaXY != null; }
 
-    MapaView(Context c, boolean ciemny, int akcent) {
+    private final int paleta;           // MapaOffline.JASNA / CIEMNA / GRANAT
+    private final boolean poswiata;     // trasa ze świeceniem (nowe wyglądy Startu)
+    private float autoX = 0.5f, autoY = 0.70f;
+
+    MapaView(Context c, boolean ciemny, int akcent) { this(c, MapaOffline.paleta(ciemny), akcent, false); }
+
+    MapaView(Context c, int paleta, int akcent, boolean poswiata) {
         super(c);
-        this.ciemny = ciemny; this.akcent = akcent;
+        this.paleta = paleta; this.ciemny = paleta != MapaOffline.JASNA; this.akcent = akcent; this.poswiata = poswiata;
         katalog = new File(c.getCacheDir(), ciemny ? "mapa2-c" : "mapa2-j");
         katalog.mkdirs();
         usunStare(c);
-        tlo.setColor(ciemny ? 0xFF101112 : 0xFFEAEBEC);
-        // szara mapa Esri jest jasnoszara (tło ~#474747) – przyciemniamy ją do czerni ekranu; jasną lekko schładzamy
-        float[] mx = ciemny
+        tlo.setColor(paleta == MapaOffline.GRANAT ? 0xFF0C111E : ciemny ? 0xFF101112 : 0xFFEAEBEC);
+        // szara mapa Esri jest jasnoszara (tło ~#474747) – przyciemniamy ją do czerni ekranu; jasną lekko schładzamy; granat: ciemna i zabarwiona na niebiesko
+        float[] mx = paleta == MapaOffline.GRANAT
+                ? new float[] { 1.25f, 0, 0, 0, -78, 0, 1.4f, 0, 0, -80, 0, 0, 1.85f, 0, -92, 0, 0, 0, 1, 0 }
+                : ciemny
                 ? new float[] { 1.6f, 0, 0, 0, -97, 0, 1.6f, 0, 0, -96, 0, 0, 1.6f, 0, -94, 0, 0, 0, 1, 0 }
                 : new float[] { 0.985f, 0, 0, 0, -1, 0, 0.985f, 0, 0, 0, 0, 0, 0.985f, 0, 3, 0, 0, 0, 1, 0 };
         p.setColorFilter(new android.graphics.ColorMatrixColorFilter(mx));
@@ -108,6 +116,9 @@ final class MapaView extends View {
         if (pierwsza || isShown()) invalidate();
     }
 
+    /** Gdzie na mapie stoi auto (ułamek szerokości i wysokości) – na pełnym ekranie przesunięte od paneli. */
+    void auto(float fx, float fy) { autoX = fx; autoY = fy; invalidate(); }
+
     /** Do testów i zrzutów: od razu pokaż docelowe położenie i kierunek. */
     void bezAnimacji() { if (!Double.isNaN(doX)) { wx = doX; wy = doY; tDo = 1; } obrot = kurs; invalidate(); }
 
@@ -133,7 +144,7 @@ final class MapaView extends View {
         obrot = Math.abs(d) < 0.3f ? kurs : obrot + d * (1f - (float) Math.exp(-dt / 0.45f));   // obrót dogania kierunek jazdy w ~1 s
         boolean ruch = k < 1f || obrot != kurs;
         // 2. mapa obrócona wokół auta; auto niżej, żeby było widać więcej drogi przed nim
-        float sx = w / 2f, sy = hh * 0.70f;
+        float sx = w * autoX, sy = hh * autoY;
         double ox = wx - sx, oy = wy - sy;            // świat → ekran (przed obrotem)
         float r = (float) Math.hypot(Math.max(sx, w - sx), Math.max(sy, hh - sy)) + 2;
         c.save();
@@ -156,7 +167,7 @@ final class MapaView extends View {
                 if (!wKole(px + 2 * T - sx, py + 2 * T - sy, r + T * 2.9f)) continue;
                 java.util.List<MapaOffline.Napis> l = MapaOffline.napisyGotowe(x, y);
                 if (l == null) { napisyWTle(x, y); continue; }
-                MapaOffline.rysujNapisy(c, l, px, py, ciemny, -obrot);
+                MapaOffline.rysujNapisy(c, l, px, py, paleta, -obrot);
             }
         }
         rysujTrase(c, ox, oy, sx, sy, r);
@@ -205,6 +216,10 @@ final class MapaView extends View {
             px = x; py = y; pin = in;
         }
         linia.setStyle(Paint.Style.STROKE); linia.setStrokeCap(Paint.Cap.ROUND); linia.setStrokeJoin(Paint.Join.ROUND);
+        if (poswiata) {   // świecenie: szerokie, przezroczyste pociągnięcia pod trasą (tanie, bez rozmywania)
+            linia.setStrokeWidth(30); linia.setColor((akcent & 0xFFFFFF) | 0x1A000000); c.drawPath(droga, linia);
+            linia.setStrokeWidth(20); linia.setColor((akcent & 0xFFFFFF) | 0x2E000000); c.drawPath(droga, linia);
+        }
         linia.setStrokeWidth(13); linia.setColor(ciemny ? 0xE6000000 : 0xF2FFFFFF);
         c.drawPath(droga, linia);
         linia.setStrokeWidth(8); linia.setColor(akcent);
@@ -217,7 +232,7 @@ final class MapaView extends View {
         x = ((x % n) + n) % n;
         final Context ctx = getContext().getApplicationContext();
         final boolean off = MapaOffline.jest(ctx);
-        String k = (off ? "o" : "") + (ciemny ? "c" : "j") + "/" + x + "/" + y;
+        String k = (off ? "o" + paleta : (paleta == MapaOffline.GRANAT ? "c" : ciemny ? "c" : "j")) + "/" + x + "/" + y;
         Bitmap b = PAMIEC.get(k);
         if (b != null) return b;
         synchronized (W_TOKU) {
@@ -232,7 +247,7 @@ final class MapaView extends View {
             File plik = new File(katalog, fx + "_" + fy + ".jpg");
             try {
                 // najpierw mapa Polski w radiu (bez internetu); poza nią – kafle Esri z pamięci albo z sieci
-                if (off) wynik = MapaOffline.kafel16(ctx, ciemny, fx, fy);
+                if (off) wynik = MapaOffline.kafel16(ctx, paleta, fx, fy);
                 if (wynik == null && plik.exists()) wynik = BitmapFactory.decodeFile(plik.getPath());
                 if (wynik == null) {
                     String styl = ciemny ? "World_Dark_Gray_Base" : "World_Light_Gray_Base";

@@ -227,7 +227,7 @@ public class EkranyTest {
             byte[] buf = new byte[8192]; for (int n; (n = in.read(buf)) > 0; ) out.write(buf, 0, n);
         }
         MapaOffline.odswiez();
-        System.out.println("MAPA OFFLINE: jest=" + MapaOffline.jest(a) + " kafel16=" + MapaOffline.kafel16(a, true, (9219 << 2) + 1, (5467 << 2) + 1));
+        System.out.println("MAPA OFFLINE: jest=" + MapaOffline.jest(a) + " kafel16=" + MapaOffline.kafel16(a, MapaOffline.CIEMNA, (9219 << 2) + 1, (5467 << 2) + 1));
         {
             android.location.Location l0 = new android.location.Location("gps");
             l0.setLatitude(51.2465); l0.setLongitude(22.5684); l0.setTime(System.currentTimeMillis());
@@ -262,7 +262,8 @@ public class EkranyTest {
                 MapaView.trasa(trm);
                 org.json.JSONArray car = jo.getJSONArray("car");
                 int[][] rozm = { { 1520, 720 }, { 560, 440 }, { 480, 470 } };
-                for (boolean ciem : new boolean[] { true }) for (int[] wh : rozm) {
+                for (boolean zTrasa : new boolean[] { true, false }) for (boolean ciem : new boolean[] { true }) for (int[] wh : rozm) {
+                    MapaView.trasa(zTrasa ? trm : null);
                     MapaView mv = new MapaView(a, ciem, 0xFFFF9A3C);
                     mv.measure(View.MeasureSpec.makeMeasureSpec(wh[0], View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(wh[1], View.MeasureSpec.EXACTLY));
                     mv.layout(0, 0, wh[0], wh[1]);
@@ -271,7 +272,7 @@ public class EkranyTest {
                     Bitmap bm = Bitmap.createBitmap(wh[0], wh[1], Bitmap.Config.ARGB_8888);
                     mv.draw(new android.graphics.Canvas(bm));
                     for (int i = 0; i < 4; i++) { Thread.sleep(2500); ShadowLooper.idleMainLooper(); mv.draw(new android.graphics.Canvas(bm)); }
-                    try (FileOutputStream o = new FileOutputStream("build/ekrany/makieta-mapa-" + (ciem ? "c-" : "j-") + wh[0] + "x" + wh[1] + ".png")) { bm.compress(Bitmap.CompressFormat.PNG, 100, o); }
+                    try (FileOutputStream o = new FileOutputStream("build/ekrany/makieta-mapa-" + (ciem ? "c-" : "j-") + (zTrasa ? "" : "bez-") + wh[0] + "x" + wh[1] + ".png")) { bm.compress(Bitmap.CompressFormat.PNG, 100, o); }
                 }
                 MapaView.trasa(null);
                 if (wieksza.exists()) {

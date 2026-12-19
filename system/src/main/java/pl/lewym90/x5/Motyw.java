@@ -41,6 +41,9 @@ final class Motyw {
         ramkaAkcent = (akcent & 0x00FFFFFF) | 0x66000000;
     }
 
+    /** Akcent wybranego koloru w wersji na ciemne tło (nowe wyglądy Startu są zawsze ciemne). */
+    static int akcentCiemny(int kolor) { return AKCENT_CIEMNY[kolor < 0 || kolor >= AKCENT_CIEMNY.length ? 1 : kolor]; }
+
     int akcentA(int alfa) { return (akcent & 0x00FFFFFF) | (alfa << 24); }
 
     /** W jasnym motywie – jasna wersja zdjęcia (obiekt na jasnym tle), w ciemnym – oryginał. */

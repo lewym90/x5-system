@@ -91,9 +91,9 @@ final class MapaOffline {
 
     /** Kafel 256×256 poziomu 16 (jak w MapaView). null = poza mapą (np. za granicą) – wtedy MapaView bierze mapę z internetu.
      *  Jeden kafel 14 rysuje się raz i od razu tnie na 16 kafli 16 – mapa obrócona w kierunku jazdy potrzebuje ich więcej naraz. */
-    static Bitmap kafel16(Context c, boolean ciemny, int x16, int y16) {
+    static Bitmap kafel16(Context c, int paleta, int x16, int y16) {
         if (!jest(c)) return null;
-        String k16 = (ciemny ? "c" : "j") + x16 + "/" + y16;
+        String k16 = paleta + ":" + x16 + "/" + y16;
         Bitmap b = KAFLE16.get(k16);
         if (b != null) return b;
         int x14 = x16 >> 2, y14 = y16 >> 2;
@@ -105,13 +105,13 @@ final class MapaOffline {
             Bitmap duzy;
             try {
                 List<Mvt.Cecha> cechy = Mvt.czytaj(d);
-                duzy = rysujBezNapisow(cechy, ciemny);
+                duzy = rysujBezNapisow(cechy, paleta);
                 if (NAPISY.get(x14 + "/" + y14) == null) NAPISY.put(x14 + "/" + y14, napisy(cechy));
             } catch (Throwable e) { return null; }
             for (int i = 0; i < 4; i++) for (int j = 0; j < 4; j++) {
                 Bitmap t = Bitmap.createBitmap(duzy, i * 256, j * 256, 256, 256);
                 NASZE.add(t);
-                KAFLE16.put((ciemny ? "c" : "j") + ((x14 << 2) + i) + "/" + ((y14 << 2) + j), t);
+                KAFLE16.put(paleta + ":" + ((x14 << 2) + i) + "/" + ((y14 << 2) + j), t);
             }
             duzy.recycle();
             return KAFLE16.get(k16);
@@ -121,11 +121,21 @@ final class MapaOffline {
     // ================================================================== rysowanie (styl jak szara mapa Esri „Canvas”)
     private static final int ROZM = 1024;
 
+    static final int JASNA = 0, CIEMNA = 1, GRANAT = 2;
+    static int paleta(boolean ciemny) { return ciemny ? CIEMNA : JASNA; }
+
     private static final class Styl {
         int tlo, las, trawa, mokradlo, piasek, zabudowa, przemysl, cmentarz, woda, budynek, budynekObrys,
                 obrys, drobna, srednia, glowna, autostrada, obrysGlowna, sciezka, tory, napis, poswiata;
-        Styl(boolean c) {
-            if (c) {
+        /** p: 0 = jasna, 1 = ciemna (szara jak Esri), 2 = granatowa (Start „Mapa w tle” i „Nastrój”), 3 = ciemna brązowa (zapas). */
+        Styl(int p) {
+            if (p == GRANAT) {
+                tlo = 0xFF0C111E; las = 0xFF0D1820; trawa = 0xFF0E1A22; mokradlo = 0xFF0D1922; piasek = 0xFF13161C;
+                zabudowa = 0xFF101726; przemysl = 0xFF121828; cmentarz = 0xFF0F1A20; woda = 0xFF0A1A33;
+                budynek = 0xFF1A2337; budynekObrys = 0xFF222C43;
+                obrys = 0xFF070A12; drobna = 0xFF2F3B56; srednia = 0xFF384660; glowna = 0xFF43536F; autostrada = 0xFF506283; obrysGlowna = 0xFF05070D;
+                sciezka = 0xFF27314B; tory = 0xFF2C3651; napis = 0xFF8E9BB5; poswiata = 0xFF0C111E;
+            } else if (p == CIEMNA) {
                 tlo = 0xFF16171A; las = 0xFF181E1B; trawa = 0xFF181E1A; mokradlo = 0xFF171D1D; piasek = 0xFF1C1C1A;
                 zabudowa = 0xFF1A1B1E; przemysl = 0xFF1C1C20; cmentarz = 0xFF191D1A; woda = 0xFF0E1C27;
                 budynek = 0xFF222428; budynekObrys = 0xFF2A2B30;
@@ -173,15 +183,17 @@ final class MapaOffline {
     }
 
     /** Kafel z napisami w środku (podgląd w testach). Mapa na Starcie rysuje napisy osobno – zawsze w poziomie, gdy mapa się obraca. */
-    static Bitmap rysuj(List<Mvt.Cecha> cechy, boolean ciemny) {
-        Bitmap b = rysujBezNapisow(cechy, ciemny);
+    static Bitmap rysuj(List<Mvt.Cecha> cechy, boolean ciemny) { return rysuj(cechy, paleta(ciemny)); }
+
+    static Bitmap rysuj(List<Mvt.Cecha> cechy, int paleta) {
+        Bitmap b = rysujBezNapisow(cechy, paleta);
         Canvas c = new Canvas(b);
-        rysujNapisy(c, napisy(cechy), 0, 0, ciemny, 0);
+        rysujNapisy(c, napisy(cechy), 0, 0, paleta, 0);
         return b;
     }
 
-    static Bitmap rysujBezNapisow(List<Mvt.Cecha> cechy, boolean ciemny) {
-        Styl s = new Styl(ciemny);
+    static Bitmap rysujBezNapisow(List<Mvt.Cecha> cechy, int paleta) {
+        Styl s = new Styl(paleta);
         Bitmap b = Bitmap.createBitmap(ROZM, ROZM, Bitmap.Config.ARGB_8888);   // RGB_565 barwiło jasne szarości na różowo
         Canvas c = new Canvas(b);
         c.drawColor(s.tlo);
@@ -314,17 +326,17 @@ final class MapaOffline {
         return l;
     }
 
-    private static final Paint[] PN = new Paint[4];   // [ciemny napis, ciemna obwódka, jasny napis, jasna obwódka]
+    private static final Paint[] PN = new Paint[8];   // pary [napis, obwódka] dla każdej palety
 
     /**
      * Rysuje nazwy ulic kafla, którego lewy górny róg leży w (ox, oy). obrot = o ile stopni obrócono płótno (canvas.rotate):
      * napis, który po obrocie czytałby się do góry nogami, idzie w drugą stronę linii – zawsze od lewej do prawej.
      */
-    static void rysujNapisy(Canvas c, List<Napis> l, float ox, float oy, boolean ciemny, float obrot) {
+    static void rysujNapisy(Canvas c, List<Napis> l, float ox, float oy, int paleta, float obrot) {
         if (l == null || l.isEmpty()) return;
-        int i0 = ciemny ? 0 : 2;
+        int i0 = paleta * 2;
         if (PN[i0] == null) {
-            Styl s = new Styl(ciemny);
+            Styl s = new Styl(paleta);
             Paint t = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.SUBPIXEL_TEXT_FLAG);
             t.setTypeface(Ui.J500 != null ? Ui.J500 : android.graphics.Typeface.DEFAULT); t.setColor(s.napis); t.setLetterSpacing(0.06f);
             Paint o = new Paint(t);

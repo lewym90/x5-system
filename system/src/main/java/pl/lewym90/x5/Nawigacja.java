@@ -71,7 +71,11 @@ final class Nawigacja {
 
     // prowadzenie (z mostu)
     boolean prowadzi = false, symulacja = false;
-    String ikona = "", dyst = "", tekst = "", znak = "", eta = "", zostalo = "", czas = "";
+    String ikona = "", dyst = "", tekst = "", znak = "", eta = "", zostalo = "", czas = "", lim = "";
+    /** Długość trasy na początku prowadzenia (km) – do paska postępu na Starcie. */
+    double kmStart = 0;
+    /** Moje adresy i ostatnie cele z nawigacji: [nazwa, opis, lat, lon, rodzaj (home/work/other/recent)]. */
+    final List<String[]> cele = new ArrayList<>();
 
     // głos telefonu
     private TextToSpeech tts;
@@ -322,6 +326,36 @@ final class Nawigacja {
     interface Wynik { void wynik(String w); }
     private Wynik wynikDomu;
 
+    /** „Zostało 6,7 km” / „850 m” → kilometry (0, gdy nie da się odczytać). */
+    static double km(String s) {
+        if (s == null) return 0;
+        java.util.regex.Matcher m = java.util.regex.Pattern.compile("([0-9]+(?:[.,][0-9]+)?)\\s*(km|m)\\b").matcher(s.replace('\u00a0', ' '));
+        if (!m.find()) return 0;
+        double v = Double.parseDouble(m.group(1).replace(',', '.'));
+        return m.group(2).equals("m") ? v / 1000 : v;
+    }
+
+    /** Odległość do manewru w metrach z napisu („350 m”, „1,2 km”); -1 = nie wiadomo. */
+    static int metry(String s) { double k = km(s); return k <= 0 ? -1 : (int) Math.round(k * 1000); }
+
+    /** Prowadź do miejsca z listy celów (stuknięcie na Starcie). */
+    void jedz(double lat, double lon, String nazwa, String opis, Wynik w) {
+        utworz();
+        Runnable r = () -> {
+            wynikDomu = w;
+            web.evaluateJavascript("window.__x5&&__x5.jedz?__x5.jedz(" + String.format(Locale.ROOT, "%.7f,%.7f", lat, lon) + "," + JSONObject.quote(nazwa) + "," + JSONObject.quote(opis)
+                    + ").then(r=>X5.wynik('dom',String(r)),e=>X5.wynik('dom','blad')):X5.wynik('dom','stara')", null);
+        };
+        if (gotowa && web != null) r.run(); else poGotowosci.add(r);
+    }
+
+    /** Wyszukiwanie w nawigacji: z adresem (np. miejsce z Kalendarza) albo puste („Dokąd jedziemy?”). */
+    void szukaj(String tekst) {
+        utworz();
+        Runnable r = () -> web.evaluateJavascript("window.__x5&&__x5.szukaj&&__x5.szukaj(" + JSONObject.quote(tekst == null ? "" : tekst) + ")", null);
+        if (gotowa && web != null) g.h.postDelayed(r, 150); else poGotowosci.add(r);
+    }
+
     void doDomu(double lat, double lon, Wynik w) {
         utworz();
         Runnable r = () -> {
@@ -426,14 +460,29 @@ final class Nawigacja {
                     JSONObject o = new JSONObject(json);
                     prowadzi = o.optBoolean("on");
                     symulacja = o.optBoolean("sym");
+                    boolean byl = prowadzi;
                     ikona = o.optString("ikona"); dyst = o.optString("dyst"); tekst = o.optString("tekst"); znak = o.optString("znak");
-                    eta = o.optString("eta"); zostalo = o.optString("zostalo"); czas = o.optString("czas");
-                    if (!prowadzi) { ikona = dyst = tekst = znak = eta = zostalo = czas = ""; MapaView.trasa(null); }
+                    eta = o.optString("eta"); zostalo = o.optString("zostalo"); czas = o.optString("czas"); lim = o.optString("lim");
+                    double km = km(zostalo);
+                    if (prowadzi && (!byl || km > kmStart)) kmStart = km;
+                    if (!prowadzi) { ikona = dyst = tekst = znak = eta = zostalo = czas = lim = ""; kmStart = 0; MapaView.trasa(null); }
                     manewry++;
                     if (!g.naWierzchu()) manewryWTle++;
                 } catch (Throwable ignored) { }
                 if (zmiana != null) zmiana.run();
             });
+        }
+
+        @JavascriptInterface public void cele(String json) {
+            List<String[]> l = new ArrayList<>();
+            try {
+                JSONArray a = new JSONArray(json);
+                for (int i = 0; i < a.length(); i++) {
+                    JSONObject o = a.getJSONObject(i);
+                    l.add(new String[] { o.optString("main"), o.optString("sub"), String.valueOf(o.optDouble("lat")), String.valueOf(o.optDouble("lng")), o.optString("kind") });
+                }
+            } catch (Throwable ignored) { }
+            g.h.post(() -> { cele.clear(); cele.addAll(l); if (zmiana != null) zmiana.run(); });
         }
 
         @JavascriptInterface public void trasa(String json) {

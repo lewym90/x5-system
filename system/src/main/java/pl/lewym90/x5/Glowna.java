@@ -65,9 +65,10 @@ public class Glowna extends Activity {
     Motyw m;
     FrameLayout root, ekran;
     String biezacy = "start";
-    private String sekcja = "wyglad";
+    String sekcja = "wyglad";
     private boolean nocPasa;           // stan nieba na pasie, gdy był budowany ekran
     private Widoki.Niebo niebo;        // „żywe niebo” na pasie Startu (null, gdy go nie ma)
+    StartNowy start;                   // nowy wygląd Startu (A–D) albo null = obecny
     TestWAucie test;                   // prowadzony test (null = nie trwa)
     Nawigacja nawi;                    // moja nawigacja (strona lewym90.github.io/nawigacja) – warstwa pod ekranem
     private String poNawigacji = "start";   // dokąd wraca przycisk „X5” z nawigacji
@@ -77,12 +78,12 @@ public class Glowna extends Activity {
     private View powrot;
 
     // dane
-    private Dane.Pogoda pogoda;
-    private List<Dane.Wpis> wpisy;
-    private String bladKalendarza = null;
-    private double lat = Double.NaN, lon = Double.NaN;
-    private float kurs = 0, predkosc = 0;
-    private String miasto = "";
+    Dane.Pogoda pogoda;
+    List<Dane.Wpis> wpisy;
+    String bladKalendarza = null;
+    double lat = Double.NaN, lon = Double.NaN;
+    float kurs = 0, predkosc = 0;
+    String miasto = "";
     private long pogodaPobrana = 0, kalendarzPobrany = 0;
     private boolean pobieraPogode, pobieraKalendarz, pasJasny;
 
@@ -259,6 +260,7 @@ public class Glowna extends Activity {
     };
 
     private void odswiezZegar() {
+        if (start != null) start.odswiez(StartNowy.ZEGAR);
         Date d = new Date();
         String g = new SimpleDateFormat("H:mm", PL).format(d);
         if (tvZegar != null) tvZegar.setText(g);
@@ -279,6 +281,7 @@ public class Glowna extends Activity {
         root.setBackgroundColor(m.bg);
         ekran.setBackgroundColor(m.bg);
         ekran.removeAllViews();
+        start = null;
         ekran.setVisibility(naw ? View.GONE : View.VISIBLE);
         nawi.pokaz(naw);
         tvZegar = tvData = tvTemp = tvMiasto = tvStatus = tvL2 = tvL3 = tvZegarMaly = null;
@@ -299,6 +302,14 @@ public class Glowna extends Activity {
 
     // ------------------------------------------------------------------ START
     private void ekranStart() {
+        String styl = StartNowy.styl(this);
+        if (!styl.equals(StartNowy.KLASYCZNY)) {
+            start = StartNowy.utworz(this, styl);
+            ekran.setBackgroundColor(start.tlo());
+            root.setBackgroundColor(start.tlo());
+            start.buduj();
+            return;
+        }
         boolean zdjecie = m.tloZdjecie();
         // pas zawsze w jasności motywu (zdjęcie i żywe niebo); niebo pokazuje prawdziwą porę dnia i pogodę
         boolean pasCiemny = m.ciemny;
@@ -331,7 +342,9 @@ public class Glowna extends Activity {
         LinearLayout zeg = Ui.pion(this, 0);
         tvZegar = Ui.tekst(this, "", 112, bTxt, Ui.ZEGAR);
         tvZegar.setFontFeatureSettings("lnum");
-        zeg.addView(tvZegar);
+        tvZegar.setEllipsize(null);
+        // WRAP, nie domyślne MATCH: inaczej LinearLayout dawał zegarowi szerokość daty i „22:44” się ucinało
+        zeg.addView(tvZegar, Ui.lp(Ui.WRAP, Ui.WRAP));
         tvData = Ui.tekst(this, "", 15, bTxt, Ui.J400);
         tvData.setLetterSpacing(0.27f);
         zeg.addView(tvData, Ui.lpM(Ui.WRAP, Ui.WRAP, 2, 10, 0, 0));
@@ -367,7 +380,7 @@ public class Glowna extends Activity {
         dr.addView(l2, Ui.lpM(Ui.WRAP, Ui.WRAP, 0, 10, 0, 0));
         tvL3 = Ui.tekst(this, "", 17, bDim, Ui.J400);
         dr.addView(tvL3, Ui.lpM(Ui.WRAP, Ui.WRAP, 0, 6, 0, 0));
-        rzad.addView(dr, Ui.lp(Ui.WRAP, Ui.WRAP));
+        rzad.addView(dr, Ui.lpW(0, Ui.WRAP, 1));   // długa linia pogody skraca się sama – zegar nigdy („22:4…” przy szerokich cyfrach)
 
         // karty
         kartaKalendarz(20, 210, 372, 380);
@@ -598,7 +611,7 @@ public class Glowna extends Activity {
     }
 
     /** Okładka zastępcza dla radia: ikona radia na tle w kolorze motywu. */
-    private Bitmap okladkaRadia(String podpis) {
+    Bitmap okladkaRadia(String podpis) {
         String klucz = "radio|" + podpis + "|" + m.akcent + "|" + m.ciemny;
         synchronized (OBRAZY) { Bitmap b = OBRAZY.get(klucz); if (b != null) return b; }
         int n = 400;
@@ -668,7 +681,7 @@ public class Glowna extends Activity {
         }
     }
 
-    private void akcjaDoku(int i) {
+    void akcjaDoku(int i) {
         switch (i) {
             case 0: doDomu(); break;
             case 1: if (!uruchomCicho("com.imotor.contacts")) if (!uruchomCicho("com.imotor.dialer")) toast("Brak aplikacji telefonu"); break;
@@ -809,7 +822,31 @@ public class Glowna extends Activity {
     }
 
     private void panelWyglad(LinearLayout p) {
-        tytulSekcji(p, "Motyw", m.tryb.equals("auto") ? (pogoda != null ? "jasny w dzień, ciemny od zachodu słońca (dziś " + new SimpleDateFormat("H:mm", PL).format(new Date(pogoda.zachod)) + ")" : "jasny w dzień, ciemny od zachodu słońca") : "");
+        String stylAkt = StartNowy.styl(this);
+        tytulSekcji(p, "Wygląd Startu", "gdy nawigacja prowadzi, Start sam pokazuje manewr");
+        LinearLayout wy = Ui.poziom(this, 14);
+        for (int i = 0; i < StartNowy.STYLE.length; i++) {
+            String id = StartNowy.STYLE[i];
+            boolean akt = id.equals(stylAkt);
+            LinearLayout c = Ui.pion(this, 8);
+            FrameLayout ramka = new FrameLayout(this);
+            ramka.setPadding(3, 3, 3, 3);
+            ramka.setBackground(Ui.pelne(0, 12, akt ? m.akcent : m.ramka, akt ? 3 : 1));
+            ImageView pg = new ImageView(this);
+            pg.setScaleType(ImageView.ScaleType.CENTER_CROP);
+            pg.setImageBitmap(obraz("podglad/styl-" + id + ".jpg"));
+            Ui.zaokraglij(pg, 9);
+            ramka.addView(pg, new FrameLayout.LayoutParams(Ui.MATCH, Ui.MATCH));
+            c.addView(ramka, Ui.lp(Ui.MATCH, 92));
+            c.addView(Ui.tekst(this, StartNowy.NAZWY[i], 17, akt ? m.txt : m.dim, akt ? Ui.J500 : Ui.J400));
+            c.setOnClickListener(v -> { Motyw.prefs(this).edit().putString("styl_startu", id).apply(); zbuduj(); });
+            wy.addView(c, Ui.lpW(0, Ui.WRAP, 1));
+        }
+        p.addView(wy, Ui.lp(Ui.MATCH, Ui.WRAP));
+
+        boolean nowy = !stylAkt.equals(StartNowy.KLASYCZNY);
+        tytulSekcji(p, "Motyw", nowy ? "dla pozostałych ekranów – nowe wyglądy Startu są zawsze ciemne"
+                : m.tryb.equals("auto") ? (pogoda != null ? "jasny w dzień, ciemny od zachodu słońca (dziś " + new SimpleDateFormat("H:mm", PL).format(new Date(pogoda.zachod)) + ")" : "jasny w dzień, ciemny od zachodu słońca") : "");
         LinearLayout seg = Ui.poziom(this, 6);
         seg.setPadding(6, 6, 6, 6);
         seg.setBackground(Ui.pelne(m.ciemny ? 0x0AFFFFFF : 0x08000000, 16, m.ramka, 1));
@@ -824,7 +861,7 @@ public class Glowna extends Activity {
         }
         p.addView(seg, Ui.lp(Ui.MATCH, Ui.WRAP));
 
-        tytulSekcji(p, "Kolor", "przyciski, trasa na mapie, podświetlenia");
+        tytulSekcji(p, "Kolor", nowy ? "przyciski i trasa na mapie (w „Zegarach X5” i „Szybie” kolory są stałe)" : "przyciski, trasa na mapie, podświetlenia");
         LinearLayout kol = Ui.poziom(this, 8);
         int[] probki = { 0xFFE9A066, 0xFFFF9A2E, 0xFF5EC8FF, 0xFFE4E7EB, 0xFF3DD6A3, 0xFFA98BFF };
         for (int i = 0; i < Motyw.KOLORY.length; i++) {
@@ -844,7 +881,7 @@ public class Glowna extends Activity {
         }
         p.addView(kol, Ui.lp(Ui.MATCH, Ui.WRAP));
 
-        tytulSekcji(p, "Tło górnego pasa", "na ekranie Start");
+        tytulSekcji(p, "Tło górnego pasa", "na Starcie „Obecny” i „Zegary X5”");
         LinearLayout tla = Ui.poziom(this, 16);
         for (int i = 0; i < Motyw.TLA.length; i++) {
             boolean akt = Motyw.TLA[i].equals(m.tlo);
@@ -1063,6 +1100,7 @@ public class Glowna extends Activity {
 
     private void odswiezPogode() {
         ustawNiebo();
+        if (start != null) start.odswiez(StartNowy.POGODA);
         if (tvTemp == null) return;
         Dane.Pogoda p = pogoda;
         if (p == null) { tvTemp.setText("–"); tvMiasto.setText(miasto.isEmpty() ? "pobieram pogodę…" : miasto); chip.setVisibility(View.INVISIBLE); tvL2.setText(""); tvL3.setText(""); ivL2.setVisibility(View.INVISIBLE); return; }
@@ -1083,6 +1121,7 @@ public class Glowna extends Activity {
     }
 
     private void odswiezKalendarz() {
+        if (start != null) start.odswiez(StartNowy.KAL);
         if (boxKal == null) return;
         boxKal.removeAllViews();
         LinearLayout gl = Ui.poziom(this, 0);
@@ -1184,7 +1223,7 @@ public class Glowna extends Activity {
         } catch (Exception e) { return d; }
     }
 
-    private static String odliczanie(Dane.Wpis a, long t) {
+    static String odliczanie(Dane.Wpis a, long t) {
         if (a.calyDzien) return "cały dzień";
         if (a.startMs <= t) return "trwa do " + a.koniec;
         long min = (a.startMs - t + 59_999) / 60_000;
@@ -1194,7 +1233,10 @@ public class Glowna extends Activity {
         return dni <= 1 ? "jutro" : "za " + dni + " dni";
     }
 
+    void odswiezMuzykeTeraz() { odswiezMuzyke(); }
+
     private void odswiezMuzyke() {
+        if (start != null) start.odswiez(StartNowy.MUZ);
         if (muzykaTresc == null) return;
         if (!odt.dostep() && (Sluchacz.polaczony || Sluchacz.wlaczony(this))) odt.start(() -> h.post(this::odswiezMuzyke));
         odswiezChipy();
@@ -1249,6 +1291,7 @@ public class Glowna extends Activity {
     }
 
     private void odswiezPostep() {
+        if (start != null) start.odswiez(StartNowy.POSTEP);
         if (pasek == null || !odt.jest()) return;
         long d = odt.dlugosc(), p = odt.pozycja();
         // radio i transmisje na żywo nie mają długości – wtedy bez paska
@@ -1258,9 +1301,77 @@ public class Glowna extends Activity {
         tvT2.setText(d > 0 ? czasUtworu(d) : "");
     }
 
-    private static String czasUtworu(long ms) { long s = ms / 1000; return (s / 60) + ":" + String.format(Locale.ROOT, "%02d", s % 60); }
+    static String czasUtworu(long ms) { long s = ms / 1000; return (s / 60) + ":" + String.format(Locale.ROOT, "%02d", s % 60); }
+
+    // ================================================================== dane dla nowych wyglądów Startu (StartNowy)
+    /** Co gra – jedna paczka dla nowych wyglądów (te same zasady co karta muzyki obecnego Startu). */
+    static final class Muz {
+        boolean dostep, jest, gra, radio, zastepcza;
+        String zrodlo = "", tytul = "", wyk = "", pakiet = "", klucz = "";
+        Bitmap okladka;
+        long poz, dl;
+    }
+    private final java.util.Set<String> szukaneOkladki = new java.util.HashSet<>();
+
+    Muz muzyka() {
+        Muz s = new Muz();
+        if (!odt.dostep() && (Sluchacz.polaczony || Sluchacz.wlaczony(this))) odt.start(() -> h.post(this::odswiezMuzyke));
+        s.dostep = odt.dostep();
+        s.jest = s.dostep && odt.jest();
+        if (!s.jest) return s;
+        s.pakiet = odt.pakiet();
+        String zr = Odtwarzacz.zrodlo(s.pakiet);
+        if (zr == null) zr = nazwaAplikacji(s.pakiet);
+        String tyt = odt.tytul(), wyk = odt.wykonawca();
+        s.radio = odt.radio();
+        if (s.radio && tyt.isEmpty()) { tyt = wyk.isEmpty() ? zr : wyk; if (tyt.equals(wyk)) wyk = ""; }
+        s.zrodlo = zr; s.tytul = tyt; s.wyk = wyk; s.gra = odt.gra();
+        s.klucz = s.pakiet + "|" + wyk + "|" + tyt;
+        Bitmap b = odt.okladka();
+        if (b == null && !s.radio) b = Dane.okladkaZPamieci(wyk + "|" + tyt);
+        if (b == null && s.radio) { b = okladkaRadia(zr); s.zastepcza = true; }
+        if (b == null) {
+            s.zastepcza = true;
+            final String kw = wyk, kt = tyt;
+            if (!tyt.isEmpty() && !Dane.okladkiBrak(kw + "|" + kt) && szukaneOkladki.add(kw + "|" + kt))
+                new Thread(() -> { Bitmap o = Dane.okladka(kw, kt); h.post(() -> { szukaneOkladki.remove(kw + "|" + kt); if (o != null && kt.equals(odt.tytul())) odswiezMuzyke(); }); }, "okladka").start();
+        }
+        s.okladka = b;
+        s.dl = odt.dlugosc(); s.poz = odt.pozycja();
+        return s;
+    }
+
+    /** Nadchodzące wpisy z Kalendarza (najbliższy pierwszy); pusta lista = brak, null = jeszcze nie pobrane albo niepodłączone. */
+    List<Dane.Wpis> nadchodzace() {
+        List<Dane.Wpis> w = wpisy;
+        if (w == null) return null;
+        long t = System.currentTimeMillis();
+        String dzis = new SimpleDateFormat("yyyy-MM-dd", Locale.ROOT).format(new Date(t));
+        List<Dane.Wpis> n = new ArrayList<>();
+        for (Dane.Wpis x : w) if (x.koniecMs > t && !(x.calyDzien && x.data.compareTo(dzis) < 0)) n.add(x);
+        Collections.sort(n, (a, b) -> {
+            int c = a.data.compareTo(b.data);
+            if (c != 0) return c;
+            if (a.calyDzien != b.calyDzien) return a.calyDzien ? 1 : -1;
+            return Long.compare(a.startMs, b.startMs);
+        });
+        return n;
+    }
+
+    /** „Dziś 19:30”, „Jutro, cały dzień”, „Teraz, do 20:00”, „Pon 22 gru 9:00”. */
+    String kiedy(Dane.Wpis a) {
+        long t = System.currentTimeMillis();
+        String dzis = new SimpleDateFormat("yyyy-MM-dd", Locale.ROOT).format(new Date(t));
+        Calendar jc = Calendar.getInstance(); jc.add(Calendar.DAY_OF_MONTH, 1);
+        String jutro = new SimpleDateFormat("yyyy-MM-dd", Locale.ROOT).format(jc.getTime());
+        if (!a.calyDzien && a.startMs <= t) return "Teraz, do " + a.koniec;
+        String d = dzien(a.data, dzis, jutro);
+        d = d.isEmpty() ? d : d.charAt(0) + d.substring(1).toLowerCase(PL);
+        return a.calyDzien ? d + ", cały dzień" : d + " " + a.start;
+    }
 
     private void odswiezNawigacje() {
+        if (start != null) start.odswiez(StartNowy.NAWI);
         if (manewr == null) return;
         if (nawi.prowadzi) {
             manewr.setVisibility(View.VISIBLE);
@@ -1301,6 +1412,7 @@ public class Glowna extends Activity {
     }
 
     private void odswiezPozycje() {
+        if (start != null) start.odswiez(StartNowy.POZ);
         if (mapa != null && !Double.isNaN(lat) && maFix) { mapa.pozycja(lat, lon, kurs); tvGps.setVisibility(View.GONE); }
         if (tvPredkosc != null) {
             // na postoju GPS „pływa” (0–2 km/h) – prędkość pokazujemy dopiero w ruchu
@@ -1311,7 +1423,7 @@ public class Glowna extends Activity {
     }
 
     // ================================================================== lokalizacja i pobieranie
-    private boolean maFix = false;
+    boolean maFix = false;
     private final LocationListener lokalizacja = new LocationListener() {
         @Override public void onLocationChanged(Location l) { nowaPozycja(l); }
         @Override public void onProviderEnabled(String p) { }
@@ -1388,7 +1500,7 @@ public class Glowna extends Activity {
         }, "pogoda").start();
     }
 
-    private String adresKalendarza() { return Motyw.prefs(this).getString("kalendarz", ""); }
+    String adresKalendarza() { return Motyw.prefs(this).getString("kalendarz", ""); }
 
     private void pobierzKalendarz() {
         String a = adresKalendarza();
@@ -1895,7 +2007,7 @@ public class Glowna extends Activity {
         catch (Throwable t) { return false; }
     }
 
-    private void korektor() {
+    void korektor() {
         try { startActivity(new Intent("com.imotor.settings.SOUND_SETTINGS").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); return; } catch (ActivityNotFoundException | SecurityException ignored) { }
         uruchom("com.imotor.soundequalizer", "Korektor");
     }

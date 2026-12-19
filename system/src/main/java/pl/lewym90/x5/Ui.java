@@ -30,6 +30,17 @@ final class Ui {
         ZEGAR = Typeface.createFromAsset(c.getAssets(), "fonty/cormorant500.ttf");
     }
 
+    /** Czcionki nowych wyglądów Startu (Barlow Semi Condensed – „Zegary X5”, Encode Sans Expanded – „Szyba”), wczytywane przy pierwszym użyciu. */
+    private static final java.util.Map<String, Typeface> FONTY = new java.util.HashMap<>();
+    static Typeface font(Context c, String nazwa) {
+        Typeface t = FONTY.get(nazwa);
+        if (t == null) {
+            try { t = Typeface.createFromAsset(c.getAssets(), "fonty/" + nazwa + ".ttf"); } catch (Throwable e) { t = J400; }
+            FONTY.put(nazwa, t);
+        }
+        return t;
+    }
+
     static TextView tekst(Context c, String t, float px, int kolor, Typeface f) {
         TextView v = new TextView(c);
         v.setText(t);
