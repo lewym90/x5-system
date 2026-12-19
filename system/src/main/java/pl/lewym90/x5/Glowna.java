@@ -834,7 +834,8 @@ public class Glowna extends Activity {
             ramka.setBackground(Ui.pelne(0, 12, akt ? m.akcent : m.ramka, akt ? 3 : 1));
             ImageView pg = new ImageView(this);
             pg.setScaleType(ImageView.ScaleType.CENTER_CROP);
-            pg.setImageBitmap(obraz("podglad/styl-" + id + ".jpg"));
+            Bitmap pb = m.ciemny ? null : obraz("podglad/styl-" + id + "-jasny.jpg");
+            pg.setImageBitmap(pb != null ? pb : obraz("podglad/styl-" + id + ".jpg"));
             Ui.zaokraglij(pg, 9);
             ramka.addView(pg, new FrameLayout.LayoutParams(Ui.MATCH, Ui.MATCH));
             c.addView(ramka, Ui.lp(Ui.MATCH, 92));
@@ -845,8 +846,7 @@ public class Glowna extends Activity {
         p.addView(wy, Ui.lp(Ui.MATCH, Ui.WRAP));
 
         boolean nowy = !stylAkt.equals(StartNowy.KLASYCZNY);
-        tytulSekcji(p, "Motyw", nowy ? "dla pozostałych ekranów – nowe wyglądy Startu są zawsze ciemne"
-                : m.tryb.equals("auto") ? (pogoda != null ? "jasny w dzień, ciemny od zachodu słońca (dziś " + new SimpleDateFormat("H:mm", PL).format(new Date(pogoda.zachod)) + ")" : "jasny w dzień, ciemny od zachodu słońca") : "");
+        tytulSekcji(p, "Motyw", m.tryb.equals("auto") ? (pogoda != null ? "jasny w dzień, ciemny od zachodu słońca (dziś " + new SimpleDateFormat("H:mm", PL).format(new Date(pogoda.zachod)) + ")" : "jasny w dzień, ciemny od zachodu słońca") : "");
         LinearLayout seg = Ui.poziom(this, 6);
         seg.setPadding(6, 6, 6, 6);
         seg.setBackground(Ui.pelne(m.ciemny ? 0x0AFFFFFF : 0x08000000, 16, m.ramka, 1));

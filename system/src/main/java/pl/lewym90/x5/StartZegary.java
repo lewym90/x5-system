@@ -27,7 +27,9 @@ import java.util.List;
  * mapa w chromowanej ramce, klawisze jak w konsoli z pomarańczowym podświetleniem.
  */
 final class StartZegary extends StartNowy {
-    static final int LED = 0xFFFF5B1F, TXT = 0xFFF2F3F5, SUB = 0xFF9A9EA6, DIM = 0xFF5F636B;
+    /** Podświetlenie jak w konsoli E53; w jasnym motywie ciemniejsze, żeby było widać na białym. */
+    static int led(boolean jasny) { return jasny ? 0xFFE0480C : 0xFFFF5B1F; }
+    final int LED, TXT, SUB, KLAW1, KLAW2, KLAW3, KLAW_RAMKA, KLAW_TXT;
     private Typeface b3, b4, b5, b6;
     private TextView tvZeg, tvData, tvTemp, tvPog, lA, lB;
     private Tarcza predk;
@@ -40,9 +42,16 @@ final class StartZegary extends StartNowy {
     private TextView tyt, wyk;
     private Dane.Wpis wpis;
 
-    StartZegary(Glowna g) { super(g); }
+    StartZegary(Glowna g) {
+        super(g);
+        LED = led(jasny);
+        TXT = jasny ? 0xFF16181C : 0xFFF2F3F5; SUB = jasny ? 0xFF5E636B : 0xFF9A9EA6;
+        // klawisze: czarne jak w konsoli albo srebrne (jasny motyw)
+        KLAW1 = jasny ? 0xFFFFFFFF : 0xFF2B2D31; KLAW2 = jasny ? 0xFFE9EBEE : 0xFF17181B; KLAW3 = jasny ? 0xFFD7DADF : 0xFF101113;
+        KLAW_RAMKA = jasny ? 0x33000000 : 0x1FFFFFFF; KLAW_TXT = jasny ? 0xFF2A2D31 : 0xFFD9DBDF;
+    }
 
-    @Override int tlo() { return 0xFF000000; }
+    @Override int tlo() { return jasny ? 0xFFE3E5E9 : 0xFF000000; }
 
     @Override void buduj() {
         b3 = Ui.font(g, "barlow300"); b4 = Ui.font(g, "barlow400"); b5 = Ui.font(g, "barlow500"); b6 = Ui.font(g, "barlow600");
@@ -51,7 +60,7 @@ final class StartZegary extends StartNowy {
         lg.setGradientType(GradientDrawable.RADIAL_GRADIENT);
         lg.setGradientCenter(0.5f, 1f);
         lg.setGradientRadius(900);
-        lg.setColors(new int[] { 0xFF111215, 0xFF000000 });
+        lg.setColors(jasny ? new int[] { 0xFFF6F7F9, 0xFFD5D8DD } : new int[] { 0xFF111215, 0xFF000000 });
         lak.setBackground(lg);
         Ui.w(e, lak, 0, 0, W, H);
 
@@ -60,15 +69,16 @@ final class StartZegary extends StartNowy {
         if (m.tloZdjecie()) {
             ImageView iv = new ImageView(g);
             iv.setScaleType(ImageView.ScaleType.FIT_XY);
-            iv.setImageBitmap(g.obraz("tla/pas-" + m.tlo + "-" + Motyw.KOLORY[m.kolor] + ".jpg"));
+            iv.setImageBitmap(g.obraz(m.plikTla()));
             pas.addView(iv, new FrameLayout.LayoutParams(W, 210));
         } else {
             float[] sn = g.stanNieba();
-            pas.addView(new Widoki.Niebo(g, true, sn[0] > 0, g.pogoda == null ? 1 : g.pogoda.kod, sn[1], sn[2] > 0), new FrameLayout.LayoutParams(W, 210));
+            pas.addView(new Widoki.Niebo(g, !jasny, sn[0] > 0, g.pogoda == null ? 1 : g.pogoda.kod, sn[1], sn[2] > 0), new FrameLayout.LayoutParams(W, 210));
         }
-        pas.addView(gradient(g, GradientDrawable.Orientation.LEFT_RIGHT, 0xD9000000, 0x00000000), new FrameLayout.LayoutParams(700, 210));
+        int tl = jasny ? 0xF6F7F9 : 0x000000;
+        pas.addView(gradient(g, GradientDrawable.Orientation.LEFT_RIGHT, 0xD9000000 | tl, tl), new FrameLayout.LayoutParams(700, 210));
         FrameLayout.LayoutParams lpd = new FrameLayout.LayoutParams(W, 120, Gravity.BOTTOM);
-        pas.addView(gradient(g, GradientDrawable.Orientation.BOTTOM_TOP, 0xFF000000, 0x00000000), lpd);
+        pas.addView(gradient(g, GradientDrawable.Orientation.BOTTOM_TOP, 0xFF000000 | tl, tl), lpd);
 
         tvZeg = t("", 92, TXT, b3);
         tvZeg.setLetterSpacing(0.01f);
@@ -80,7 +90,7 @@ final class StartZegary extends StartNowy {
         tvPog = t("", 17, SUB, b4);
         Ui.w(e, tvPog, 281, 106, 470, 22);
 
-        predk = new Tarcza(g, b5);
+        predk = new Tarcza(g, b5, jasny);
         Ui.w(e, predk, 40, 150, 352, 352);
         predk.setOnClickListener(v -> g.otworzNawigacje());
         lA = t("", 25, TXT, b5); lA.setGravity(Gravity.CENTER);
@@ -96,15 +106,16 @@ final class StartZegary extends StartNowy {
         ramka.setPadding(3, 3, 3, 3);
         ramka.setElevation(18);
         FrameLayout w = new FrameLayout(g);
-        w.setBackgroundColor(0xFF000000);
+        w.setBackgroundColor(jasny ? 0xFFEEF0F2 : 0xFF000000);
         Ui.zaokraglij(w, 23);
         ramka.addView(w, new FrameLayout.LayoutParams(Ui.MATCH, Ui.MATCH));
-        mapa = new MapaView(g, MapaOffline.CIEMNA, LED, true);
+        mapa = new MapaView(g, jasny ? MapaOffline.JASNA : MapaOffline.CIEMNA, LED, true);
         mapa.auto(0.5f, 0.70f);
         mapa.setOnClickListener(v -> g.otworzNawigacje());
         w.addView(mapa, new FrameLayout.LayoutParams(Ui.MATCH, Ui.MATCH));
-        w.addView(gradient(g, GradientDrawable.Orientation.TOP_BOTTOM, 0xC0000000, 0x00000000), new FrameLayout.LayoutParams(Ui.MATCH, 150));
-        w.addView(gradient(g, GradientDrawable.Orientation.BOTTOM_TOP, 0xD9000000, 0x00000000), new FrameLayout.LayoutParams(Ui.MATCH, 120, Gravity.BOTTOM));
+        int mg = jasny ? 0xFFFFFF : 0x000000;
+        w.addView(gradient(g, GradientDrawable.Orientation.TOP_BOTTOM, 0xC0000000 | mg, mg), new FrameLayout.LayoutParams(Ui.MATCH, 150));
+        w.addView(gradient(g, GradientDrawable.Orientation.BOTTOM_TOP, 0xD9000000 | mg, mg), new FrameLayout.LayoutParams(Ui.MATCH, 120, Gravity.BOTTOM));
         gps = t("Szukam sygnału GPS…", 18, SUB, b4);
         gps.setGravity(Gravity.CENTER);
         w.addView(gps, new FrameLayout.LayoutParams(Ui.MATCH, Ui.WRAP, Gravity.CENTER));
@@ -134,7 +145,7 @@ final class StartZegary extends StartNowy {
         szuk = Ui.poziom(g, 14);
         szuk.setGravity(Gravity.CENTER_VERTICAL);
         szuk.setPadding(18, 0, 18, 0);
-        szuk.setBackground(szklo(0xB8000000, 14, 0xFF3A3D42));
+        szuk.setBackground(szklo(jasny ? 0xE6FFFFFF : 0xB8000000, 14, jasny ? 0xFFC3C7CD : 0xFF3A3D42));
         szuk.addView(Ui.ikona(g, R.drawable.ic_nav, SUB, 24));
         szuk.addView(t("Dokąd jedziemy?", 22, SUB, b4));
         szuk.setOnClickListener(v -> dokad());
@@ -146,14 +157,15 @@ final class StartZegary extends StartNowy {
         w.addView(klawCele, lk);
 
         // muzyka jako tarcza
-        muzT = new TarczaMuzyki(g, b4);
+        muzT = new TarczaMuzyki(g, b4, jasny);
         Ui.w(e, muzT, 888, 150, 352, 352);
         muzT.setOnLongClickListener(v -> { g.pokaz("muzyka"); return true; });
         LinearLayout pod = Ui.poziom(g, 10);
         pod.setGravity(Gravity.CENTER_VERTICAL);
-        ImageView prev = guzik(R.drawable.ic_prev, 52, 0xFF141518, TXT, 0xFF3A3D42, 0.3f);
+        int gt = jasny ? 0xFFFFFFFF : 0xFF141518, gr = jasny ? 0xFFC3C7CD : 0xFF3A3D42;
+        ImageView prev = guzik(R.drawable.ic_prev, 52, gt, TXT, gr, 0.3f);
         prev.setOnClickListener(v -> g.odt.poprzedni());
-        ImageView next = guzik(R.drawable.ic_next, 52, 0xFF141518, TXT, 0xFF3A3D42, 0.3f);
+        ImageView next = guzik(R.drawable.ic_next, 52, gt, TXT, gr, 0.3f);
         next.setOnClickListener(v -> g.odt.nastepny());
         LinearLayout tx = Ui.pion(g, 2);
         tx.setGravity(Gravity.CENTER_HORIZONTAL);
@@ -171,14 +183,14 @@ final class StartZegary extends StartNowy {
         int x = 24;
         for (int i = 0; i < 6; i++) {
             FrameLayout k = new FrameLayout(g);
-            GradientDrawable kg = new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, new int[] { 0xFF2B2D31, 0xFF17181B, 0xFF101113 });
+            GradientDrawable kg = new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, new int[] { KLAW1, KLAW2, KLAW3 });
             kg.setCornerRadius(14);
-            kg.setStroke(1, 0x1FFFFFFF);
+            kg.setStroke(1, KLAW_RAMKA);
             k.setBackground(kg);
             LinearLayout r = Ui.poziom(g, 12);
             r.setGravity(Gravity.CENTER);
             r.addView(Ui.ikona(g, DOK_IK[i], LED, 28));
-            r.addView(t(DOK[i], 21, 0xFFD9DBDF, b4));
+            r.addView(t(DOK[i], 21, KLAW_TXT, b4));
             k.addView(r, new FrameLayout.LayoutParams(Ui.MATCH, Ui.MATCH));
             if (i == 0) {
                 View led = Ui.kreska(g, LED);
@@ -262,7 +274,7 @@ final class StartZegary extends StartNowy {
                 cEta.setText(x.eta);
             } else {
                 lA.setText((String) k[0]);
-                lA.setTextColor(wpis != null ? 0xFFFF8A5C : TXT);
+                lA.setTextColor(wpis != null ? (jasny ? LED : 0xFFFF8A5C) : TXT);
                 lB.setText(wpis != null ? wpis.tytul + (wpis.miejsce.isEmpty() ? "" : ", " + wpis.miejsce) : (String) k[1]);
                 lB.setTextColor(wpis != null ? TXT : SUB);
                 klawCele.removeAllViews();
@@ -283,8 +295,8 @@ final class StartZegary extends StartNowy {
     private void klawisz(String a, String b, View.OnClickListener l) {
         LinearLayout k = Ui.pion(g, 0);
         k.setGravity(Gravity.CENTER);
-        GradientDrawable kg = new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, new int[] { 0xFF2B2D31, 0xFF141518 });
-        kg.setCornerRadius(12); kg.setStroke(1, 0x1FFFFFFF);
+        GradientDrawable kg = new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, new int[] { KLAW1, KLAW3 });
+        kg.setCornerRadius(12); kg.setStroke(1, KLAW_RAMKA);
         k.setBackground(kg);
         TextView ta = t(a, 19, TXT, b5); ta.setGravity(Gravity.CENTER);
         Ui.dopasuj(ta, a, 112, 19, 14, 1);
@@ -309,11 +321,12 @@ final class StartZegary extends StartNowy {
 
     // ================================================================== tarcze
     /** Chromowana luneta i czarna tarcza – wspólne dla obu zegarów. */
-    static void luneta(Canvas c, float cx, float cy, float r, Paint p) {
+    static void luneta(Canvas c, float cx, float cy, float r, Paint p, boolean jasny) {
         p.setStyle(Paint.Style.FILL);
         p.setShader(new LinearGradient(cx - r, cy - r, cx + r, cy + r, new int[] { 0xFFF3F5F7, 0xFF7B8087, 0xFF25282C, 0xFF9AA0A6, 0xFFF6F8FA }, new float[] { 0, 0.25f, 0.5f, 0.75f, 1 }, Shader.TileMode.CLAMP));
         c.drawCircle(cx, cy, r, p);
-        p.setShader(new RadialGradient(cx, cy - r * 0.16f, r * 1.05f, new int[] { 0xFF16171A, 0xFF050506 }, null, Shader.TileMode.CLAMP));
+        // tarcza: czarna (jak w E53 nocą) albo biała (sportowe białe zegary)
+        p.setShader(new RadialGradient(cx, cy - r * 0.16f, r * 1.05f, jasny ? new int[] { 0xFFFFFFFF, 0xFFE2E5E9 } : new int[] { 0xFF16171A, 0xFF050506 }, null, Shader.TileMode.CLAMP));
         c.drawCircle(cx, cy, r * 0.954f, p);
         p.setShader(null);
     }
@@ -326,8 +339,14 @@ final class StartZegary extends StartNowy {
         private float cel = 0, teraz = 0;
         private long t0 = 0;
         private String lim = "";
+        private final boolean jasny;
+        private final int led, txt, sub, kreska, cyfra, cyfraSwieci;
 
-        Tarcza(Context c, Typeface f) { super(c); this.f = f; tx.setTypeface(f); tx.setTextAlign(Paint.Align.CENTER); }
+        Tarcza(Context c, Typeface f, boolean jasny) {
+            super(c); this.f = f; this.jasny = jasny; tx.setTypeface(f); tx.setTextAlign(Paint.Align.CENTER);
+            led = led(jasny); txt = jasny ? 0xFF16181C : 0xFFF2F3F5; sub = jasny ? 0xFF5E636B : 0xFF9A9EA6;
+            kreska = jasny ? 0xFF3A3D42 : 0xFF8A8E95; cyfra = jasny ? 0xFF2A2D31 : 0xFF9A9EA6; cyfraSwieci = jasny ? 0xFFB8380A : 0xFFFFD2BF;
+        }
 
         void ustaw(int kmh) {
             float v = Math.max(0, Math.min(170, kmh));
@@ -341,7 +360,7 @@ final class StartZegary extends StartNowy {
             // wskazówka dogania prędkość w ~0,4 s
             float d = cel - teraz;
             teraz = Math.abs(d) < 0.3f ? cel : teraz + d * 0.28f;
-            luneta(c, cx, cy, r, p);
+            luneta(c, cx, cy, r, p, jasny);
             float a0 = -135, a1 = 135;
             p.setStyle(Paint.Style.STROKE);
             p.setStrokeCap(Paint.Cap.ROUND);
@@ -350,11 +369,11 @@ final class StartZegary extends StartNowy {
                 boolean duza = v % 20 == 0, swieci = v <= teraz;
                 float r0 = r * (duza ? 0.80f : 0.84f), r1 = r * 0.89f;
                 p.setStrokeWidth(duza ? 3 : 1.5f);
-                p.setColor(swieci ? LED : 0xFF8A8E95);
+                p.setColor(swieci ? led : kreska);
                 c.drawLine(cx + (float) Math.sin(a) * r0, cy - (float) Math.cos(a) * r0, cx + (float) Math.sin(a) * r1, cy - (float) Math.cos(a) * r1, p);
                 if (duza) {
                     tx.setTextSize(r * 0.115f);
-                    tx.setColor(swieci ? 0xFFFFD2BF : 0xFF9A9EA6);
+                    tx.setColor(swieci ? cyfraSwieci : cyfra);
                     float rr = r * 0.68f;
                     c.drawText(String.valueOf(v), cx + (float) Math.sin(a) * rr, cy - (float) Math.cos(a) * rr + r * 0.04f, tx);
                 }
@@ -362,18 +381,18 @@ final class StartZegary extends StartNowy {
             float kat = (a1 - a0) * teraz / 160f;
             luk.set(cx - r * 0.92f, cy - r * 0.92f, cx + r * 0.92f, cy + r * 0.92f);
             if (kat > 0.5f) {
-                p.setStrokeWidth(12); p.setColor(0x33FF5B1F); c.drawArc(luk, a0 - 90, kat, false, p);
-                p.setStrokeWidth(4); p.setColor(LED); c.drawArc(luk, a0 - 90, kat, false, p);
+                p.setStrokeWidth(12); p.setColor((led & 0xFFFFFF) | 0x33000000); c.drawArc(luk, a0 - 90, kat, false, p);
+                p.setStrokeWidth(4); p.setColor(led); c.drawArc(luk, a0 - 90, kat, false, p);
             }
             double an = Math.toRadians(a0 + kat);
             float n0 = r * 0.59f, n1 = r * 0.90f;
-            p.setStrokeWidth(12); p.setColor(0x40FF5B1F);
+            p.setStrokeWidth(12); p.setColor((led & 0xFFFFFF) | 0x40000000);
             c.drawLine(cx + (float) Math.sin(an) * n0, cy - (float) Math.cos(an) * n0, cx + (float) Math.sin(an) * n1, cy - (float) Math.cos(an) * n1, p);
-            p.setStrokeWidth(5); p.setColor(LED);
+            p.setStrokeWidth(5); p.setColor(led);
             c.drawLine(cx + (float) Math.sin(an) * n0, cy - (float) Math.cos(an) * n0, cx + (float) Math.sin(an) * n1, cy - (float) Math.cos(an) * n1, p);
-            tx.setColor(TXT); tx.setTextSize(r * 0.59f);
+            tx.setColor(txt); tx.setTextSize(r * 0.59f);
             c.drawText(String.valueOf(Math.round(teraz)), cx, cy + r * 0.13f, tx);
-            tx.setColor(SUB); tx.setTextSize(r * 0.108f);
+            tx.setColor(sub); tx.setTextSize(r * 0.108f);
             c.drawText("km/h", cx, cy + r * 0.32f, tx);
             if (!lim.isEmpty()) {
                 float zy = cy + r * 0.58f, zr = r * 0.155f;
@@ -394,8 +413,10 @@ final class StartZegary extends StartNowy {
         private float czesc = -1;
         private String czas = "";
         private boolean gra = false;
+        private final boolean jasny;
+        private final int led;
 
-        TarczaMuzyki(Context c, Typeface f) { super(c); tx.setTypeface(f); tx.setTextAlign(Paint.Align.CENTER); }
+        TarczaMuzyki(Context c, Typeface f, boolean jasny) { super(c); this.jasny = jasny; led = led(jasny); tx.setTypeface(f); tx.setTextAlign(Paint.Align.CENTER); }
 
         void ustaw(Bitmap b, float cz, String czasTxt, boolean gra) {
             if (b != okl) { okl = b; ok.setShader(null); }
@@ -407,7 +428,7 @@ final class StartZegary extends StartNowy {
 
         @Override protected void onDraw(Canvas c) {
             float w = getWidth(), cx = w / 2, cy = getHeight() / 2f, r = w / 2 - 2;
-            luneta(c, cx, cy, r, p);
+            luneta(c, cx, cy, r, p, jasny);
             float ro = r * 0.73f;
             if (okl != null) {
                 if (ok.getShader() == null) {
@@ -422,37 +443,37 @@ final class StartZegary extends StartNowy {
                 c.drawCircle(cx, cy, ro, ok);
             } else {
                 p.setStyle(Paint.Style.FILL);
-                p.setShader(new RadialGradient(cx, cy, ro, new int[] { 0xFF2A2C30, 0xFF121315 }, null, Shader.TileMode.CLAMP));
+                p.setShader(new RadialGradient(cx, cy, ro, jasny ? new int[] { 0xFFF4F5F7, 0xFFD9DCE0 } : new int[] { 0xFF2A2C30, 0xFF121315 }, null, Shader.TileMode.CLAMP));
                 c.drawCircle(cx, cy, ro, p);
                 p.setShader(null);
-                tx.setColor(LED); tx.setTextSize(r * 0.3f);
+                tx.setColor(led); tx.setTextSize(r * 0.3f);
                 c.drawText("♪", cx, cy + r * 0.1f, tx);
             }
             p.setStyle(Paint.Style.STROKE);
-            p.setStrokeWidth(3); p.setColor(0x99000000);
+            p.setStrokeWidth(3); p.setColor(jasny ? 0x40000000 : 0x99000000);
             c.drawCircle(cx, cy, ro, p);
             luk.set(cx - r * 0.84f, cy - r * 0.84f, cx + r * 0.84f, cy + r * 0.84f);
-            p.setStrokeWidth(6); p.setColor(0xFF2A2C30);
+            p.setStrokeWidth(6); p.setColor(jasny ? 0xFFD2D5DA : 0xFF2A2C30);
             c.drawArc(luk, 0, 360, false, p);
             if (czesc >= 0) {
                 p.setStrokeCap(Paint.Cap.ROUND);
-                p.setStrokeWidth(14); p.setColor(0x33FF5B1F); c.drawArc(luk, -90, 360 * czesc, false, p);
-                p.setStrokeWidth(6); p.setColor(LED); c.drawArc(luk, -90, 360 * czesc, false, p);
+                p.setStrokeWidth(14); p.setColor((led & 0xFFFFFF) | 0x33000000); c.drawArc(luk, -90, 360 * czesc, false, p);
+                p.setStrokeWidth(6); p.setColor(led); c.drawArc(luk, -90, 360 * czesc, false, p);
             }
             if (!czas.isEmpty() || okl != null) {
                 String napis = czas.isEmpty() ? (gra ? "gra" : "pauza") : czas;
                 tx.setTextSize(17);
                 float zn = 22, tw = tx.measureText(napis) + 28 + zn, y = getHeight() - 22;
-                p.setStyle(Paint.Style.FILL); p.setColor(0xFF0B0B0C);
+                p.setStyle(Paint.Style.FILL); p.setColor(jasny ? 0xFFFFFFFF : 0xFF0B0B0C);
                 c.drawRoundRect(cx - tw / 2, y - 14, cx + tw / 2, y + 14, 14, 14, p);
-                p.setStyle(Paint.Style.STROKE); p.setStrokeWidth(1); p.setColor(0xFF3A3D42);
+                p.setStyle(Paint.Style.STROKE); p.setStrokeWidth(1); p.setColor(jasny ? 0xFFC3C7CD : 0xFF3A3D42);
                 c.drawRoundRect(cx - tw / 2, y - 14, cx + tw / 2, y + 14, 14, 14, p);
                 // znak: ❚❚ gdy gra (stuknij – pauza), ▶ gdy pauza
                 float zx = cx - tw / 2 + 16;
-                p.setStyle(Paint.Style.FILL); p.setColor(LED);
+                p.setStyle(Paint.Style.FILL); p.setColor(led);
                 if (gra) { c.drawRect(zx, y - 6, zx + 4, y + 6, p); c.drawRect(zx + 8, y - 6, zx + 12, y + 6, p); }
                 else { android.graphics.Path tr = new android.graphics.Path(); tr.moveTo(zx, y - 7); tr.lineTo(zx + 11, y); tr.lineTo(zx, y + 7); tr.close(); c.drawPath(tr, p); }
-                tx.setColor(0xFFC9CCD1);
+                tx.setColor(jasny ? 0xFF3A3D42 : 0xFFC9CCD1);
                 c.drawText(napis, cx + zn / 2, y + 6, tx);
             }
         }

@@ -29,7 +29,8 @@ import java.util.Random;
  * cienkie jasnobłękitne litery. Bez prowadzenia wielki zegar wisi nad drogą.
  */
 final class StartSzyba extends StartNowy {
-    static final int LOD = 0xFFD6F4FF, LOD2 = 0xFF8FE6FF, SUB = 0x94D6F4FF, DIM = 0x57D6F4FF, BURSZTYN = 0xFFFFB14A;
+    // noc: jasnobłękitne litery na granatowym niebie; dzień (jasny motyw): granatowe na jasnym niebie
+    final int LOD, LOD2, SUB, DIM, BURSZTYN, LINIA, CIEN;
     private Typeface e2, e4, e6;
     private Droga droga;
     private LinearLayout kal, zegRog, srodek, predk, prawyDol, dokadP;
@@ -38,13 +39,20 @@ final class StartSzyba extends StartNowy {
     private ImageView ivGrajD;
     private View postep, postepTlo;
 
-    StartSzyba(Glowna g) { super(g); }
+    StartSzyba(Glowna g) {
+        super(g);
+        LOD = jasny ? 0xFF0B2545 : 0xFFD6F4FF; LOD2 = jasny ? 0xFF1F6FD1 : 0xFF8FE6FF;
+        SUB = jasny ? 0x9E0B2545 : 0x94D6F4FF; DIM = jasny ? 0x600B2545 : 0x57D6F4FF;
+        BURSZTYN = jasny ? 0xFFC2651A : 0xFFFFB14A;
+        LINIA = jasny ? 0x0B2545 : 0xD6F4FF;   // kolor kresek bez kanału alfa
+        CIEN = jasny ? 0xB3FFFFFF : 0x738FE6FF;
+    }
 
-    @Override int tlo() { return 0xFF03050B; }
+    @Override int tlo() { return jasny ? 0xFFC9D2DC : 0xFF03050B; }
 
     @Override void buduj() {
         e2 = Ui.font(g, "enc200"); e4 = Ui.font(g, "enc400"); e6 = Ui.font(g, "enc600");
-        droga = new Droga(g, g.nocTeraz(), e4);
+        droga = new Droga(g, g.nocTeraz(), jasny);
         droga.setOnClickListener(v -> g.otworzNawigacje());
         Ui.w(e, droga, 0, 0, W, H);
 
@@ -69,17 +77,17 @@ final class StartSzyba extends StartNowy {
         mWyk = t("", 15, SUB, e4); mWyk.setGravity(Gravity.END);
         mt.addView(mTyt, Ui.lp(Ui.MATCH, Ui.WRAP)); mt.addView(mWyk, Ui.lp(Ui.MATCH, Ui.WRAP));
         mt.setOnClickListener(v -> g.pokaz("muzyka"));
-        ImageView prev = guzik(R.drawable.ic_prev, 54, 0, LOD, 0x47D6F4FF, 0.3f);
+        ImageView prev = guzik(R.drawable.ic_prev, 54, 0, LOD, 0x47000000 | LINIA, 0.3f);
         prev.setOnClickListener(v -> g.odt.poprzedni());
-        ivGrajD = guzik(R.drawable.ic_pause, 54, LOD, 0xFF03050B, 0, 0.3f);
+        ivGrajD = guzik(R.drawable.ic_pause, 54, LOD, jasny ? 0xFFFFFFFF : 0xFF03050B, 0, 0.3f);
         ivGrajD.setOnClickListener(v -> { if (g.odt.gra()) g.nawi.glos.uzytkownik(); g.odt.przelacz(); });
-        ImageView next = guzik(R.drawable.ic_next, 54, 0, LOD, 0x47D6F4FF, 0.3f);
+        ImageView next = guzik(R.drawable.ic_next, 54, 0, LOD, 0x47000000 | LINIA, 0.3f);
         next.setOnClickListener(v -> g.odt.nastepny());
         LinearLayout k = Ui.poziom(g, 6);
         k.addView(prev, Ui.lp(54, 54)); k.addView(ivGrajD, Ui.lp(54, 54)); k.addView(next, Ui.lp(54, 54));
         Ui.w(e, k, W - 40 - 174, 30, 174, 54);
         Ui.w(e, mt, W - 40 - 174 - 18 - 400, 30, 400, 56);
-        postepTlo = Ui.kreska(g, 0x26D6F4FF);
+        postepTlo = Ui.kreska(g, 0x26000000 | LINIA);
         Ui.w(e, postepTlo, W - 40 - 354, 98, 354, 2);
         postep = Ui.kreska(g, LOD2);
         Ui.w(e, postep, W - 40 - 354, 98, 0, 2);
@@ -90,7 +98,7 @@ final class StartSzyba extends StartNowy {
         LinearLayout r = Ui.poziom(g, 8);
         r.setGravity(Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL);
         sDuzy = t("", 118, LOD, e2); sDuzy.setLetterSpacing(-0.02f);
-        sDuzy.setShadowLayer(24, 0, 0, 0x738FE6FF);
+        sDuzy.setShadowLayer(24, 0, 0, CIEN);
         sDuzy.setPadding(28, 20, 28, 20);   // miejsce na poświatę (inaczej ucina się w prostokąt)
         sJedn = t("", 40, SUB, e2);
         r.addView(sDuzy); r.addView(sJedn, Ui.lpM(Ui.WRAP, Ui.WRAP, -24, 0, 0, 34));
@@ -125,7 +133,7 @@ final class StartSzyba extends StartNowy {
         LinearLayout pole = Ui.poziom(g, 14);
         pole.setGravity(Gravity.CENTER_VERTICAL);
         pole.setPadding(26, 0, 26, 0);
-        pole.setBackground(szklo(0x14D6F4FF, 30, 0x66D6F4FF));
+        pole.setBackground(szklo(jasny ? 0xA6FFFFFF : 0x14D6F4FF, 30, 0x66000000 | LINIA));
         pole.addView(Ui.ikona(g, R.drawable.ic_nav, LOD, 22));
         pole.addView(t("Dokąd jedziemy?", 20, LOD, e4));
         pole.setOnClickListener(v -> dokad());
@@ -137,8 +145,8 @@ final class StartSzyba extends StartNowy {
 
         // dok: cienki pasek z napisami
         FrameLayout dok = Ui.w(e, new FrameLayout(g), 0, H - 88, W, 88);
-        dok.setBackground(new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, new int[] { 0x9903050B, 0xF203050B }));
-        Ui.w(dok, Ui.kreska(g, 0x24D6F4FF), 0, 0, W, 1);
+        dok.setBackground(new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, jasny ? new int[] { 0x99FFFFFF, 0xF2F4F7FA } : new int[] { 0x9903050B, 0xF203050B }));
+        Ui.w(dok, Ui.kreska(g, 0x24000000 | LINIA), 0, 0, W, 1);
         int sz = W / 6;
         for (int i = 0; i < 6; i++) {
             LinearLayout b = Ui.poziom(g, 12);
@@ -152,7 +160,7 @@ final class StartSzyba extends StartNowy {
             b.setOnClickListener(v -> g.akcjaDoku(nr));
             nacisk(b);
             Ui.w(dok, b, i * sz, 0, sz, 88);
-            if (i > 0) Ui.w(dok, Ui.kreska(g, 0x1FD6F4FF), i * sz, 26, 1, 36);
+            if (i > 0) Ui.w(dok, Ui.kreska(g, 0x1F000000 | LINIA), i * sz, 26, 1, 36);
             if (dom) { View l = Ui.kreska(g, LOD2); Ui.w(dok, l, Math.round(sz * 0.3f), 0, Math.round(sz * 0.4f), 2); }
         }
         odswiez(WSZYSTKO);
@@ -255,6 +263,8 @@ final class StartSzyba extends StartNowy {
     // ================================================================== scena drogi
     static final class Droga extends View {
         private boolean noc;
+        private final boolean jasny;
+        private final int lod, lod2, kreski;   // napis, wstęga, linie drogi (bez alfy)
         private final Paint p = new Paint(Paint.ANTI_ALIAS_FLAG), tx = new Paint(Paint.ANTI_ALIAS_FLAG);
         private final float[][] gwiazdy = new float[90][3];
         private final Path sylwetka = new Path();
@@ -263,10 +273,10 @@ final class StartSzyba extends StartNowy {
         private int metry = -1;
         private static final float HOR = 330, F = 640, CX = 640, CAM = 3.4f, L = -5.4f, R = 3.6f;
 
-        Droga(Context c, boolean noc, Typeface f) {
+        Droga(Context c, boolean noc, boolean jasny) {
             super(c);
-            this.noc = noc;
-            tx.setTypeface(f); tx.setLetterSpacing(0.1f);
+            this.noc = noc; this.jasny = jasny;
+            lod = jasny ? 0xFF0B2545 : 0xFFD6F4FF; lod2 = jasny ? 0xFF1F6FD1 : 0xFF8FE6FF; kreski = jasny ? 0x0B2545 : 0xD6F4FF;
             Random r = new Random(7);
             for (float[] s : gwiazdy) { s[0] = r.nextFloat() * W; s[1] = r.nextFloat() * (HOR - 90); s[2] = r.nextFloat(); }
             float x = 0;
@@ -312,26 +322,35 @@ final class StartSzyba extends StartNowy {
 
         @Override protected void onDraw(Canvas c) {
             p.setShader(null);
+            boolean gw = noc && !jasny;   // gwiazdy i okna tylko nocą w ciemnym motywie
             // niebo
             p.setStyle(Paint.Style.FILL);
-            int[] nb = noc ? new int[] { 0xFF02040A, 0xFF071029, 0xFF141E46, 0xFF2A2350 } : new int[] { 0xFF0A1B3E, 0xFF163262, 0xFF2D5590, 0xFF5D7FB0 };
+            int[] nb = jasny ? new int[] { 0xFF5E95CF, 0xFF8FB8E3, 0xFFC9DEF2, 0xFFE4EEF7 }
+                    : noc ? new int[] { 0xFF02040A, 0xFF071029, 0xFF141E46, 0xFF2A2350 } : new int[] { 0xFF0A1B3E, 0xFF163262, 0xFF2D5590, 0xFF5D7FB0 };
             p.setShader(new LinearGradient(0, 0, 0, HOR, nb, new float[] { 0, 0.55f, 0.86f, 1 }, Shader.TileMode.CLAMP));
             c.drawRect(0, 0, W, HOR, p);
             p.setShader(null);
-            if (noc) for (float[] s : gwiazdy) { p.setColor(LOD); p.setAlpha(Math.round(25 + s[2] * 130)); c.drawCircle(s[0], s[1], 0.3f + s[2] * 1.1f, p); }
+            if (gw) for (float[] s : gwiazdy) { p.setColor(lod); p.setAlpha(Math.round(25 + s[2] * 130)); c.drawCircle(s[0], s[1], 0.3f + s[2] * 1.1f, p); }
             p.setAlpha(255);
+            if (jasny) {   // słońce za mgiełką nad miastem
+                p.setShader(new RadialGradient(990, HOR - 46, 230, new int[] { 0xCCFFFFFF, 0x55FFF4DC, 0x00FFF4DC }, new float[] { 0, 0.35f, 1 }, Shader.TileMode.CLAMP));
+                c.drawCircle(990, HOR - 46, 230, p);
+                p.setShader(null);
+            }
             // łuna miasta
-            p.setShader(new RadialGradient(640, HOR, 700, new int[] { noc ? 0x8C3B2A5E : 0x667D93C0, 0x003B2A5E }, null, Shader.TileMode.CLAMP));
+            p.setShader(new RadialGradient(640, HOR, 700, new int[] { jasny ? 0x66FFFFFF : noc ? 0x8C3B2A5E : 0x667D93C0, 0x003B2A5E }, null, Shader.TileMode.CLAMP));
             c.save(); c.scale(1f, 0.12f, 640, HOR); c.drawCircle(640, HOR, 700, p); c.restore();
-            p.setShader(new RadialGradient(820, HOR, 260, new int[] { noc ? 0x29FFB14A : 0x1AFFE2B0, 0x00FFB14A }, null, Shader.TileMode.CLAMP));
-            c.save(); c.scale(1f, 0.14f, 820, HOR); c.drawCircle(820, HOR, 260, p); c.restore();
+            if (!jasny) {
+                p.setShader(new RadialGradient(820, HOR, 260, new int[] { noc ? 0x29FFB14A : 0x1AFFE2B0, 0x00FFB14A }, null, Shader.TileMode.CLAMP));
+                c.save(); c.scale(1f, 0.14f, 820, HOR); c.drawCircle(820, HOR, 260, p); c.restore();
+            }
             p.setShader(null);
-            p.setColor(noc ? 0xFF060A18 : 0xFF14203A);
+            p.setColor(jasny ? 0xFF93A7C2 : noc ? 0xFF060A18 : 0xFF14203A);
             c.drawPath(sylwetka, p);
-            if (noc) for (float[] o : okna) { p.setColor(0xFFFFD08A); p.setAlpha(Math.round(o[2] * 255)); c.drawRect(o[0], o[1], o[0] + 1.6f, o[1] + 1.6f, p); }
+            if (gw) for (float[] o : okna) { p.setColor(0xFFFFD08A); p.setAlpha(Math.round(o[2] * 255)); c.drawRect(o[0], o[1], o[0] + 1.6f, o[1] + 1.6f, p); }
             p.setAlpha(255);
             // ziemia
-            p.setShader(new LinearGradient(0, HOR, 0, H, new int[] { noc ? 0xFF0B1024 : 0xFF141C33, noc ? 0xFF060914 : 0xFF0B1122, 0xFF03050B }, new float[] { 0, 0.25f, 1 }, Shader.TileMode.CLAMP));
+            p.setShader(new LinearGradient(0, HOR, 0, H, jasny ? new int[] { 0xFFE8EDF2, 0xFFDCE3EA, 0xFFCAD3DD } : new int[] { noc ? 0xFF0B1024 : 0xFF141C33, noc ? 0xFF060914 : 0xFF0B1122, 0xFF03050B }, new float[] { 0, 0.25f, 1 }, Shader.TileMode.CLAMP));
             c.drawRect(0, HOR, W, H, p);
             p.setShader(null);
 
@@ -340,25 +359,25 @@ final class StartSzyba extends StartNowy {
             List<float[]> j = brzeg(L, 2.2f, 400, 40);
             List<float[]> jp = brzeg(R, 2.2f, 400, 40);
             for (int i = jp.size() - 1; i >= 0; i--) j.add(jp.get(i));
-            p.setStyle(Paint.Style.FILL); p.setColor(0xE60A1020);
+            p.setStyle(Paint.Style.FILL); p.setColor(jasny ? 0xFF9AA7B6 : 0xE60A1020);
             c.drawPath(wielokat(j), p);
             // poprzeczna ulica
             List<float[]> pop = new ArrayList<>();
             pop.add(new float[] { px(-60, zt - 5), py(zt - 5) }); pop.add(new float[] { px(60, zt - 5), py(zt - 5) });
             pop.add(new float[] { px(60, zt + 5), py(zt + 5) }); pop.add(new float[] { px(-60, zt + 5), py(zt + 5) });
-            p.setColor(0xFF0C1326);
+            p.setColor(jasny ? 0xFFA4AFBC : 0xFF0C1326);
             c.drawPath(wielokat(pop), p);
             // krawędzie
-            linia(c, brzeg(L, 2.2f, zt - 5, 30), 0x80D6F4FF, 2.4f);
-            linia(c, brzeg(R, 2.2f, zt - 5, 30), 0x80D6F4FF, 2.4f);
-            linia(c, brzeg(L, zt + 5, 400, 30), 0x47D6F4FF, 1.4f);
-            linia(c, brzeg(R, zt + 5, 400, 30), 0x47D6F4FF, 1.4f);
+            linia(c, brzeg(L, 2.2f, zt - 5, 30), 0x80000000 | kreski, 2.4f);
+            linia(c, brzeg(R, 2.2f, zt - 5, 30), 0x80000000 | kreski, 2.4f);
+            linia(c, brzeg(L, zt + 5, 400, 30), 0x47000000 | kreski, 1.4f);
+            linia(c, brzeg(R, zt + 5, 400, 30), 0x47000000 | kreski, 1.4f);
             for (float zz : new float[] { zt - 5, zt + 5 }) {
-                List<float[]> a = new ArrayList<>(); a.add(new float[] { px(-60, zz), py(zz) }); a.add(new float[] { px(L, zz), py(zz) }); linia(c, a, 0x4DD6F4FF, 1.4f);
-                List<float[]> b = new ArrayList<>(); b.add(new float[] { px(R, zz), py(zz) }); b.add(new float[] { px(60, zz), py(zz) }); linia(c, b, 0x4DD6F4FF, 1.4f);
+                List<float[]> a = new ArrayList<>(); a.add(new float[] { px(-60, zz), py(zz) }); a.add(new float[] { px(L, zz), py(zz) }); linia(c, a, 0x4D000000 | kreski, 1.4f);
+                List<float[]> b = new ArrayList<>(); b.add(new float[] { px(R, zz), py(zz) }); b.add(new float[] { px(60, zz), py(zz) }); linia(c, b, 0x4D000000 | kreski, 1.4f);
             }
             // przerywana środkowa
-            p.setColor(0x73D6F4FF);
+            p.setColor(0x73000000 | kreski);
             for (float z = 3; z < zt - 6; z *= 1.32f) {
                 p.setStrokeWidth(Math.max(1, 27 / z));
                 c.drawLine(px(-0.9f, z), py(z), px(-0.9f, z * 1.14f), py(z * 1.14f), p);
@@ -368,7 +387,7 @@ final class StartSzyba extends StartNowy {
                 List<float[]> a = brzeg(0.75f, 2.6f, 380, 40), b = brzeg(2.9f, 2.6f, 380, 40);
                 for (int i = b.size() - 1; i >= 0; i--) a.add(b.get(i));
                 p.setStyle(Paint.Style.FILL);
-                p.setShader(new LinearGradient(0, HOR, 0, H, 0x008FE6FF, 0x298FE6FF, Shader.TileMode.CLAMP));
+                p.setShader(new LinearGradient(0, HOR, 0, H, lod2 & 0xFFFFFF, (lod2 & 0xFFFFFF) | (jasny ? 0x33000000 : 0x29000000), Shader.TileMode.CLAMP));
                 c.drawPath(wielokat(a), p);
                 p.setShader(null);
                 return;
@@ -386,7 +405,7 @@ final class StartSzyba extends StartNowy {
                 // rondo: objazd prawą stroną (w Polsce przeciwnie do wskazówek zegara), zjazd prosto
                 for (int i = 1; i <= 24; i++) { double a = -Math.PI / 2 + i / 24.0 * Math.PI; os.add(new float[] { (float) (Math.cos(a) * rr * 0.9 + 0.3), zc + (float) Math.sin(a) * rr }); }
                 for (int i = 1; i <= 16; i++) os.add(new float[] { 0.3f, zc + rr + i * 4f });
-                p.setStyle(Paint.Style.STROKE); p.setStrokeWidth(2); p.setColor(0x59D6F4FF);
+                p.setStyle(Paint.Style.STROKE); p.setStrokeWidth(2); p.setColor(0x59000000 | kreski);
                 Path ring = new Path();
                 for (int i = 0; i <= 48; i++) { double a = i / 48.0 * Math.PI * 2; float x = (float) Math.cos(a) * (rr + 1.6f), z = zc + (float) Math.sin(a) * (rr + 1.6f); if (i == 0) ring.moveTo(px(x, z), py(z)); else ring.lineTo(px(x, z), py(z)); }
                 c.drawPath(ring, p);
@@ -421,13 +440,14 @@ final class StartSzyba extends StartNowy {
             for (int i = pw.size() - 1; i >= 0; i--) lw.add(pw.get(i));
             for (int i = pg.size() - 1; i >= 0; i--) lg.add(pg.get(i));
             p.setStyle(Paint.Style.FILL);
-            p.setShader(new LinearGradient(0, HOR, 0, H, 0x1F8FE6FF, 0x268FE6FF, Shader.TileMode.CLAMP));
+            int w2 = lod2 & 0xFFFFFF;
+            p.setShader(new LinearGradient(0, HOR, 0, H, w2 | 0x1F000000, w2 | 0x26000000, Shader.TileMode.CLAMP));
             c.drawPath(wielokat(lg), p);   // poświata
-            p.setShader(new LinearGradient(0, HOR, 0, H, 0x598FE6FF, 0x9E8FE6FF, Shader.TileMode.CLAMP));
+            p.setShader(new LinearGradient(0, HOR, 0, H, w2 | (jasny ? 0x73000000 : 0x59000000), w2 | (jasny ? 0xC7000000 : 0x9E000000), Shader.TileMode.CLAMP));
             c.drawPath(wielokat(lw), p);
             p.setShader(null);
             // strzałki na wstędze
-            p.setStyle(Paint.Style.STROKE); p.setStrokeCap(Paint.Cap.ROUND); p.setStrokeJoin(Paint.Join.ROUND); p.setColor(0xCC03050B);
+            p.setStyle(Paint.Style.STROKE); p.setStrokeCap(Paint.Cap.ROUND); p.setStrokeJoin(Paint.Join.ROUND); p.setColor(jasny ? 0xE6FFFFFF : 0xCC03050B);
             for (float z : new float[] { 7, 13, 21 }) {
                 if (z > zt - 4) continue;
                 float cx = px(x0, z), cy = py(z), sz = 70 / z;
@@ -437,9 +457,9 @@ final class StartSzyba extends StartNowy {
             }
             // znacznik miejsca manewru
             float mx = px(prawo ? 6 : lewo ? -6 : x0, zt), my = py(zt);
-            p.setStyle(Paint.Style.FILL); p.setColor(0x598FE6FF); c.drawCircle(mx, my - 30, 11, p);
-            p.setColor(LOD2); c.drawCircle(mx, my - 30, 5, p);
-            p.setStyle(Paint.Style.STROKE); p.setStrokeWidth(1.5f); p.setColor(0xB38FE6FF); c.drawLine(mx, my - 26, mx, my - 6, p);
+            p.setStyle(Paint.Style.FILL); p.setColor(w2 | 0x59000000); c.drawCircle(mx, my - 30, 11, p);
+            p.setColor(lod2); c.drawCircle(mx, my - 30, 5, p);
+            p.setStyle(Paint.Style.STROKE); p.setStrokeWidth(1.5f); p.setColor(w2 | 0xB3000000); c.drawLine(mx, my - 26, mx, my - 6, p);
         }
     }
 }

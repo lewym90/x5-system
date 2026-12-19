@@ -141,15 +141,37 @@ public class WygladyTest {
                 zrzut(a, "wyglad-" + s + "-nawi");
             }
         }
+        // jasny motyw: wszystkie wyglądy bez prowadzenia i z prowadzeniem
+        a.getSharedPreferences("x5", 0).edit().putString("tryb", "jasny").commit();
+        for (String s : style) {
+            a.getSharedPreferences("x5", 0).edit().putString("styl_startu", s).commit();
+            n.prowadzi = false; MapaView.trasa(null);
+            wywolaj(a, "pokaz", "start");
+            zrzut(a, "wyglad-" + s + "-jasny-bez");
+            n.prowadzi = true; n.ikona = "right"; n.dyst = "350 m"; n.tekst = "Skręć w prawo w ulicę Nadbystrzycką"; n.znak = "";
+            n.eta = "18:27"; n.zostalo = "6,7 km"; n.czas = "14 min"; n.lim = "50"; n.kmStart = 8.0;
+            MapaView.trasa(trasa);
+            wywolaj(a, "pokaz", "start");
+            zrzut(a, "wyglad-" + s + "-jasny-nawi");
+        }
+        n.prowadzi = false; MapaView.trasa(null);
+        ustaw(a, "sekcja", "wyglad");
+        wywolaj(a, "pokaz", "ustawienia");
+        zrzut(a, "wyglad-ustawienia-jasny");
+        a.getSharedPreferences("x5", 0).edit().putString("tryb", "ciemny").commit();
         // „Szyba”: inne manewry
         a.getSharedPreferences("x5", 0).edit().putString("styl_startu", "szyba").commit();
         String[][] man = { { "left", "120 m", "Skręć w lewo w ulicę Diamentową" }, { "roundabout", "1,2 km", "Na rondzie zjedź drugim zjazdem" },
                 { "slight-right", "800 m", "Zjedź lekko w prawo na S17" }, { "uturn", "60 m", "Zawróć" }, { "straight", "2,4 km", "Jedź prosto" } };
-        for (String[] q : man) {
-            n.prowadzi = true; n.ikona = q[0]; n.dyst = q[1]; n.tekst = q[2];
-            wywolaj(a, "pokaz", "start");
-            zrzut(a, "wyglad-szyba-" + q[0]);
+        for (String tr : new String[] { "ciemny", "jasny" }) {
+            a.getSharedPreferences("x5", 0).edit().putString("tryb", tr).commit();
+            for (String[] q : man) {
+                n.prowadzi = true; n.ikona = q[0]; n.dyst = q[1]; n.tekst = q[2];
+                wywolaj(a, "pokaz", "start");
+                zrzut(a, "wyglad-szyba-" + (tr.equals("jasny") ? "jasny-" : "") + q[0]);
+            }
         }
+        a.getSharedPreferences("x5", 0).edit().putString("tryb", "ciemny").commit();
         n.prowadzi = false; MapaView.trasa(null);
         // Ustawienia → Wygląd z wyborem wyglądu Startu
         ustaw(a, "sekcja", "wyglad");

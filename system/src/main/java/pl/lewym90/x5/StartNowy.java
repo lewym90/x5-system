@@ -58,12 +58,21 @@ abstract class StartNowy {
     final Glowna g;
     final FrameLayout e;
     final Motyw m;
-    /** Kolor akcentu z Ustawień, zawsze w wersji na ciemne tło. */
+    /** Jasny motyw (Ustawienia → Wygląd → Motyw: jasny albo automatyczny w dzień). */
+    final boolean jasny;
+    /** Kolor akcentu z Ustawień w wersji na tło wyglądu. */
     final int akcent;
 
     StartNowy(Glowna g) {
         this.g = g; this.e = g.ekran; this.m = g.m;
-        akcent = Motyw.akcentCiemny(m.kolor);
+        jasny = !m.ciemny;
+        akcent = jasny ? m.akcent : Motyw.akcentCiemny(m.kolor);
+    }
+
+    /** Ikony pogody są narysowane na ciemne tło (jasna chmura) – na jasnym je przyciemniamy. */
+    void ikonaPogody(ImageView v) {
+        v.setImageResource(ikonaPogody());
+        if (jasny) v.setColorFilter(0xFFB3BAC4, android.graphics.PorterDuff.Mode.MULTIPLY); else v.clearColorFilter();
     }
 
     abstract int tlo();
@@ -120,7 +129,7 @@ abstract class StartNowy {
     String odczuwalna() { return g.pogoda == null ? "pobieram pogodę…" : "odczuwalna " + Dane.minus(Math.round(g.pogoda.odcz)) + "°"; }
     int ikonaPogody() { return g.pogoda == null ? R.drawable.ic_spot : Dane.ikonaPogody(g.pogoda.kod, g.pogoda.noc(System.currentTimeMillis())); }
     /** Kolor ostrzeżenia drogowego (ślisko, mróz) albo 0, gdy spokojnie. */
-    int kolorOstrzezenia() { return g.pogoda == null || g.pogoda.poziom == 0 ? 0 : g.pogoda.poziom == 2 ? 0xFFFF8A78 : 0xFFFFC46B; }
+    int kolorOstrzezenia() { return g.pogoda == null || g.pogoda.poziom == 0 ? 0 : g.pogoda.poziom == 2 ? (jasny ? 0xFFC2311E : 0xFFFF8A78) : (jasny ? 0xFFA45F00 : 0xFFFFC46B); }
     /** „Bez opadów 12 godz.” + „Jutro 5° / 10°” → jedno zdanie po drugim, bez podwójnych kropek. */
     static String polacz(String a, String b) {
         a = a == null ? "" : a.replace(" · ", ", ").trim(); b = b == null ? "" : b.replace(" · ", ", ").trim();
@@ -273,6 +282,18 @@ abstract class StartNowy {
         return noc ? new int[] { przyciemnij(akcent, 0.8f), 0xFF2F2A6B, 0xFF1F5F7A } : new int[] { akcent, 0xFF3D6FB0, 0xFF7A5BB0 };
     }
 
+    /** Na jasne tło: barwy rozjaśnione (pastelowe), żeby tło nie biło po oczach, a ciemny tekst był czytelny. */
+    static int[] pastel(int[] k) {
+        int[] w = new int[k.length];
+        for (int i = 0; i < k.length; i++) w[i] = mieszaj(k[i], 0xFFFFFFFF, 0.5f);
+        return w;
+    }
+
+    static int mieszaj(int a, int b, float t) {
+        int r = Math.round(((a >> 16) & 255) * (1 - t) + ((b >> 16) & 255) * t), gg = Math.round(((a >> 8) & 255) * (1 - t) + ((b >> 8) & 255) * t), bb = Math.round((a & 255) * (1 - t) + (b & 255) * t);
+        return 0xFF000000 | (r << 16) | (gg << 8) | bb;
+    }
+
     /**
      * Mała bitmapa z miękkimi plamami barw (64×36). Rozciągnięta na ekran z wygładzaniem daje rozmyte tło
      * bez kosztownego rozmywania w czasie rzeczywistym (Android 11 w radiu nie ma RenderEffect).
@@ -399,7 +420,7 @@ abstract class StartNowy {
 
     // ================================================================== A. MAPA W TLE
     static final class MapaWTle extends StartNowy {
-        static final int TXT = 0xFFEEF1F5, SUB = 0xFFA3ACB9, SZKLO = 0xBD0B0E14, KRAWEDZ = 0x17FFFFFF;
+        final int TXT, SUB, SZKLO, KRAWEDZ, MGLA, KRESKA, POLE, NA_AKCENCIE, GRAJ, GRAJ_IK;
         private MapaView mapa;
         private TextView gps;
         private LinearLayout lewa, prawa;
@@ -414,19 +435,27 @@ abstract class StartNowy {
         private Dane.Wpis wpis;
         private String barwyKlucz = "";
 
-        MapaWTle(Glowna g) { super(g); }
+        MapaWTle(Glowna g) {
+            super(g);
+            TXT = jasny ? 0xFF1A1D23 : 0xFFEEF1F5; SUB = jasny ? 0xFF5B6472 : 0xFFA3ACB9;
+            SZKLO = jasny ? 0xDBFFFFFF : 0xBD0B0E14; KRAWEDZ = jasny ? 0x1A0F172A : 0x17FFFFFF;
+            MGLA = jasny ? 0xF4F6F9 : 0x060910;   // kolor winiety (bez kanału alfa)
+            KRESKA = jasny ? 0x17000000 : 0x14FFFFFF; POLE = jasny ? 0x0D000000 : 0x0FFFFFFF;
+            NA_AKCENCIE = jasny ? 0xFFFFFFFF : 0xFF1A1006;
+            GRAJ = jasny ? 0xFF1A1D23 : 0xFFFFFFFF; GRAJ_IK = jasny ? 0xFFFFFFFF : 0xFF0B0D11;
+        }
 
-        @Override int tlo() { return 0xFF0B0D11; }
+        @Override int tlo() { return jasny ? 0xFFE9ECEF : 0xFF0B0D11; }
 
         @Override void buduj() {
-            mapa = new MapaView(g, MapaOffline.GRANAT, akcent, true);
+            mapa = new MapaView(g, jasny ? MapaOffline.JASNA : MapaOffline.GRANAT, akcent, true);
             mapa.auto(0.547f, 0.70f);
             mapa.setOnClickListener(v -> g.otworzNawigacje());
             Ui.w(e, mapa, 0, 0, W, H);
             // winieta: ciemniej pod panelami po lewej, na dole i z prawej – tekst czytelny, środek mapy jasny
-            Ui.w(e, gradient(g, GradientDrawable.Orientation.LEFT_RIGHT, 0xE0060910, 0x80060910, 0x00060910), 0, 0, 620, H);
-            Ui.w(e, gradient(g, GradientDrawable.Orientation.RIGHT_LEFT, 0x99060910, 0x00060910), W - 340, 0, 340, H);
-            Ui.w(e, gradient(g, GradientDrawable.Orientation.BOTTOM_TOP, 0xE6060910, 0x00060910), 0, H - 180, W, 180);
+            Ui.w(e, gradient(g, GradientDrawable.Orientation.LEFT_RIGHT, 0xE0000000 | MGLA, 0x80000000 | MGLA, MGLA), 0, 0, 620, H);
+            Ui.w(e, gradient(g, GradientDrawable.Orientation.RIGHT_LEFT, 0x99000000 | MGLA, MGLA), W - 340, 0, 340, H);
+            Ui.w(e, gradient(g, GradientDrawable.Orientation.BOTTOM_TOP, 0xE6000000 | MGLA, MGLA), 0, H - 180, W, 180);
 
             gps = t("Szukam sygnału GPS…", 18, SUB, Ui.J400);
             gps.setPadding(18, 10, 18, 10);
@@ -476,7 +505,7 @@ abstract class StartNowy {
             p.addView(tvZeg);
             tvData = t("", 21, SUB, Ui.J400);
             p.addView(tvData, Ui.lpM(Ui.WRAP, Ui.WRAP, 4, -18, 0, 0));
-            p.addView(Ui.kreska(g, 0x14FFFFFF), Ui.lpM(Ui.MATCH, 1, 0, 18, 0, 16));
+            p.addView(Ui.kreska(g, KRESKA), Ui.lpM(Ui.MATCH, 1, 0, 18, 0, 16));
             LinearLayout r = Ui.poziom(g, 16);
             r.setGravity(Gravity.CENTER_VERTICAL);
             ivPog = new ImageView(g);
@@ -492,7 +521,7 @@ abstract class StartNowy {
             c.addView(tvPog2);
             r.addView(c, Ui.lpW(0, Ui.WRAP, 1));
             p.addView(r);
-            tvOstrz = t("", 19, 0xFFFFC46B, Ui.J500);
+            tvOstrz = t("", 19, jasny ? 0xFFA45F00 : 0xFFFFC46B, Ui.J500);
             p.addView(tvOstrz, Ui.lpM(Ui.WRAP, Ui.WRAP, 0, 12, 0, 0));
             return p;
         }
@@ -553,7 +582,7 @@ abstract class StartNowy {
             eLinia = t("", 24, TXT, Ui.J400);
             eLinia.setPadding(24, 22, 24, 22);
             f.addView(eLinia, new FrameLayout.LayoutParams(Ui.MATCH, Ui.WRAP));
-            ePasekTlo = Ui.kreska(g, 0x14FFFFFF);
+            ePasekTlo = Ui.kreska(g, KRESKA);
             FrameLayout.LayoutParams lt = new FrameLayout.LayoutParams(456 - 48, 3, Gravity.BOTTOM); lt.leftMargin = 24; lt.bottomMargin = 10;
             f.addView(ePasekTlo, lt);
             ePasek = Ui.kreska(g, akcent);
@@ -606,9 +635,9 @@ abstract class StartNowy {
             r.addView(tx, Ui.lpW(0, Ui.WRAP, 1));
             p.addView(r);
             szerTyt = 330 - 36 - 96 - 16; maksTyt = 25; minTyt = 18;
-            pasek = new Widoki.Pasek(g, 0xFFFFFFFF, 0x1FFFFFFF, 0xFFFFFFFF);
+            pasek = new Widoki.Pasek(g, GRAJ, jasny ? 0x1F000000 : 0x1FFFFFFF, GRAJ);
             p.addView(pasek, Ui.lpM(Ui.MATCH, 20, 0, 12, 0, 0));
-            LinearLayout st = sterowanie(64, 74, 0, 0xFFFFFFFF, 0xFF0B0D11, 0, true);
+            LinearLayout st = sterowanie(64, 74, 0, GRAJ, GRAJ_IK, 0, true);
             st.setPadding(18, 0, 18, 0);
             p.addView(st, Ui.lpM(Ui.MATCH, Ui.WRAP, 0, 6, 0, 0));
             muzTresc = p;
@@ -630,7 +659,7 @@ abstract class StartNowy {
             LinearLayout pole = Ui.poziom(g, 12);
             pole.setGravity(Gravity.CENTER_VERTICAL);
             pole.setPadding(16, 0, 16, 0);
-            pole.setBackground(szklo(0x0FFFFFFF, 16, 0));
+            pole.setBackground(szklo(POLE, 16, 0));
             pole.addView(Ui.ikona(g, R.drawable.ic_nav, SUB, 22));
             pole.addView(t("Dokąd jedziemy?", 20, SUB, Ui.J400));
             pole.setOnClickListener(v -> dokad());
@@ -648,7 +677,7 @@ abstract class StartNowy {
             for (String[] c : l) {
                 LinearLayout b = Ui.pion(g, 2);
                 b.setPadding(14, 12, 14, 12);
-                b.setBackground(szklo(0x0AFFFFFF, 14, 0));
+                b.setBackground(szklo(jasny ? 0x09000000 : 0x0AFFFFFF, 14, 0));
                 LinearLayout r = Ui.poziom(g, 8);
                 r.setGravity(Gravity.CENTER_VERTICAL);
                 r.setGravity(Gravity.TOP);
@@ -675,12 +704,12 @@ abstract class StartNowy {
             GradientDrawable gd = new GradientDrawable(GradientDrawable.Orientation.TL_BR, new int[] { jasniej(akcent), akcent });
             gd.setCornerRadius(36);
             dom.setBackground(gd);
-            dom.addView(Ui.ikona(g, R.drawable.ic_home, 0xFF1A1006, 28));
-            dom.addView(t("Do domu", 20, 0xFF1A1006, Ui.J500));
+            dom.addView(Ui.ikona(g, R.drawable.ic_home, NA_AKCENCIE, 28));
+            dom.addView(t("Do domu", 20, NA_AKCENCIE, Ui.J500));
             dom.setOnClickListener(v -> g.akcjaDoku(0));
             nacisk(dom);
             d.addView(dom, Ui.lp(Ui.WRAP, 72));
-            d.addView(Ui.kreska(g, 0x1FFFFFFF), Ui.lpM(1, 36, 4, 0, 4, 0));
+            d.addView(Ui.kreska(g, jasny ? 0x1F000000 : 0x1FFFFFFF), Ui.lpM(1, 36, 4, 0, 4, 0));
             for (int i = 1; i < 6; i++) {
                 FrameLayout b = new FrameLayout(g);
                 b.addView(Ui.ikona(g, DOK_IK[i], TXT, 30), new FrameLayout.LayoutParams(30, 30, Gravity.CENTER));
@@ -707,7 +736,7 @@ abstract class StartNowy {
             }
             if ((co & ZEGAR) != 0) { tvZeg.setText(godzina()); tvData.setText(data()); rZeg.setText(godzina()); }
             if ((co & POGODA) != 0) {
-                ivPog.setImageResource(ikonaPogody());
+                ikonaPogody(ivPog);
                 tvTemp.setText(temp()); tvOdcz.setText(odczuwalna());
                 Dane.Pogoda p = g.pogoda;
                 tvPog2.setText(p == null ? "" : polacz(p.linia2, p.linia3));
@@ -729,13 +758,14 @@ abstract class StartNowy {
                 if (!kl.equals(barwyKlucz)) {
                     barwyKlucz = kl;
                     int[] b = s.jest && !s.zastepcza ? barwy(s.okladka) : null;
-                    zmienObraz(tloMuz, plamy(b != null ? b : barwyZastepcze(true), 33, 24, 0xFF0B0E14));
+                    int[] k = b != null ? b : barwyZastepcze(!jasny);
+                    zmienObraz(tloMuz, plamy(jasny ? pastel(k) : k, 33, 24, jasny ? 0xFFF7F8FA : 0xFF0B0E14));
                 }
             }
             if ((co & POSTEP) != 0) pokazPostep(null);
             if ((co & NAWI) != 0) {
                 if (x.on) {
-                    ivMan.setImageBitmap(strzalka(x, 120, 0xFF1A1006));
+                    ivMan.setImageBitmap(strzalka(x, 120, NA_AKCENCIE));
                     if (!x.wlasna && x.ik != null) ivMan.clearColorFilter();
                     String[] l = liczba(x.dyst);
                     Ui.dopasuj(mDyst, l[0], 456 - 50 - 92 - 18 - 70, 64, 30, 1);
@@ -766,7 +796,7 @@ abstract class StartNowy {
 
     // ================================================================== C. NASTRÓJ (barwy z okładki)
     static final class Nastroj extends StartNowy {
-        static final int TXT = 0xFFFFFFFF, SUB = 0xA8FFFFFF, DIM = 0x6BFFFFFF, CIEMNY = 0xFF1A1430;
+        final int TXT, SUB, DIM, CIEMNY, PIG, PIG_RAMKA, DOK_TLO, DOK_RAMKA;
         private ImageView tloObraz;
         private TextView tvZeg, tvData, tvPog;
         private ImageView ivPog;
@@ -778,15 +808,22 @@ abstract class StartNowy {
         private LinearLayout eKol;
         private Dane.Wpis wpis;
         private String barwyKlucz = "";
-        Nastroj(Glowna g) { super(g); }
+        Nastroj(Glowna g) {
+            super(g);
+            // TXT = litery i jasne przyciski, CIEMNY = to, co leży na przyciskach w kolorze TXT
+            TXT = jasny ? 0xFF15121E : 0xFFFFFFFF; SUB = jasny ? 0xA815121E : 0xA8FFFFFF; DIM = jasny ? 0x7015121E : 0x6BFFFFFF;
+            CIEMNY = jasny ? 0xFFFFFFFF : 0xFF1A1430;
+            PIG = jasny ? 0xD9FFFFFF : 0x2E1A1F2E; PIG_RAMKA = jasny ? 0x1A000000 : 0x33FFFFFF;
+            DOK_TLO = jasny ? 0x99FFFFFF : 0x1AFFFFFF; DOK_RAMKA = jasny ? 0x1A000000 : 0x24FFFFFF;
+        }
 
-        @Override int tlo() { return 0xFF0D0B1A; }
+        @Override int tlo() { return jasny ? 0xFFEEF0F5 : 0xFF0D0B1A; }
 
         @Override void buduj() {
             tloObraz = new ImageView(g);
             tloObraz.setScaleType(ImageView.ScaleType.FIT_XY);
             Ui.w(e, tloObraz, 0, 0, W, H);
-            View ciem = gradient(g, GradientDrawable.Orientation.TOP_BOTTOM, 0x5905040C, 0xA605040C);
+            View ciem = jasny ? gradient(g, GradientDrawable.Orientation.TOP_BOTTOM, 0x33FFFFFF, 0x8CF4F5F8) : gradient(g, GradientDrawable.Orientation.TOP_BOTTOM, 0x5905040C, 0xA605040C);
             Ui.w(e, ciem, 0, 0, W, H);
 
             tvZeg = t("", 168, TXT, Ui.ZEGAR);
@@ -828,7 +865,7 @@ abstract class StartNowy {
             st.setGravity(Gravity.CENTER_VERTICAL);
             st.addView(sterowanie(64, 76, 18, TXT, CIEMNY, 0));
             LinearLayout prz = Ui.pion(g, 6);
-            pasek = new Widoki.Pasek(g, TXT, 0x2EFFFFFF, TXT);
+            pasek = new Widoki.Pasek(g, TXT, jasny ? 0x24000000 : 0x2EFFFFFF, TXT);
             prz.addView(pasek, Ui.lp(300, 20));
             LinearLayout cz = Ui.poziom(g, 0);
             tvT1 = t("", 16, DIM, Ui.J400); tvT2 = t("", 16, DIM, Ui.J400);
@@ -848,15 +885,16 @@ abstract class StartNowy {
 
             // karta mapy
             FrameLayout karta = Ui.w(e, new FrameLayout(g), W - 36 - 560, 36, 560, 566);
-            karta.setBackground(szklo(0xFF0C111E, 34, 0x24FFFFFF));
+            karta.setBackground(szklo(jasny ? 0xFFEEF0F2 : 0xFF0C111E, 34, jasny ? 0x1F000000 : 0x24FFFFFF));
             Ui.zaokraglij(karta, 34);
-            mapa = new MapaView(g, MapaOffline.GRANAT, akcent, true);
+            mapa = new MapaView(g, jasny ? MapaOffline.JASNA : MapaOffline.GRANAT, akcent, true);
             mapa.auto(0.5f, 0.62f);
             mapa.setOnClickListener(v -> g.otworzNawigacje());
             karta.addView(mapa, new FrameLayout.LayoutParams(Ui.MATCH, Ui.MATCH));
-            karta.addView(gradient(g, GradientDrawable.Orientation.TOP_BOTTOM, 0x73000000, 0x00000000), new FrameLayout.LayoutParams(Ui.MATCH, 170));
+            int mg = jasny ? 0xFFFFFF : 0x000000;
+            karta.addView(gradient(g, GradientDrawable.Orientation.TOP_BOTTOM, 0x73000000 | mg, mg), new FrameLayout.LayoutParams(Ui.MATCH, 170));
             FrameLayout.LayoutParams ld = new FrameLayout.LayoutParams(Ui.MATCH, 170, Gravity.BOTTOM);
-            karta.addView(gradient(g, GradientDrawable.Orientation.BOTTOM_TOP, 0x8C000000, 0x00000000), ld);
+            karta.addView(gradient(g, GradientDrawable.Orientation.BOTTOM_TOP, 0x8C000000 | mg, mg), ld);
             for (int i = 1; i < karta.getChildCount(); i++) karta.getChildAt(i).setClickable(false);
             gps = t("Szukam sygnału GPS…", 18, SUB, Ui.J400);
             gps.setGravity(Gravity.CENTER);
@@ -868,7 +906,7 @@ abstract class StartNowy {
             szukajP = pigulka(22, 0, 22, 0);
             szukajP.setGravity(Gravity.CENTER_VERTICAL);
             szukajP.addView(Ui.ikona(g, R.drawable.ic_nav, TXT, 26));
-            szukajP.addView(t("Dokąd jedziemy?", 22, 0xCCFFFFFF, Ui.J400), Ui.lpM(Ui.WRAP, Ui.WRAP, 14, 0, 0, 0));
+            szukajP.addView(t("Dokąd jedziemy?", 22, jasny ? 0xCC15121E : 0xCCFFFFFF, Ui.J400), Ui.lpM(Ui.WRAP, Ui.WRAP, 14, 0, 0, 0));
             szukajP.setOnClickListener(v -> dokad());
             nacisk(szukajP);
             gora.addView(szukajP, Ui.lp(Ui.MATCH, 70));
@@ -926,7 +964,7 @@ abstract class StartNowy {
                 LinearLayout b = Ui.poziom(g, 12);
                 b.setGravity(Gravity.CENTER);
                 boolean dom = i == 0;
-                b.setBackground(szklo(dom ? TXT : 0x1AFFFFFF, 33, dom ? 0 : 0x24FFFFFF));
+                b.setBackground(szklo(dom ? TXT : DOK_TLO, 33, dom ? 0 : DOK_RAMKA));
                 b.addView(Ui.ikona(g, DOK_IK[i], dom ? CIEMNY : TXT, 26));
                 b.addView(t(DOK[i], 20, dom ? CIEMNY : TXT, dom ? Ui.J500 : Ui.J400));
                 final int nr = i;
@@ -943,7 +981,7 @@ abstract class StartNowy {
         private LinearLayout pigulka(int l, int tp, int r, int b) {
             LinearLayout p = Ui.poziom(g, 0);
             p.setPadding(l, tp, r, b);
-            p.setBackground(szklo(0x2E1A1F2E, 22, 0x33FFFFFF));
+            p.setBackground(szklo(PIG, 22, PIG_RAMKA));
             return p;
         }
 
@@ -975,7 +1013,7 @@ abstract class StartNowy {
             if ((co & ZEGAR) != 0) { tvZeg.setText(godzina()); tvData.setText(data()); }
             if ((co & POGODA) != 0) {
                 ivPog.setImageResource(ikonaPogody());
-                ivPog.setColorFilter(SUB);
+                ivPog.setColorFilter(SUB);   // tu ikona w kolorze liter (oba motywy)
                 Dane.Pogoda p = g.pogoda;
                 int ko = kolorOstrzezenia();
                 tvPog.setText(p == null ? "pobieram pogodę…" : temp() + ", " + (ko != 0 ? zdanie(p.status).toLowerCase(PL) : odczuwalna()));
@@ -987,7 +1025,8 @@ abstract class StartNowy {
                 if (!kl.equals(barwyKlucz)) {
                     barwyKlucz = kl;
                     int[] b = s.jest && !s.zastepcza ? barwy(s.okladka) : null;
-                    zmienObraz(tloObraz, plamy(b != null ? b : barwyZastepcze(g.nocTeraz()), 64, 36, 0xFF0D0B1A));
+                    int[] k = b != null ? b : barwyZastepcze(!jasny);
+                    zmienObraz(tloObraz, plamy(jasny ? pastel(k) : k, 64, 36, jasny ? 0xFFEEF0F5 : 0xFF0D0B1A));
                 }
             }
             if ((co & POSTEP) != 0) pokazPostep(null);
