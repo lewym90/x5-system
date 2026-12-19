@@ -1,0 +1,48 @@
+# Mapa Polski bez internetu dla kafelka mapy w X5 System.
+# Planetiler buduje z OpenStreetMap kafle wektorowe (schemat OpenMapTiles) tylko z poziomu 14 i tylko warstwy, które rysuje X5:
+# woda, lasy, parki, zabudowa, budynki, drogi, tory i nazwy ulic. Wynik: wydanie „mapa-polska” (polska.mbtiles + mapa.json).
+name: Mapa Polski (offline)
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '23 2 3 * *'
+  push:
+    branches: [main]
+    paths: ['narzedzia/mapa/**', '.github/workflows/mapa.yml']
+permissions:
+  contents: write
+concurrency:
+  group: mapa
+  cancel-in-progress: true
+jobs:
+  mapa:
+    runs-on: ubuntu-latest
+    timeout-minutes: 240
+    steps:
+      - uses: actions/checkout@v4
+      - name: Miejsce na dysku
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL /usr/local/share/boost || true
+          df -h / ; free -g ; nproc
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: Planetiler
+        run: curl -sSL -o planetiler.jar https://github.com/onthegomap/planetiler/releases/latest/download/planetiler.jar
+      - name: Mapa Polski
+        run: |
+          java -Xmx10g -jar planetiler.jar --area=poland --download --force \
+            --minzoom=14 --maxzoom=14 --languages= \
+            --only_layers=water,waterway,landcover,landuse,park,transportation,transportation_name,building \
+            --output=polska.mbtiles
+          ls -la polska.mbtiles
+      - name: Opis
+        run: python3 narzedzia/mapa/opis.py polska.mbtiles | tee mapa.json
+      - name: Wydanie
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release view mapa-polska >/dev/null 2>&1 || gh release create mapa-polska --title "Mapa Polski dla X5 System" \
+            --notes "Mapa bez internetu do kafelka mapy na ekranie Start. Pobierasz ją w X5 System: Ustawienia → Nawigacja → Mapa bez internetu. © OpenMapTiles © OpenStreetMap contributors (ODbL)."
+          gh release upload mapa-polska polska.mbtiles mapa.json --clobber
