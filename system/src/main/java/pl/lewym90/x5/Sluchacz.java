@@ -31,6 +31,20 @@ public class Sluchacz extends NotificationListenerService {
     /** Dziennik do diagnostyki (ostatnie 60 powiadomień, bez treści wiadomości – tylko nazwa aplikacji i tytuł). */
     static final ArrayDeque<String> DZIENNIK = new ArrayDeque<>();
 
+    /** Czy „X5 System” jest włączony w dostępie do powiadomień (niezależnie od tego, czy Android już podłączył usługę). */
+    static boolean wlaczony(android.content.Context c) {
+        try {
+            String s = android.provider.Settings.Secure.getString(c.getContentResolver(), "enabled_notification_listeners");
+            return s != null && s.contains(c.getPackageName() + "/");
+        } catch (Throwable e) { return false; }
+    }
+
+    /** Po aktualizacji aplikacji radio potrafi nie podłączyć usługi z powrotem, choć dostęp jest włączony – prosimy o to. */
+    static void przypnij(android.content.Context c) {
+        if (polaczony || !wlaczony(c)) return;
+        try { requestRebind(new android.content.ComponentName(c, Sluchacz.class)); } catch (Throwable ignored) { }
+    }
+
     @Override public void onListenerConnected() {
         polaczony = true;
         try { for (StatusBarNotification s : getActiveNotifications()) przetworz(s, true); } catch (Throwable ignored) { }

@@ -7,9 +7,6 @@ import android.content.SharedPreferences;
 import android.graphics.drawable.GradientDrawable;
 import android.location.Location;
 import android.location.LocationManager;
-import android.media.AudioAttributes;
-import android.media.AudioFocusRequest;
-import android.media.AudioManager;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
@@ -80,8 +77,8 @@ final class Nawigacja {
     private TextToSpeech tts;
     private boolean ttsGotowe = false;
     private int ttsJezyk = -99;
-    private AudioFocusRequest fokus;
-    private boolean maFokus = false;
+    final Glos glos;
+    private String ttsMowi = null;   // numer wypowiedzi, która trwa (do oddania fokusu przy przerwaniu)
 
     // do raportu
     private long tUtworzenia = 0;
@@ -92,6 +89,7 @@ final class Nawigacja {
 
     Nawigacja(Glowna g) {
         this.g = g;
+        glos = new Glos(g);
         warstwa = new Warstwa(g);
         warstwa.setAlpha(0f);
     }
@@ -176,7 +174,8 @@ final class Nawigacja {
     void zniszcz() {
         zniszczWeb();
         if (tts != null) { try { tts.shutdown(); } catch (Throwable ignored) { } tts = null; }
-        zwolnijFokus();
+        koniecMowy(ttsMowi);
+        glos.zatrzymajGracz(false);
     }
 
     /** „Wczytaj od nowa”: kasuje zapamiętaną wersję strony (nie mapy i zdjęcia), żeby od razu wczytać najnowszą. */
@@ -204,6 +203,12 @@ final class Nawigacja {
             }
         }
         if (tak) { odswiezPrzycisk(); pokazPlansze(); }
+        powiedzCzyPod();
+    }
+
+    /** Strona wie, że mapa jest schowana (pod Startem albo X5 w tle): wtedy kamera nie liczy się co klatkę. */
+    void powiedzCzyPod() {
+        if (web != null && gotowa) web.evaluateJavascript("window.__x5&&__x5.pod&&__x5.pod(" + !(widoczna && g.naWierzchu()) + ")", null);
     }
 
     /** Okrągły „X5” w prawym górnym rogu nawigacji – wraca na Start. Można go przeciągnąć (zapamiętuje miejsce). */
@@ -337,14 +342,13 @@ final class Nawigacja {
                 if (!ttsGotowe) return;
                 try {
                     ttsJezyk = tts.setLanguage(new Locale("pl", "PL"));
-                    tts.setAudioAttributes(new AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_ASSISTANCE_NAVIGATION_GUIDANCE)
-                            .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH).build());
+                    tts.setAudioAttributes(Glos.atrybuty());
                 } catch (Throwable ignored) { }
                 tts.setOnUtteranceProgressListener(new UtteranceProgressListener() {
                     @Override public void onStart(String id) { g.h.post(() -> zdarzenieMowy(id, "start")); }
-                    @Override public void onDone(String id) { g.h.post(() -> { zwolnijFokus(); zdarzenieMowy(id, "end"); }); }
-                    @Override public void onError(String id) { g.h.post(() -> { zwolnijFokus(); bledyMowy++; zdarzenieMowy(id, "error"); }); }
-                    @Override public void onStop(String id, boolean przerwane) { g.h.post(Nawigacja.this::zwolnijFokus); }
+                    @Override public void onDone(String id) { g.h.post(() -> { koniecMowy(id); zdarzenieMowy(id, "end"); }); }
+                    @Override public void onError(String id) { g.h.post(() -> { koniecMowy(id); bledyMowy++; zdarzenieMowy(id, "error"); }); }
+                    @Override public void onStop(String id, boolean przerwane) { g.h.post(() -> koniecMowy(id)); }
                 });
             }));
         } catch (Throwable t) { tts = null; }
@@ -354,14 +358,17 @@ final class Nawigacja {
         if (tts == null || !ttsGotowe) { bledyMowy++; zdarzenieMowy(id, "error"); return; }
         mowy++;
         if (!g.naWierzchu()) mowyWTle++;
-        wezFokus();
+        koniecMowy(ttsMowi);          // QUEUE_FLUSH przerywa poprzednią
+        glos.zatrzymajGracz(true);
+        ttsMowi = id;
+        glos.zacznij();
         try {
             tts.setSpeechRate(Math.max(0.5f, Math.min(2f, tempo)));
             tts.setPitch(Math.max(0.5f, Math.min(2f, ton)));
             Bundle b = new Bundle();
             b.putFloat(TextToSpeech.Engine.KEY_PARAM_VOLUME, Math.max(0f, Math.min(1f, glosnosc)));
-            if (tts.speak(t, TextToSpeech.QUEUE_FLUSH, b, id) != TextToSpeech.SUCCESS) { zwolnijFokus(); bledyMowy++; zdarzenieMowy(id, "error"); }
-        } catch (Throwable e) { zwolnijFokus(); bledyMowy++; zdarzenieMowy(id, "error"); }
+            if (tts.speak(t, TextToSpeech.QUEUE_FLUSH, b, id) != TextToSpeech.SUCCESS) { koniecMowy(id); bledyMowy++; zdarzenieMowy(id, "error"); }
+        } catch (Throwable e) { koniecMowy(id); bledyMowy++; zdarzenieMowy(id, "error"); }
     }
 
     private void zdarzenieMowy(String id, String typ) {
@@ -371,22 +378,30 @@ final class Nawigacja {
         web.evaluateJavascript("window.__x5&&__x5.ttsEv('" + nr + "','" + typ + "')", null);
     }
 
-    /** Muzyka ścisza się na czas wskazówki (i wraca), zamiast się zatrzymywać. */
-    private void wezFokus() {
-        if (maFokus || Build.VERSION.SDK_INT < 26) return;
-        try {
-            AudioManager am = (AudioManager) g.getSystemService(Context.AUDIO_SERVICE);
-            if (fokus == null) fokus = new AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN_TRANSIENT_MAY_DUCK)
-                    .setAudioAttributes(new AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_ASSISTANCE_NAVIGATION_GUIDANCE)
-                            .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH).build()).build();
-            maFokus = am.requestAudioFocus(fokus) == AudioManager.AUDIOFOCUS_REQUEST_GRANTED;
-        } catch (Throwable ignored) { }
+    /** Koniec wypowiedzi głosu telefonu: oddaje fokus tylko raz na wypowiedź. */
+    private void koniecMowy(String id) {
+        if (id == null || !id.equals(ttsMowi)) return;
+        ttsMowi = null;
+        glos.skoncz();
     }
 
-    private void zwolnijFokus() {
-        if (!maFokus || fokus == null || Build.VERSION.SDK_INT < 26) return;
-        try { ((AudioManager) g.getSystemService(Context.AUDIO_SERVICE)).abandonAudioFocusRequest(fokus); } catch (Throwable ignored) { }
-        maFokus = false;
+    /** Nagranie Marka albo Zofii (albo sygnał) ze strony: gra Android, nie WebView. */
+    private void grajNagranie(String id, String dane) {
+        if (tts != null && ttsMowi != null) { try { tts.stop(); } catch (Throwable ignored) { } koniecMowy(ttsMowi); }
+        mowy++;
+        if (!g.naWierzchu()) mowyWTle++;
+        final String nr = id.replaceAll("[^A-Za-z0-9]", "");
+        if (web != null) web.evaluateJavascript("window.__x5&&__x5.grajEv&&__x5.grajEv('" + nr + "','start')", null);
+        glos.graj(nr, dane, ok -> {
+            if (!ok) bledyMowy++;
+            if (web != null) web.evaluateJavascript("window.__x5&&__x5.grajEv&&__x5.grajEv('" + nr + "','" + (ok ? "end" : "error") + "')", null);
+        });
+    }
+
+    /** Próbka z ustawień: jeden komunikat głosem telefonu, tak jak w czasie jazdy. */
+    void probka() {
+        ttsStart();
+        g.h.postDelayed(() -> mowTeraz("9999", "Za trzysta metrów skręć w prawo w ulicę Nadbystrzycką.", 1f, 1f, 1f), tts != null && ttsGotowe ? 0 : 1500);
     }
 
     // ================================================================== most: strona → X5 System
@@ -397,6 +412,7 @@ final class Nawigacja {
                 msGotowa = SystemClock.elapsedRealtime() - tUtworzenia;
                 g.dopiszDiag("NAWIGACJA: gotowa po " + msGotowa + " ms (most " + wersja + ")");
                 pokazPlansze();
+                powiedzCzyPod();
                 if (ostatnia != null) pozycja(ostatnia);
                 List<Runnable> r = new ArrayList<>(poGotowosci);
                 poGotowosci.clear();
@@ -438,7 +454,12 @@ final class Nawigacja {
         }
 
         @JavascriptInterface public void ucisz() {
-            g.h.post(() -> { if (tts != null) try { tts.stop(); } catch (Throwable ignored) { } zwolnijFokus(); });
+            g.h.post(() -> { if (tts != null) try { tts.stop(); } catch (Throwable ignored) { } koniecMowy(ttsMowi); glos.zatrzymajGracz(false); });
+        }
+
+        @JavascriptInterface public void graj(String id, String dane) {
+            if (id == null || dane == null) return;
+            g.h.post(() -> grajNagranie(id, dane));
         }
 
         @JavascriptInterface public void klatki(int fps, int maks, boolean ukryta) {
@@ -479,6 +500,7 @@ final class Nawigacja {
         s.append("Głos telefonu: ").append(tts == null ? "brak" : ttsGotowe ? "gotowy" : "nie wystartował").append(", polski: ")
                 .append(ttsJezyk == -99 ? "?" : ttsJezyk >= 0 ? "jest" : ttsJezyk == TextToSpeech.LANG_MISSING_DATA ? "brak danych" : "brak").append(", wypowiedzi ")
                 .append(mowy).append(" (w tle ").append(mowyWTle).append("), błędy ").append(bledyMowy).append('\n');
+        s.append(glos.opis());
         s.append("Płynność mapy: na wierzchu ").append(klatkiNa).append("; pod Startem ").append(klatkiPod).append("; X5 w tle ").append(klatkiTlo).append('\n');
         synchronized (konsola) { if (!konsola.isEmpty()) { s.append("Błędy strony:\n"); for (String x : konsola) s.append("   ").append(x).append('\n'); } }
         return s.toString();

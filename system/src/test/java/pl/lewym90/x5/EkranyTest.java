@@ -42,11 +42,14 @@ public class EkranyTest {
     }
 
     static final int[] SPRAWDZONE = { 0 };
-    static void szukajUcietych(View v, StringBuilder u) {
+    static void szukajUcietych(View v, StringBuilder u) { szukajUcietych(v, u, false); }
+    /** przewijany = tekst w przewijanym panelu (ScrollView dłuższy od okna) – poza widokiem jest, bo da się do niego przewinąć. */
+    static void szukajUcietych(View v, StringBuilder u, boolean przewijany) {
         if (v.getVisibility() != View.VISIBLE || v.getAlpha() == 0f) return;
         if (v instanceof android.view.ViewGroup) {
             android.view.ViewGroup g = (android.view.ViewGroup) v;
-            for (int i = 0; i < g.getChildCount(); i++) szukajUcietych(g.getChildAt(i), u);
+            boolean p = przewijany || (v instanceof android.widget.ScrollView && g.getChildCount() > 0 && g.getChildAt(0).getHeight() > v.getHeight());
+            for (int i = 0; i < g.getChildCount(); i++) szukajUcietych(g.getChildAt(i), u, p);
         } else if (v instanceof android.widget.TextView) {
             android.widget.TextView t = (android.widget.TextView) v;
             android.text.Layout l = t.getLayout();
@@ -61,7 +64,19 @@ public class EkranyTest {
             android.graphics.Rect r = new android.graphics.Rect();
             boolean widac = v.getGlobalVisibleRect(r);
             boolean schowany = !widac || (long) r.width() * r.height() < (long) v.getWidth() * v.getHeight() * 9 / 10;
+            if (przewijany) { poza = false; schowany = false; }
             if (uciety || poza || zaWaski || schowany) u.append(uciety ? "  UCIĘTY  " : poza ? "  POZA EKRANEM  " : zaWaski ? "  ZA WĄSKI  " : "  ZASŁONIĘTY/PRZYCIĘTY  ").append('"').append(tx).append("\" ").append(v.getWidth()).append("px @").append(xy[0]).append(',').append(xy[1]).append('\n');
+        }
+    }
+
+    /** Przewija pierwszy przewijany panel na dół (do zrzutu dolnej części Ustawień). */
+    static void przewin(Glowna a) {
+        java.util.ArrayDeque<View> q = new java.util.ArrayDeque<>();
+        q.add(a.getWindow().getDecorView());
+        while (!q.isEmpty()) {
+            View v = q.poll();
+            if (v instanceof android.widget.ScrollView) { ((android.widget.ScrollView) v).fullScroll(View.FOCUS_DOWN); ShadowLooper.idleMainLooper(); return; }
+            if (v instanceof android.view.ViewGroup) for (int i = 0; i < ((android.view.ViewGroup) v).getChildCount(); i++) q.add(((android.view.ViewGroup) v).getChildAt(i));
         }
     }
 
@@ -170,6 +185,7 @@ public class EkranyTest {
         a.getSharedPreferences("x5", 0).edit().putString("tryb", "auto").commit();
         Sluchacz.nawigacja = null;
         ustaw(a, "sekcja", "nawigacja"); wywolaj(a, "pokaz", "ustawienia"); ShadowLooper.idleMainLooper(); zapisz(a, "ustawienia-nawigacja");
+        przewin(a); zapisz(a, "ustawienia-nawigacja-dol");
 
         // muzyka gra: długi tytuł i wykonawca mają być widoczne w całości
         try {
@@ -233,6 +249,52 @@ public class EkranyTest {
                 zapisz(a, "start-mapa-offline-" + tr);           // pierwsze rysowanie zamawia kafle
                 Thread.sleep(2500); ShadowLooper.idleMainLooper();
                 zapisz(a, "start-mapa-offline-" + tr);
+            }
+            // podgląd do projektów wyglądu: sama mapa w kilku rozmiarach (tylko gdy jest /tmp/trasa-makieta.json)
+            java.io.File tm = new java.io.File("/tmp/trasa-makieta.json");
+            if (tm.exists()) {
+                java.io.File wieksza = new java.io.File("/tmp/mapa/makieta.mbtiles");   // 7×7 kafli wokół Lublina (wycinek mapy Polski)
+                if (wieksza.exists()) { java.nio.file.Files.copy(wieksza.toPath(), mp.toPath(), java.nio.file.StandardCopyOption.REPLACE_EXISTING); MapaOffline.odswiez(); }
+                org.json.JSONObject jo = new org.json.JSONObject(new String(java.nio.file.Files.readAllBytes(tm.toPath()), "UTF-8"));
+                org.json.JSONArray ja = jo.getJSONArray("trasa");
+                double[] trm = new double[ja.length()];
+                for (int i = 0; i < trm.length; i++) trm[i] = ja.getDouble(i);
+                MapaView.trasa(trm);
+                org.json.JSONArray car = jo.getJSONArray("car");
+                int[][] rozm = { { 1520, 720 }, { 560, 440 }, { 480, 470 } };
+                for (boolean ciem : new boolean[] { true }) for (int[] wh : rozm) {
+                    MapaView mv = new MapaView(a, ciem, 0xFFFF9A3C);
+                    mv.measure(View.MeasureSpec.makeMeasureSpec(wh[0], View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(wh[1], View.MeasureSpec.EXACTLY));
+                    mv.layout(0, 0, wh[0], wh[1]);
+                    mv.pozycja(car.getDouble(1), car.getDouble(0), (float) jo.getDouble("kurs"));
+                    mv.bezAnimacji();
+                    Bitmap bm = Bitmap.createBitmap(wh[0], wh[1], Bitmap.Config.ARGB_8888);
+                    mv.draw(new android.graphics.Canvas(bm));
+                    for (int i = 0; i < 4; i++) { Thread.sleep(2500); ShadowLooper.idleMainLooper(); mv.draw(new android.graphics.Canvas(bm)); }
+                    try (FileOutputStream o = new FileOutputStream("build/ekrany/makieta-mapa-" + (ciem ? "c-" : "j-") + wh[0] + "x" + wh[1] + ".png")) { bm.compress(Bitmap.CompressFormat.PNG, 100, o); }
+                }
+                MapaView.trasa(null);
+                if (wieksza.exists()) {
+                    try (java.io.InputStream in = getClass().getResourceAsStream("/mapa-test.mbtiles"); java.io.FileOutputStream out = new java.io.FileOutputStream(mp)) {
+                        byte[] buf = new byte[8192]; for (int n2; (n2 = in.read(buf)) > 0; ) out.write(buf, 0, n2);
+                    }
+                    MapaOffline.odswiez();
+                }
+            }
+            // 1.5: mapa obraca się w kierunku jazdy (jedzie na południowy wschód i na zachód), napisy zawsze czytelne
+            for (int kurs : new int[] { 135, 250 }) {
+                a.getSharedPreferences("x5", 0).edit().putString("tryb", "ciemny").commit();
+                android.location.Location lk = new android.location.Location("gps");
+                lk.setLatitude(51.2465); lk.setLongitude(22.5684); lk.setSpeed(12); lk.setBearing(kurs); lk.setTime(System.currentTimeMillis());
+                wywolaj(a, "pokaz", "start"); ShadowLooper.idleMainLooper();
+                wywolaj(a, "nowaPozycja", lk);
+                java.lang.reflect.Field fm = Glowna.class.getDeclaredField("mapa"); fm.setAccessible(true);
+                MapaView mv = (MapaView) fm.get(a);
+                mv.bezAnimacji(); ShadowLooper.idleMainLooper();
+                zapisz(a, "start-mapa-obrot-" + kurs);
+                Thread.sleep(2500); ShadowLooper.idleMainLooper(); mv.bezAnimacji(); ShadowLooper.idleMainLooper();
+                Thread.sleep(800); ShadowLooper.idleMainLooper();
+                zapisz(a, "start-mapa-obrot-" + kurs);
             }
             a.getSharedPreferences("x5", 0).edit().putString("tryb", "ciemny").commit();
             ustaw(a, "sekcja", "nawigacja"); wywolaj(a, "pokaz", "ustawienia"); ShadowLooper.idleMainLooper(); zapisz(a, "ustawienia-mapa-offline");

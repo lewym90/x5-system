@@ -11,37 +11,8 @@ import android.view.View;
 
 import java.util.Random;
 
-/** Małe rysowane widoki: kompas, pasek postępu utworu, żywe niebo. */
+/** Małe rysowane widoki: pasek postępu utworu, żywe niebo, strzałki manewrów. */
 final class Widoki {
-
-    static final class Kompas extends View {
-        private final Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
-        private final int akcent, tlo, txt, dim;
-        private float kurs = 0;
-        Kompas(Context c, int akcent, int tlo, int txt, int dim) { super(c); this.akcent = akcent; this.tlo = tlo; this.txt = txt; this.dim = dim; }
-        void kurs(float k) { if (Math.abs(k - kurs) > 2) { kurs = k; invalidate(); } }
-        @Override protected void onDraw(Canvas c) {
-            float w = getWidth(), r = w / 2f;
-            p.setStyle(Paint.Style.FILL); p.setColor(tlo); c.drawCircle(r, r, r - 1, p);
-            p.setStyle(Paint.Style.STROKE); p.setStrokeWidth(1.6f); p.setColor((akcent & 0xFFFFFF) | 0xB3000000); c.drawCircle(r, r, r - 1.5f, p);
-            p.setStyle(Paint.Style.FILL); p.setTextAlign(Paint.Align.CENTER); p.setTypeface(Ui.J500);
-            p.setTextSize(w * 0.17f); p.setColor(akcent); c.drawText("N", r, w * 0.27f, p);
-            p.setTextSize(w * 0.16f); p.setColor(txt); c.drawText(kierunek(kurs), r, w * 0.9f, p);
-            c.save(); c.rotate(kurs, r, r);
-            Path ig = new Path();
-            ig.moveTo(r, r - w * 0.3f); ig.lineTo(r + w * 0.07f, r); ig.lineTo(r - w * 0.07f, r); ig.close();
-            p.setColor(akcent); c.drawPath(ig, p);
-            Path dol = new Path();
-            dol.moveTo(r, r + w * 0.22f); dol.lineTo(r + w * 0.06f, r); dol.lineTo(r - w * 0.06f, r); dol.close();
-            p.setColor(dim); c.drawPath(dol, p);
-            c.restore();
-            p.setColor(txt); c.drawCircle(r, r, w * 0.04f, p);
-        }
-        static String kierunek(float k) {
-            String[] n = { "N", "NE", "E", "SE", "S", "SW", "W", "NW" };
-            return n[(int) Math.round(((k % 360) + 360) % 360 / 45.0) % 8];
-        }
-    }
 
     static final class Pasek extends View {
         private final Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);

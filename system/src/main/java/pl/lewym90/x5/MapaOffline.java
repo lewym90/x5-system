@@ -30,7 +30,7 @@ final class MapaOffline {
     private static SQLiteDatabase db;
     private static String otwarta;
     private static long sprawdzono = 0;
-    private static final LruCache<String, Bitmap> RYSUNKI = new LruCache<>(6);
+    private static final LruCache<String, Bitmap> KAFLE16 = new LruCache<>(96);   // 96 × 256 KB = 24 MB
     /** Kafle narysowane z mapy w radiu (MapaView rysuje je bez filtra przyciemniającego, który dostają kafle Esri). */
     private static final java.util.Set<Bitmap> NASZE = java.util.Collections.synchronizedSet(java.util.Collections.newSetFromMap(new java.util.WeakHashMap<>()));
     static boolean nasz(Bitmap b) { return NASZE.contains(b); }
@@ -69,7 +69,7 @@ final class MapaOffline {
     static synchronized void zamknij() {
         if (db != null) try { db.close(); } catch (Throwable ignored) { }
         db = null; otwarta = null;
-        RYSUNKI.evictAll();
+        KAFLE16.evictAll();
     }
 
     /** Liczba kafli i opis z pliku – do Ustawień. */
@@ -89,26 +89,33 @@ final class MapaOffline {
         } catch (Throwable e) { return null; }
     }
 
-    /** Kafel 256×256 poziomu 16 (jak w MapaView). null = poza mapą (np. za granicą) – wtedy MapaView bierze mapę z internetu. */
+    /** Kafel 256×256 poziomu 16 (jak w MapaView). null = poza mapą (np. za granicą) – wtedy MapaView bierze mapę z internetu.
+     *  Jeden kafel 14 rysuje się raz i od razu tnie na 16 kafli 16 – mapa obrócona w kierunku jazdy potrzebuje ich więcej naraz. */
     static Bitmap kafel16(Context c, boolean ciemny, int x16, int y16) {
         if (!jest(c)) return null;
+        String k16 = (ciemny ? "c" : "j") + x16 + "/" + y16;
+        Bitmap b = KAFLE16.get(k16);
+        if (b != null) return b;
         int x14 = x16 >> 2, y14 = y16 >> 2;
-        String k = (ciemny ? "c" : "j") + x14 + "/" + y14;
-        Bitmap duzy = RYSUNKI.get(k);
-        if (duzy == null) {
-            synchronized (MapaOffline.class) {
-                duzy = RYSUNKI.get(k);
-                if (duzy == null) {
-                    byte[] d = surowy14(x14, y14);
-                    if (d == null) return null;
-                    try { duzy = rysuj(Mvt.czytaj(d), ciemny); } catch (Throwable e) { return null; }
-                    RYSUNKI.put(k, duzy);
-                }
+        synchronized (MapaOffline.class) {
+            b = KAFLE16.get(k16);
+            if (b != null) return b;
+            byte[] d = surowy14(x14, y14);
+            if (d == null) return null;
+            Bitmap duzy;
+            try {
+                List<Mvt.Cecha> cechy = Mvt.czytaj(d);
+                duzy = rysujBezNapisow(cechy, ciemny);
+                if (NAPISY.get(x14 + "/" + y14) == null) NAPISY.put(x14 + "/" + y14, napisy(cechy));
+            } catch (Throwable e) { return null; }
+            for (int i = 0; i < 4; i++) for (int j = 0; j < 4; j++) {
+                Bitmap t = Bitmap.createBitmap(duzy, i * 256, j * 256, 256, 256);
+                NASZE.add(t);
+                KAFLE16.put((ciemny ? "c" : "j") + ((x14 << 2) + i) + "/" + ((y14 << 2) + j), t);
             }
+            duzy.recycle();
+            return KAFLE16.get(k16);
         }
-        Bitmap b = Bitmap.createBitmap(duzy, (x16 & 3) * 256, (y16 & 3) * 256, 256, 256);
-        NASZE.add(b);
-        return b;
     }
 
     // ================================================================== rysowanie (styl jak szara mapa Esri „Canvas”)
@@ -165,7 +172,15 @@ final class MapaOffline {
         }
     }
 
+    /** Kafel z napisami w środku (podgląd w testach). Mapa na Starcie rysuje napisy osobno – zawsze w poziomie, gdy mapa się obraca. */
     static Bitmap rysuj(List<Mvt.Cecha> cechy, boolean ciemny) {
+        Bitmap b = rysujBezNapisow(cechy, ciemny);
+        Canvas c = new Canvas(b);
+        rysujNapisy(c, napisy(cechy), 0, 0, ciemny, 0);
+        return b;
+    }
+
+    static Bitmap rysujBezNapisow(List<Mvt.Cecha> cechy, boolean ciemny) {
         Styl s = new Styl(ciemny);
         Bitmap b = Bitmap.createBitmap(ROZM, ROZM, Bitmap.Config.ARGB_8888);   // RGB_565 barwiło jasne szarości na różowo
         Canvas c = new Canvas(b);
@@ -262,21 +277,87 @@ final class MapaOffline {
                 c.drawPath(x.sciezka(ROZM), l);
             }
         }
-        napisy(c, cechy, s);
         return b;
     }
 
+    // ================================================================== nazwy ulic
+    /** Nazwa ulicy położona wzdłuż drogi: punkty w pikselach kafla 14 (1024×1024 = cztery kafle 16 po 256). */
+    static final class Napis {
+        final String txt; final float rozm; final float[] xs, ys;
+        Path wprzod, wstecz;
+        Napis(String txt, float rozm, float[] xs, float[] ys) { this.txt = txt; this.rozm = rozm; this.xs = xs; this.ys = ys; }
+        Path sciezka(boolean odwrocona) {
+            Path p = odwrocona ? wstecz : wprzod;
+            if (p != null) return p;
+            p = new Path();
+            int k = xs.length - 1;
+            for (int i = 0; i <= k; i++) { int j = odwrocona ? k - i : i; if (i == 0) p.moveTo(xs[j], ys[j]); else p.lineTo(xs[j], ys[j]); }
+            if (odwrocona) wstecz = p; else wprzod = p;
+            return p;
+        }
+    }
+
+    private static final LruCache<String, List<Napis>> NAPISY = new LruCache<>(32);
+
+    /** Nazwy ulic kafla 14 (x, y), jeśli już policzone; null = jeszcze nie (policz je przez napisy14(...) w tle). */
+    static List<Napis> napisyGotowe(int x14, int y14) { return NAPISY.get(x14 + "/" + y14); }
+
+    /** Liczy nazwy ulic kafla 14 (wolne – tylko poza wątkiem ekranu). Pusta lista = brak napisów albo poza mapą. */
+    static List<Napis> napisy14(Context c, int x14, int y14) {
+        String k = x14 + "/" + y14;
+        List<Napis> l = NAPISY.get(k);
+        if (l != null) return l;
+        if (!jest(c)) return null;
+        byte[] d = surowy14(x14, y14);
+        try { l = d == null ? new ArrayList<>() : napisy(Mvt.czytaj(d)); } catch (Throwable e) { l = new ArrayList<>(); }
+        NAPISY.put(k, l);
+        return l;
+    }
+
+    private static final Paint[] PN = new Paint[4];   // [ciemny napis, ciemna obwódka, jasny napis, jasna obwódka]
+
+    /**
+     * Rysuje nazwy ulic kafla, którego lewy górny róg leży w (ox, oy). obrot = o ile stopni obrócono płótno (canvas.rotate):
+     * napis, który po obrocie czytałby się do góry nogami, idzie w drugą stronę linii – zawsze od lewej do prawej.
+     */
+    static void rysujNapisy(Canvas c, List<Napis> l, float ox, float oy, boolean ciemny, float obrot) {
+        if (l == null || l.isEmpty()) return;
+        int i0 = ciemny ? 0 : 2;
+        if (PN[i0] == null) {
+            Styl s = new Styl(ciemny);
+            Paint t = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.SUBPIXEL_TEXT_FLAG);
+            t.setTypeface(Ui.J500 != null ? Ui.J500 : android.graphics.Typeface.DEFAULT); t.setColor(s.napis); t.setLetterSpacing(0.06f);
+            Paint o = new Paint(t);
+            o.setStyle(Paint.Style.STROKE); o.setStrokeWidth(3.2f); o.setStrokeJoin(Paint.Join.ROUND); o.setColor(s.poswiata);
+            PN[i0] = t; PN[i0 + 1] = o;
+        }
+        Paint t = PN[i0], o = PN[i0 + 1];
+        double a = Math.toRadians(obrot), cs = Math.cos(a), sn = Math.sin(a);
+        c.save();
+        c.translate(ox, oy);
+        for (Napis n : l) {
+            int k = n.xs.length - 1;
+            double dx = n.xs[k] - n.xs[0], dy = n.ys[k] - n.ys[0];
+            boolean odwroc = dx * cs - dy * sn < 0;
+            Path p = n.sciezka(odwroc);
+            t.setTextSize(n.rozm); o.setTextSize(n.rozm);
+            c.drawTextOnPath(n.txt, p, 0, n.rozm * 0.36f, o);
+            c.drawTextOnPath(n.txt, p, 0, n.rozm * 0.36f, t);
+        }
+        c.restore();
+    }
+
     /** Nazwy ulic wzdłuż dróg (jak na mapie Esri): wielkie litery, z obwódką, bez nachodzenia na siebie i bez ucinania na brzegu. */
-    private static void napisy(Canvas c, List<Mvt.Cecha> cechy, Styl s) {
+    static List<Napis> napisy(List<Mvt.Cecha> cechy) {
+        List<Napis> wynik = new ArrayList<>();
         List<Mvt.Cecha> n = new ArrayList<>();
         for (Mvt.Cecha x : cechy) if (x.typ == 2 && x.warstwa.equals("transportation_name") && !(x.nazwa.isEmpty() && x.ref.isEmpty())) n.add(x);
-        if (n.isEmpty()) return;
+        if (n.isEmpty()) return wynik;
         java.util.Collections.sort(n, (a, z) -> Integer.compare(ranga(z.klasa), ranga(a.klasa)));
         android.graphics.Typeface tf = Ui.J500 != null ? Ui.J500 : android.graphics.Typeface.DEFAULT;
         Paint t = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.SUBPIXEL_TEXT_FLAG);
-        t.setTypeface(tf); t.setColor(s.napis);
+        t.setTypeface(tf);
         Paint o = new Paint(t);
-        o.setStyle(Paint.Style.STROKE); o.setStrokeWidth(3.2f); o.setStrokeJoin(Paint.Join.ROUND); o.setColor(s.poswiata);
         List<android.graphics.RectF> zajete = new ArrayList<>();
         java.util.Locale pl = new java.util.Locale("pl", "PL");
         float[] poz = new float[2];
@@ -309,23 +390,17 @@ final class MapaOffline {
                 if (d > Math.toRadians(28)) krety = true;
             }
             if (krety) continue;
-            boolean odwroc = xs[k] < xs[0];
-            Path lp = new Path();
             android.graphics.RectF ram = new android.graphics.RectF(xs[0], ys[0], xs[0], ys[0]);
-            for (int i = 0; i <= k; i++) {
-                int j = odwroc ? k - i : i;
-                if (i == 0) lp.moveTo(xs[j], ys[j]); else lp.lineTo(xs[j], ys[j]);
-                ram.union(xs[j], ys[j]);
-            }
+            for (int i = 0; i <= k; i++) ram.union(xs[i], ys[i]);
             ram.inset(-rozm, -rozm);
             if (ram.left < 4 || ram.top < 4 || ram.right > ROZM - 4 || ram.bottom > ROZM - 4) continue;   // brzeg kafla – napis by się uciął
             boolean koliduje = false;
             for (android.graphics.RectF z : zajete) if (android.graphics.RectF.intersects(z, ram)) { koliduje = true; break; }
             if (koliduje) continue;
             zajete.add(ram);
-            c.drawTextOnPath(txt, lp, 0, rozm * 0.36f, o);
-            c.drawTextOnPath(txt, lp, 0, rozm * 0.36f, t);
+            wynik.add(new Napis(txt, rozm, xs, ys));
         }
+        return wynik;
     }
 
     // ================================================================== kafle wektorowe (Mapbox Vector Tile, protobuf)

@@ -20,16 +20,17 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
 /**
- * Lekka mapa z kafelków Esri (szara mapa „Canvas”, dane m.in. OpenStreetMap), północ u góry, strzałka w kolorze motywu.
+ * Lekka mapa na kafelku Startu: mapa Polski z radia (bez internetu) albo kafle Esri (szara mapa „Canvas”).
+ * Od 1.5 obraca się w kierunku jazdy – to, co przed autem, jest zawsze u góry, a strzałka auta patrzy w górę.
+ * Obrót i przesuw są płynne (między pozycjami z GPS mapa jedzie sama), a nazwy ulic zawsze czyta się od lewej do prawej.
  * Kafelki trzymane w pamięci i na dysku, więc po pierwszej jeździe okolica działa bez internetu.
- * (Do wersji 1.1 były kafelki CARTO – od grudnia 2026 wymagają klucza i pokazywały „API KEY REQUIRED”.)
  */
 final class MapaView extends View {
     /** Podpis źródła mapy do rogu kafelka. */
     static String zrodlo(Context c) { return MapaOffline.jest(c) ? "© OpenMapTiles © OpenStreetMap" : "Esri, HERE, Garmin, © OpenStreetMap"; }
 
     private static final int Z = 16, T = 256;
-    private static final LruCache<String, Bitmap> PAMIEC = new LruCache<>(48);
+    private static final LruCache<String, Bitmap> PAMIEC = new LruCache<>(72);
     private static final ExecutorService POBIERANIE = Executors.newFixedThreadPool(2);
     private static final Set<String> W_TOKU = new HashSet<>();
     private static final java.util.Map<String, Long> BLAD = new java.util.HashMap<>();
@@ -45,6 +46,11 @@ final class MapaView extends View {
     private final int akcent;
     private double lat = Double.NaN, lon;
     private float kurs = 0;
+    // płynność: pokazywane położenie (piksele świata przy Z) i obrót mapy, doganiające GPS
+    private double wx = Double.NaN, wy, odX, odY, doX, doY;
+    private long tOd = 0, tDo = 1000, tKlatka = 0;
+    private float obrot = Float.NaN;          // kierunek mapy w stopniach (0 = północ u góry)
+    private final android.graphics.RectF prost = new android.graphics.RectF();
     private final Paint linia = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Path droga = new Path();
 
@@ -89,10 +95,23 @@ final class MapaView extends View {
 
     void pozycja(double la, double lo, float kurs) {
         boolean pierwsza = Double.isNaN(lat);
+        boolean nowa = pierwsza || la != lat || lo != lon;
         this.lat = la; this.lon = lo;
         if (!Float.isNaN(kurs)) this.kurs = kurs;
+        if (nowa) {
+            double nx = tx(lo, Z) * T, ny = ty(la, Z) * T;
+            long t = android.os.SystemClock.uptimeMillis();
+            if (Double.isNaN(wx) || Math.hypot(nx - wx, ny - wy) > 600) { wx = nx; wy = ny; odX = doX = nx; odY = doY = ny; tOd = t; tDo = 1; }
+            else { odX = wx; odY = wy; doX = nx; doY = ny; tDo = Math.max(250, Math.min(1500, t - tOd)); tOd = t; }   // jedzie od tego, co widać, do nowej pozycji w czasie między pozycjami
+        }
+        if (Float.isNaN(obrot)) obrot = this.kurs;
         if (pierwsza || isShown()) invalidate();
     }
+
+    /** Do testów i zrzutów: od razu pokaż docelowe położenie i kierunek. */
+    void bezAnimacji() { if (!Double.isNaN(doX)) { wx = doX; wy = doY; tDo = 1; } obrot = kurs; invalidate(); }
+
+    private static float roznica(float a, float b) { float d = (b - a) % 360; if (d > 180) d -= 360; if (d < -180) d += 360; return d; }
 
     private static double tx(double lon, int z) { return (lon + 180) / 360 * (1 << z); }
     private static double ty(double lat, int z) {
@@ -104,38 +123,81 @@ final class MapaView extends View {
         int w = getWidth(), hh = getHeight();
         c.drawRect(0, 0, w, hh, tlo);
         if (Double.isNaN(lat)) return;
-        double fx = tx(lon, Z), fy = ty(lat, Z);
-        float sx = w / 2f, sy = hh * 0.58f;                 // pozycja auta na ekranie
-        int x0 = (int) Math.floor(fx - sx / T) - 0, x1 = (int) Math.floor(fx + (w - sx) / T);
-        int y0 = (int) Math.floor(fy - sy / T), y1 = (int) Math.floor(fy + (hh - sy) / T);
+        // 1. płynny przesuw i obrót
+        long t = android.os.SystemClock.uptimeMillis();
+        float k = tDo <= 1 ? 1f : Math.min(1f, (t - tOd) / (float) tDo);
+        wx = odX + (doX - odX) * k; wy = odY + (doY - odY) * k;
+        float dt = tKlatka == 0 ? 0.016f : Math.min(0.2f, (t - tKlatka) / 1000f);
+        tKlatka = t;
+        float d = roznica(obrot, kurs);
+        obrot = Math.abs(d) < 0.3f ? kurs : obrot + d * (1f - (float) Math.exp(-dt / 0.45f));   // obrót dogania kierunek jazdy w ~1 s
+        boolean ruch = k < 1f || obrot != kurs;
+        // 2. mapa obrócona wokół auta; auto niżej, żeby było widać więcej drogi przed nim
+        float sx = w / 2f, sy = hh * 0.70f;
+        double ox = wx - sx, oy = wy - sy;            // świat → ekran (przed obrotem)
+        float r = (float) Math.hypot(Math.max(sx, w - sx), Math.max(sy, hh - sy)) + 2;
+        c.save();
+        c.rotate(-obrot, sx, sy);
+        int x0 = (int) Math.floor((wx - r) / T), x1 = (int) Math.floor((wx + r) / T);
+        int y0 = (int) Math.floor((wy - r) / T), y1 = (int) Math.floor((wy + r) / T);
         for (int x = x0; x <= x1; x++) for (int y = y0; y <= y1; y++) {
+            float px = (float) (x * T - ox), py = (float) (y * T - oy);
+            if (!wKole(px + T / 2f - sx, py + T / 2f - sy, r + T * 0.71f)) continue;
             Bitmap b = kafel(x, y);
             if (b == null) continue;
-            float px = (float) (sx + (x - fx) * T), py = (float) (sy + (y - fy) * T);
+            prost.set(px, py, px + T, py + T);
             // kafle z mapy w radiu mają już kolory motywu; kafle Esri przyciemniamy filtrem
-            c.drawBitmap(b, null, new android.graphics.RectF(px, py, px + T, py + T), MapaOffline.nasz(b) ? pOff : p);
+            c.drawBitmap(b, null, prost, MapaOffline.nasz(b) ? pOff : p);
         }
-        rysujTrase(c, fx * T - sx, fy * T - sy, w, hh);
+        // nazwy ulic (tylko mapa z radia) – nad kaflami, zawsze czytelne
+        if (MapaOffline.jest(getContext())) {
+            for (int x = x0 >> 2; x <= x1 >> 2; x++) for (int y = y0 >> 2; y <= y1 >> 2; y++) {
+                float px = (float) (x * 4 * T - ox), py = (float) (y * 4 * T - oy);
+                if (!wKole(px + 2 * T - sx, py + 2 * T - sy, r + T * 2.9f)) continue;
+                java.util.List<MapaOffline.Napis> l = MapaOffline.napisyGotowe(x, y);
+                if (l == null) { napisyWTle(x, y); continue; }
+                MapaOffline.rysujNapisy(c, l, px, py, ciemny, -obrot);
+            }
+        }
+        rysujTrase(c, ox, oy, sx, sy, r);
+        c.restore();
+        // 3. auto: strzałka zawsze w górę (mapa kręci się pod nią)
         c.save();
         c.translate(sx, sy);
-        c.rotate(kurs);
+        c.rotate(roznica(obrot, kurs));
         strz.setColor(ciemny ? Color.BLACK : Color.WHITE);
         strz.setStyle(Paint.Style.STROKE); strz.setStrokeWidth(6); strz.setStrokeJoin(Paint.Join.ROUND);
         c.drawPath(strzalka, strz);
         strz.setStyle(Paint.Style.FILL); strz.setColor(akcent);
         c.drawPath(strzalka, strz);
         c.restore();
+        if (ruch && isShown()) postInvalidateDelayed(33);   // ~30 klatek na sekundę, tylko gdy mapa się przesuwa albo obraca
     }
 
-    private void rysujTrase(Canvas c, double ox, double oy, int w, int hh) {
+    private static boolean wKole(float dx, float dy, float r) { return dx * dx + dy * dy <= r * r; }
+
+    private static final Set<String> NAPISY_W_TOKU = new HashSet<>();
+    private void napisyWTle(int x14, int y14) {
+        final String k = x14 + "/" + y14;
+        synchronized (NAPISY_W_TOKU) { if (!NAPISY_W_TOKU.add(k)) return; }
+        final Context ctx = getContext().getApplicationContext();
+        POBIERANIE.execute(() -> {
+            try { MapaOffline.napisy14(ctx, x14, y14); } catch (Throwable ignored) { }
+            synchronized (NAPISY_W_TOKU) { NAPISY_W_TOKU.remove(k); }
+            h.post(this::invalidate);
+        });
+    }
+
+    private void rysujTrase(Canvas c, double ox, double oy, float sx, float sy, float r) {
         double[] t = trasaXY;
         if (t == null) return;
         droga.rewind();
         float px = 0, py = 0;
         boolean pin = false, pen = false;
+        float rr = r + 300;
         for (int i = 0; i + 1 < t.length; i += 2) {
             float x = (float) (t[i] - ox), y = (float) (t[i + 1] - oy);
-            boolean in = x > -300 && x < w + 300 && y > -300 && y < hh + 300;
+            boolean in = wKole(x - sx, y - sy, rr);
             if (in || pin) {
                 if (!pen) { if (i > 0) droga.moveTo(px, py); else droga.moveTo(x, y); pen = true; }
                 droga.lineTo(x, y);

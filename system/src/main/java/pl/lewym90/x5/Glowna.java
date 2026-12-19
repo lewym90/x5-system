@@ -95,7 +95,6 @@ public class Glowna extends Activity {
     private ImageView ivPogoda, ivStatus, ivL2;
     private LinearLayout chip, boxKal;
     private MapaView mapa;
-    private Widoki.Kompas kompas;
     private LinearLayout manewr, eta, chipCarPlay, chipyZrodel;
     private TextView tvManewr, tvManewrTekst, tvEta, tvPredkosc, tvGps;
     private ImageView ivManewr;
@@ -170,16 +169,19 @@ public class Glowna extends Activity {
         Klawisze.przechwyt = this::obsluzKlawisz;
         if (test != null) test.wrocono();
         if (biezacy.equals("test") || biezacy.equals("ustawienia")) zbuduj();
+        Sluchacz.przypnij(this);
         odt.start(() -> h.post(this::odswiezMuzyke));
         startLokalizacji();
         h.removeCallbacks(tik); h.post(tik);
         pobierzPogode(); pobierzKalendarz();
         odswiezMuzyke(); odswiezNawigacje();
+        nawi.powiedzCzyPod();
     }
 
     @Override protected void onPause() {
         super.onPause();
         naWierzchu = false;
+        nawi.powiedzCzyPod();
         Klawisze.przechwyt = null;
         if (zewnetrzna && !isFinishing()) pokazPowrot();
         h.removeCallbacks(tik);
@@ -280,7 +282,7 @@ public class Glowna extends Activity {
         ekran.setVisibility(naw ? View.GONE : View.VISIBLE);
         nawi.pokaz(naw);
         tvZegar = tvData = tvTemp = tvMiasto = tvStatus = tvL2 = tvL3 = tvZegarMaly = null;
-        ivPogoda = ivStatus = ivL2 = null; chip = boxKal = null; mapa = null; kompas = null; manewr = eta = null; niebo = null;
+        ivPogoda = ivStatus = ivL2 = null; chip = boxKal = null; mapa = null; manewr = eta = null; niebo = null;
         tvManewr = tvManewrTekst = tvEta = tvPredkosc = tvGps = null; ivManewr = null;
         ivOkladka = ivPlay = null; tvZrodlo = tvTytul = tvWyk = tvAlbum = tvT1 = tvT2 = null; tvMapa = null; mapaGuziki = null; mapaStan = ""; pasek = null; muzykaTresc = muzykaBrak = postep = null;
         tvBrakTytul = tvBrakOpis = null; tvLog = null; logScroll = null; ivQr = null; chipCarPlay = null; chipyZrodel = null;
@@ -415,8 +417,6 @@ public class Glowna extends Activity {
         lm1.leftMargin = 14; lm1.topMargin = 14;
         k.addView(manewr, lm1);
 
-        kompas = new Widoki.Kompas(this, m.akcent, m.nakladka, m.txt, m.dim);
-        Ui.w(k, kompas, w - 80, 14, 66, 66);
 
         eta = Ui.poziom(this, 14);
         eta.setPadding(18, 0, 18, 0);
@@ -483,7 +483,7 @@ public class Glowna extends Activity {
         ImageView prev = przyciskOkragly(R.drawable.ic_prev, maly, false);
         prev.setOnClickListener(v -> odt.poprzedni());
         ivPlay = przyciskOkragly(R.drawable.ic_pause, duzy, true);
-        ivPlay.setOnClickListener(v -> odt.przelacz());
+        ivPlay.setOnClickListener(v -> { if (odt.gra()) nawi.glos.uzytkownik(); odt.przelacz(); });
         ImageView next = przyciskOkragly(R.drawable.ic_next, maly, false);
         next.setOnClickListener(v -> odt.nastepny());
         ster.addView(prev, Ui.lp(maly, maly)); ster.addView(ivPlay, Ui.lp(duzy, duzy)); ster.addView(next, Ui.lp(maly, maly));
@@ -781,7 +781,13 @@ public class Glowna extends Activity {
         panel.setBackground(Ui.karta(m));
         LinearLayout p = Ui.pion(this, 0);
         p.setPadding(28, 24, 28, 24);
-        panel.addView(p, new FrameLayout.LayoutParams(Ui.MATCH, Ui.MATCH));
+        if (sekcja.equals("diagnostyka")) panel.addView(p, new FrameLayout.LayoutParams(Ui.MATCH, Ui.MATCH));
+        else {   // dłuższe sekcje (Nawigacja) przewijają się palcem
+            ScrollView sv = new ScrollView(this);
+            sv.setFillViewport(true); sv.setVerticalScrollBarEnabled(false); sv.setOverScrollMode(View.OVER_SCROLL_NEVER);
+            sv.addView(p, new FrameLayout.LayoutParams(Ui.MATCH, Ui.WRAP));
+            panel.addView(sv, new FrameLayout.LayoutParams(Ui.MATCH, Ui.MATCH));
+        }
         switch (sekcja) {
             case "kalendarz": panelKalendarz(p); break;
             case "nawigacja": panelNawigacja(p); break;
@@ -932,7 +938,7 @@ public class Glowna extends Activity {
     private void panelSystem(LinearLayout p) {
         tytulSekcji(p, "System", "X5 System " + BuildConfig.VERSION_NAME);
         boolean lok = checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED;
-        wierszSystemu(p, "Lokalizacja (mapa, pogoda, kompas)", lok ? "włączona ✓" : "wyłączona", lok ? null : "Zezwól",
+        wierszSystemu(p, "Lokalizacja (mapa, pogoda)", lok ? "włączona ✓" : "wyłączona", lok ? null : "Zezwól",
                 () -> requestPermissions(new String[] { Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION }, 1));
         wierszSystemu(p, "Dostęp do powiadomień (muzyka, manewry)", Sluchacz.polaczony ? "włączony ✓" : "wyłączony", "Otwórz",
                 () -> { try { startActivity(new Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)); } catch (Throwable e) { toast("Nie udało się otworzyć"); } });
@@ -1190,7 +1196,7 @@ public class Glowna extends Activity {
 
     private void odswiezMuzyke() {
         if (muzykaTresc == null) return;
-        if (!odt.dostep() && Sluchacz.polaczony) odt.start(() -> h.post(this::odswiezMuzyke));
+        if (!odt.dostep() && (Sluchacz.polaczony || Sluchacz.wlaczony(this))) odt.start(() -> h.post(this::odswiezMuzyke));
         odswiezChipy();
         if (muzykaDuza && ivOkladka != null && (!odt.dostep() || !odt.jest())) { ivOkladka.setImageBitmap(obraz("tla/winyl.jpg")); ivOkladka.setAlpha(0.55f); }
         if (!odt.dostep()) {
@@ -1296,7 +1302,6 @@ public class Glowna extends Activity {
 
     private void odswiezPozycje() {
         if (mapa != null && !Double.isNaN(lat) && maFix) { mapa.pozycja(lat, lon, kurs); tvGps.setVisibility(View.GONE); }
-        if (kompas != null) kompas.kurs(kurs);
         if (tvPredkosc != null) {
             // na postoju GPS „pływa” (0–2 km/h) – prędkość pokazujemy dopiero w ruchu
             boolean pokaz = maFix && predkosc * 3.6f >= 4 && (eta == null || eta.getVisibility() != View.VISIBLE);
@@ -1579,6 +1584,31 @@ public class Glowna extends Activity {
                     + "(strzałkę, ulicę, czas) – działa bez internetu, mapy województw pobierasz w nim raz.", 17, m.dim, Ui.J400);
             o.setSingleLine(false); o.setMaxLines(3);
             p.addView(o, Ui.lpM(Ui.MATCH, Ui.WRAP, 0, 14, 0, 0));
+        }
+
+        if (wlasna) {
+            tytulSekcji(p, "Głos nawigacji a muzyka", "co robi radio albo muzyka z iPhone'a, gdy nawigacja mówi");
+            LinearLayout gm = Ui.poziom(this, 12);
+            gm.setGravity(Gravity.CENTER_VERTICAL);
+            String tr = nawi.glos.tryb();
+            String[][] tryby = { { Glos.SCISZAJ, "Ściszaj muzykę" }, { Glos.PAUZA, "Zatrzymaj i wznów" }, { Glos.MIESZAJ, "Mów na muzykę" } };
+            for (String[] t : tryby) {
+                boolean akt = t[0].equals(tr);
+                TextView c = Ui.tekst(this, (akt ? "✓  " : "") + t[1], 19, akt ? m.txt : m.sub, akt ? Ui.J500 : Ui.J400);
+                c.setGravity(Gravity.CENTER); c.setPadding(22, 0, 22, 0);
+                c.setBackground(akt ? Ui.pelne(m.akcentA(0x2E), 26, m.akcent, 2) : Ui.pelne(0, 26, m.ciemny ? 0x33FFFFFF : 0x2E000000, 1));
+                c.setOnClickListener(v -> { nawi.glos.ustawTryb(t[0]); zbuduj(); });
+                gm.addView(c, Ui.lp(Ui.WRAP, 54));
+            }
+            gm.addView(new View(this), Ui.lpW(0, 1, 1));
+            gm.addView(przyciskTekstowy(R.drawable.ic_play, "Posłuchaj", v -> { nawi.probka(); toast("Włącz radio albo muzykę – po komunikacie ma grać dalej"); }), Ui.lp(Ui.WRAP, 58));
+            p.addView(gm, Ui.lp(Ui.MATCH, Ui.WRAP));
+            boolean dost = Sluchacz.wlaczony(this);
+            TextView go = Ui.tekst(this, dost ? "Po każdym komunikacie X5 System sprawdza, czy to, co grało, gra dalej – jeśli stanęło, włącza je z powrotem."
+                    : "Włącz „X5 System” w dostępie do powiadomień (Ustawienia → System) – bez tego po komunikacie nie da się pewnie włączyć muzyki z powrotem.",
+                    17, dost ? m.dim : m.akcent, Ui.J400);
+            go.setSingleLine(false); go.setMaxLines(2);
+            p.addView(go, Ui.lpM(Ui.MATCH, Ui.WRAP, 0, 12, 0, 0));
         }
 
         SharedPreferences pr = Motyw.prefs(this);
