@@ -65,6 +65,11 @@ public class EkranyTest {
         }
     }
 
+    static byte[] kafelZPliku(java.io.File f) {
+        android.database.sqlite.SQLiteDatabase db = android.database.sqlite.SQLiteDatabase.openDatabase(f.getPath(), null, android.database.sqlite.SQLiteDatabase.OPEN_READONLY);
+        try (android.database.Cursor k = db.rawQuery("select tile_data from tiles limit 1", null)) { k.moveToFirst(); return k.getBlob(0); } finally { db.close(); }
+    }
+
     static void wywolaj(Object o, String metoda, Object... arg) throws Exception {
         for (Method m : o.getClass().getDeclaredMethods()) if (m.getName().equals(metoda) && m.getParameterCount() == arg.length) { m.setAccessible(true); m.invoke(o, arg); return; }
         throw new NoSuchMethodException(metoda);
@@ -198,6 +203,32 @@ public class EkranyTest {
             fk.set(o, null);
             a.getSharedPreferences("x5", 0).edit().putString("tryb", "auto").commit();
         } catch (Throwable blad) { System.out.println("MUZYKA TEST: " + blad); }
+
+        // mapa Polski w radiu (sztuczny kafel z Lublina): kafelek mapy bez internetu, oba motywy
+        java.io.File mp = MapaOffline.plik(a);
+        try (java.io.InputStream in = getClass().getResourceAsStream("/mapa-test.mbtiles"); java.io.FileOutputStream out = new java.io.FileOutputStream(mp)) {
+            byte[] buf = new byte[8192]; for (int n; (n = in.read(buf)) > 0; ) out.write(buf, 0, n);
+        }
+        MapaOffline.odswiez();
+        System.out.println("MAPA OFFLINE: jest=" + MapaOffline.jest(a) + " kafel16=" + MapaOffline.kafel16(a, true, (9219 << 2) + 1, (5467 << 2) + 1));
+        {
+            android.location.Location l0 = new android.location.Location("gps");
+            l0.setLatitude(51.2465); l0.setLongitude(22.5684); l0.setTime(System.currentTimeMillis());
+            wywolaj(a, "nowaPozycja", l0);
+            Bitmap duzy = MapaOffline.rysuj(MapaOffline.Mvt.czytaj(java.nio.file.Files.readAllBytes(new java.io.File("src/test/resources/mapa-test.mbtiles").toPath()).length > 0
+                    ? kafelZPliku(mp) : null), true);
+            try (FileOutputStream o = new FileOutputStream("build/ekrany/mapa-offline-kafel14.png")) { duzy.compress(Bitmap.CompressFormat.PNG, 100, o); }
+            for (String tr : new String[] { "ciemny", "jasny" }) {
+                a.getSharedPreferences("x5", 0).edit().putString("tryb", tr).commit();
+                wywolaj(a, "pokaz", "start"); ShadowLooper.idleMainLooper();
+                zapisz(a, "start-mapa-offline-" + tr);           // pierwsze rysowanie zamawia kafle
+                Thread.sleep(2500); ShadowLooper.idleMainLooper();
+                zapisz(a, "start-mapa-offline-" + tr);
+            }
+            a.getSharedPreferences("x5", 0).edit().putString("tryb", "ciemny").commit();
+            ustaw(a, "sekcja", "nawigacja"); wywolaj(a, "pokaz", "ustawienia"); ShadowLooper.idleMainLooper(); zapisz(a, "ustawienia-mapa-offline");
+            a.getSharedPreferences("x5", 0).edit().putString("tryb", "auto").commit();
+        }
 
         // moja nawigacja prowadzi: manewr, czas dojazdu i linia trasy na kafelku mapy
         android.location.Location loc = new android.location.Location("gps");

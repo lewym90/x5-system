@@ -25,6 +25,9 @@ import java.util.concurrent.Executors;
  * (Do wersji 1.1 były kafelki CARTO – od grudnia 2026 wymagają klucza i pokazywały „API KEY REQUIRED”.)
  */
 final class MapaView extends View {
+    /** Podpis źródła mapy do rogu kafelka. */
+    static String zrodlo(Context c) { return MapaOffline.jest(c) ? "© OpenMapTiles © OpenStreetMap" : "Esri, HERE, Garmin, © OpenStreetMap"; }
+
     private static final int Z = 16, T = 256;
     private static final LruCache<String, Bitmap> PAMIEC = new LruCache<>(48);
     private static final ExecutorService POBIERANIE = Executors.newFixedThreadPool(2);
@@ -33,6 +36,7 @@ final class MapaView extends View {
 
     private final Handler h = new Handler(Looper.getMainLooper());
     private final Paint p = new Paint(Paint.FILTER_BITMAP_FLAG | Paint.ANTI_ALIAS_FLAG);
+    private final Paint pOff = new Paint(Paint.FILTER_BITMAP_FLAG | Paint.ANTI_ALIAS_FLAG);   // mapa z radia – już w kolorach motywu
     private final Paint strz = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint tlo = new Paint();
     private final Path strzalka = new Path();
@@ -108,7 +112,8 @@ final class MapaView extends View {
             Bitmap b = kafel(x, y);
             if (b == null) continue;
             float px = (float) (sx + (x - fx) * T), py = (float) (sy + (y - fy) * T);
-            c.drawBitmap(b, null, new android.graphics.RectF(px, py, px + T, py + T), p);
+            // kafle z mapy w radiu są RGB_565 i mają już kolory motywu; kafle Esri przyciemniamy filtrem
+            c.drawBitmap(b, null, new android.graphics.RectF(px, py, px + T, py + T), b.getConfig() == Bitmap.Config.RGB_565 ? pOff : p);
         }
         rysujTrase(c, fx * T - sx, fy * T - sy, w, hh);
         c.save();
@@ -148,7 +153,9 @@ final class MapaView extends View {
         int n = 1 << Z;
         if (y < 0 || y >= n) return null;
         x = ((x % n) + n) % n;
-        String k = (ciemny ? "c" : "j") + "/" + x + "/" + y;
+        final Context ctx = getContext().getApplicationContext();
+        final boolean off = MapaOffline.jest(ctx);
+        String k = (off ? "o" : "") + (ciemny ? "c" : "j") + "/" + x + "/" + y;
         Bitmap b = PAMIEC.get(k);
         if (b != null) return b;
         synchronized (W_TOKU) {
@@ -162,7 +169,9 @@ final class MapaView extends View {
             Bitmap wynik = null;
             File plik = new File(katalog, fx + "_" + fy + ".jpg");
             try {
-                if (plik.exists()) wynik = BitmapFactory.decodeFile(plik.getPath());
+                // najpierw mapa Polski w radiu (bez internetu); poza nią – kafle Esri z pamięci albo z sieci
+                if (off) wynik = MapaOffline.kafel16(ctx, ciemny, fx, fy);
+                if (wynik == null && plik.exists()) wynik = BitmapFactory.decodeFile(plik.getPath());
                 if (wynik == null) {
                     String styl = ciemny ? "World_Dark_Gray_Base" : "World_Light_Gray_Base";
                     byte[] d = Dane.pobierz("https://services.arcgisonline.com/ArcGIS/rest/services/Canvas/" + styl + "/MapServer/tile/"

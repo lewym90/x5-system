@@ -102,6 +102,9 @@ public class Glowna extends Activity {
     private ImageView ivOkladka, ivPlay;
     private TextView tvZrodlo, tvTytul, tvWyk, tvAlbum, tvT1, tvT2;
     private boolean muzykaDuza;
+    private TextView tvMapa;
+    private LinearLayout mapaGuziki;
+    private String mapaStan = "";
     private int szerTytulu, szerWyk;
     private Widoki.Pasek pasek;
     private LinearLayout muzykaTresc, muzykaBrak, postep;
@@ -244,6 +247,8 @@ public class Glowna extends Activity {
                 if (t - pogodaPobrana > 15 * 60_000L) pobierzPogode();
                 if (t - kalendarzPobrany > 5 * 60_000L) pobierzKalendarz(); else odswiezKalendarz();
                 if (Sluchacz.nawigacja != null && t - Sluchacz.nawigacjaCzas > 10 * 60_000L) { Sluchacz.nawigacja = null; odswiezNawigacje(); }
+                // mapa Polski skończyła się pobierać, gdy nie było otwartych Ustawień – podmień i przerysuj Start
+                if (Motyw.prefs(Glowna.this).contains("mapa_dl") && PobieranieMapy.stan(Glowna.this)[0] == android.app.DownloadManager.STATUS_SUCCESSFUL && biezacy.equals("start")) zbuduj();
             }
             odswiezPostep();
             if (test != null) test.tik();
@@ -277,7 +282,7 @@ public class Glowna extends Activity {
         tvZegar = tvData = tvTemp = tvMiasto = tvStatus = tvL2 = tvL3 = tvZegarMaly = null;
         ivPogoda = ivStatus = ivL2 = null; chip = boxKal = null; mapa = null; kompas = null; manewr = eta = null; niebo = null;
         tvManewr = tvManewrTekst = tvEta = tvPredkosc = tvGps = null; ivManewr = null;
-        ivOkladka = ivPlay = null; tvZrodlo = tvTytul = tvWyk = tvAlbum = tvT1 = tvT2 = null; pasek = null; muzykaTresc = muzykaBrak = postep = null;
+        ivOkladka = ivPlay = null; tvZrodlo = tvTytul = tvWyk = tvAlbum = tvT1 = tvT2 = null; tvMapa = null; mapaGuziki = null; mapaStan = ""; pasek = null; muzykaTresc = muzykaBrak = postep = null;
         tvBrakTytul = tvBrakOpis = null; tvLog = null; logScroll = null; ivQr = null; chipCarPlay = null; chipyZrodel = null;
         switch (biezacy) {
             case "test": if (test != null) { test.buduj(); break; } biezacy = "start"; ekranStart(); break;
@@ -430,7 +435,7 @@ public class Glowna extends Activity {
         lpk.leftMargin = 14; lpk.topMargin = hh - 62;
         k.addView(tvPredkosc, lpk);
 
-        TextView atr = Ui.tekst(this, "Esri, HERE, Garmin, © OpenStreetMap", 11, m.dim, Ui.J400);
+        TextView atr = Ui.tekst(this, MapaView.zrodlo(this), 11, m.dim, Ui.J400);
         atr.setGravity(Gravity.END);
         Ui.w(k, atr, w - 300, hh - 20, 290, 16);
 
@@ -1589,6 +1594,79 @@ public class Glowna extends Activity {
         if (dom) d.addView(przyciskTekstowy(R.drawable.ic_x, "Usuń", v -> {
             Motyw.prefs(this).edit().remove("dom_lat").remove("dom_lon").remove("dom_adres").apply(); zbuduj(); }), Ui.lp(Ui.WRAP, 58));
         p.addView(d, Ui.lp(Ui.MATCH, Ui.WRAP));
+
+        tytulSekcji(p, "Mapa bez internetu", "Polska w radiu – mapa na Starcie działa też bez zasięgu");
+        LinearLayout mr = Ui.poziom(this, 14);
+        mr.setGravity(Gravity.CENTER_VERTICAL);
+        tvMapa = Ui.tekst(this, "", 19, m.txt, Ui.J400);
+        tvMapa.setSingleLine(false); tvMapa.setMaxLines(2);
+        mr.addView(tvMapa, Ui.lpW(0, Ui.WRAP, 1));
+        mapaGuziki = Ui.poziom(this, 12);
+        mr.addView(mapaGuziki, Ui.lp(Ui.WRAP, 58));
+        p.addView(mr, Ui.lp(Ui.MATCH, Ui.WRAP));
+        PobieranieMapy.pobierzOpis(() -> h.post(this::odswiezMape));
+        odswiezMape();
+        h.postDelayed(tikMapy, 1000);
+    }
+
+    private final Runnable tikMapy = new Runnable() {
+        @Override public void run() {
+            if (tvMapa == null || !biezacy.equals("ustawienia")) return;
+            odswiezMape();
+            h.postDelayed(this, 1000);
+        }
+    };
+
+    /** Stan mapy Polski w Ustawieniach: pobieranie z postępem, zainstalowana (z wersją), nowa wersja albo brak. */
+    private void odswiezMape() {
+        if (tvMapa == null) return;
+        long[] st = PobieranieMapy.stan(this);
+        boolean jest = MapaOffline.jest(this);
+        org.json.JSONObject o = PobieranieMapy.opis;
+        String mam = Motyw.prefs(this).getString("mapa_wersja", "");
+        String nowa = o == null ? "" : o.optString("wersja");
+        String tekst, klucz;
+        java.util.List<Object[]> guziki = new java.util.ArrayList<>();
+        int s = (int) st[0];
+        if (s == android.app.DownloadManager.STATUS_RUNNING || s == android.app.DownloadManager.STATUS_PENDING || s == android.app.DownloadManager.STATUS_PAUSED) {
+            int pr = st[2] > 0 ? (int) (st[1] * 100 / st[2]) : 0;
+            tekst = "Pobieram mapę: " + pr + "%  (" + PobieranieMapy.mb(st[1]) + " z " + PobieranieMapy.mb(st[2]) + ")"
+                    + (s == android.app.DownloadManager.STATUS_PAUSED ? " – czekam na internet" : s == android.app.DownloadManager.STATUS_PENDING ? " – zaczynam" : "");
+            klucz = "pob";
+            guziki.add(new Object[] { R.drawable.ic_x, "Przerwij", (Runnable) () -> { PobieranieMapy.anuluj(this); odswiezMape(); } });
+        } else if (jest) {
+            tekst = "✓  W radiu: " + PobieranieMapy.mb(MapaOffline.plik(this).length()) + (mam.isEmpty() ? "" : ", z " + mam)
+                    + (!nowa.isEmpty() && !nowa.equals(mam) ? "  ·  jest nowsza z " + nowa : "");
+            klucz = "jest" + nowa + mam;
+            if (!nowa.isEmpty() && !nowa.equals(mam)) guziki.add(new Object[] { R.drawable.ic_offline, "Aktualizuj", (Runnable) this::pobierzMape });
+            guziki.add(new Object[] { R.drawable.ic_x, "Usuń", (Runnable) () -> { PobieranieMapy.usun(this); zbuduj(); } });
+        } else if (o != null) {
+            tekst = (s == android.app.DownloadManager.STATUS_FAILED ? "Pobieranie się nie udało – spróbuj jeszcze raz. " : "")
+                    + "Mapa Polski: " + PobieranieMapy.mb(o.optLong("rozmiar")) + ", z " + nowa + ". Pobierz raz, najlepiej przez Wi-Fi.";
+            klucz = "moge" + s;
+            guziki.add(new Object[] { R.drawable.ic_offline, "Pobierz", (Runnable) this::pobierzMape });
+        } else {
+            tekst = PobieranieMapy.opisPobrany == 0 ? "Sprawdzam, czy mapa jest na GitHubie…" : "Mapy jeszcze nie ma na GitHubie albo radio nie ma internetu.";
+            klucz = "brak" + PobieranieMapy.opisPobrany;
+            if (PobieranieMapy.opisPobrany != 0) guziki.add(new Object[] { R.drawable.ic_web, "Sprawdź", (Runnable) () -> {
+                PobieranieMapy.opisPobrany = 0; PobieranieMapy.opis = null; odswiezMape(); PobieranieMapy.pobierzOpis(() -> h.post(this::odswiezMape)); } });
+        }
+        tvMapa.setText(tekst);
+        tvMapa.setTextColor(jest ? m.txt : m.sub);
+        if (klucz.equals(mapaStan)) return;
+        mapaStan = klucz;
+        mapaGuziki.removeAllViews();
+        for (Object[] g : guziki) {
+            Runnable r = (Runnable) g[2];
+            mapaGuziki.addView(przyciskTekstowy((Integer) g[0], (String) g[1], v -> r.run()), Ui.lp(Ui.WRAP, 58));
+        }
+    }
+
+    private void pobierzMape() {
+        if (PobieranieMapy.start(this)) toast("Pobieram mapę Polski – postęp widać tutaj i w powiadomieniu");
+        else toast("Nie udało się zacząć pobierania");
+        mapaStan = "";
+        odswiezMape();
     }
 
     private void ustawDom() {
