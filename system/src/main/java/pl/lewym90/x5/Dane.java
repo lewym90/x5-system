@@ -126,6 +126,7 @@ final class Dane {
         String data;   // yyyy-MM-dd
         boolean calyDzien, zadanie;
         String start = "", koniec = "", tytul = "", miejsce = "";
+        String telefon = "";   // od 1.10: numer klienta z wpisu (pole „n” planu Kalendarza)
         int kolor;
         long startMs, koniecMs;
     }
@@ -146,7 +147,7 @@ final class Dane {
                 Wpis p = new Wpis();
                 p.data = data; p.calyDzien = x.optInt("ad", 0) == 1; p.zadanie = "t".equals(x.optString("k"));
                 p.start = x.optString("s", ""); p.koniec = x.optString("e", "");
-                p.tytul = x.optString("t", ""); p.miejsce = x.optString("l", "");
+                p.tytul = x.optString("t", ""); p.miejsce = x.optString("l", ""); p.telefon = x.optString("n", "");
                 p.kolor = kolor(x.optString("c", ""));
                 try {
                     if (!p.start.isEmpty()) p.startMs = f.parse(data + " " + p.start).getTime();

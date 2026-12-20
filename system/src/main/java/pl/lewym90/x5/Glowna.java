@@ -38,6 +38,7 @@ import com.google.zxing.BarcodeFormat;
 import com.google.zxing.common.BitMatrix;
 import com.google.zxing.qrcode.QRCodeWriter;
 
+import android.net.Uri;
 import java.text.SimpleDateFormat;
 import java.util.ArrayList;
 import java.util.Calendar;
@@ -128,6 +129,8 @@ public class Glowna extends Activity {
     private long nasluchDo = 0;
 
     private static final Map<String, Bitmap> OBRAZY = new HashMap<>();
+    /** Warstwa nad ekranem: nowa wersja, fotoradary, SMS (od 1.10). */
+    Wierzch wierzch;
 
     // ================================================================== cykl życia
     @Override protected void onCreate(Bundle b) {
@@ -164,6 +167,12 @@ public class Glowna extends Activity {
         zbuduj();
         // nawigację wczytujemy chwilę po starcie, żeby po stuknięciu mapy była od razu gotowa
         h.postDelayed(() -> { if (nawiWlasna() && !isFinishing()) nawi.utworz(); }, 6000);
+        Aktualizacja.sluchacz = () -> { if (wierzch != null) wierzch.aktualizacja(); if ("ustawienia".equals(biezacy) && "system".equals(sekcja)) zbuduj(); };
+        Fotoradary.ekran = a -> { if (wierzch != null) wierzch.alert(a); };
+        Komunikaty.glos = nawi.glos;
+        MapaView.dlugie = () -> Fotoradary.zglos(this, nawi.prowadzi ? limitNawi() : 0);
+        Zagrozenia.pobierzWTle(this, false);
+        Jazda.odbiorca = (kto, nr, tekst) -> h.post(() -> { if (wierzch != null) wierzch.sms(kto, nr, tekst); });
         if (checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) != PackageManager.PERMISSION_GRANTED)
             requestPermissions(new String[] { Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION }, 1);
     }
@@ -184,6 +193,9 @@ public class Glowna extends Activity {
         pobierzPogode(); pobierzKalendarz();
         odswiezMuzyke(); odswiezNawigacje();
         nawi.powiedzCzyPod();
+        Jazda.start(this);
+        Aktualizacja.sprawdz(this, false);
+        Aktualizacja.poZgodzie(this);
     }
 
     @Override protected void onPause() {
@@ -211,6 +223,7 @@ public class Glowna extends Activity {
         if (usluga) { usluga = false; NawiUsluga.stop(this); }
         if (lm != null) try { lm.removeUpdates(lokalizacja); } catch (Throwable ignored) { }
         Sluchacz.zmiana = null;
+        Aktualizacja.sluchacz = null; Fotoradary.ekran = null; Jazda.odbiorca = null; Komunikaty.glos = null; MapaView.dlugie = null;
         zakonczNasluch();
     }
 
@@ -221,6 +234,7 @@ public class Glowna extends Activity {
         if (kod == 2 && test != null) test.zgodyTelefonu();
         if (kod == 4 || kod == 2) { Telefon.wczytano = 0; Telefon.kontakty = null; }
         if ((kod == 4 || kod == 5) && biezacy.equals("telefon")) zbuduj();
+        if (kod == 6 || kod == 8) { Jazda.start(this); if (biezacy.equals("ustawienia")) zbuduj(); }
     }
 
     @Override public void onBackPressed() {
@@ -259,6 +273,7 @@ public class Glowna extends Activity {
                 if (m != null && m.tryb.equals("auto") && pogoda != null && pogoda.noc(t) != m.ciemny) { zbuduj(); }
                 ustawNiebo();
                 if (t - pogodaPobrana > 15 * 60_000L) pobierzPogode();
+                Aktualizacja.sprawdz(Glowna.this, false);
                 if (t - kalendarzPobrany > 5 * 60_000L) pobierzKalendarz(); else odswiezKalendarz();
                 if (Sluchacz.nawigacja != null && t - Sluchacz.nawigacjaCzas > 10 * 60_000L) { Sluchacz.nawigacja = null; odswiezNawigacje(); }
                 // mapa Polski skończyła się pobierać, gdy nie było otwartych Ustawień – podmień i przerysuj Start
@@ -313,6 +328,8 @@ public class Glowna extends Activity {
         }
         odswiezZegar(); odswiezPogode(); odswiezKalendarz(); odswiezMuzyke(); odswiezNawigacje(); odswiezPozycje();
         if (m.styl.equals(StartNowy.CERAMIKA)) Ceramika.bezPrzycinania(ekran);   // cienie kart wychodzą poza ich obrys
+        if (wierzch == null) wierzch = new Wierzch(this);
+        wierzch.doEkranu();
     }
 
     // ------------------------------------------------------------------ START
@@ -1074,6 +1091,42 @@ public class Glowna extends Activity {
 
     private void panelSystem(LinearLayout p) {
         tytulSekcji(p, "System", "X5 System " + BuildConfig.VERSION_NAME);
+        // --- od 1.10: aktualizacje, Serwer X5, kilometrówka, SMS-y, fotoradary
+        String akt = Aktualizacja.pobiera ? "pobieram " + Aktualizacja.nowa + (Aktualizacja.procent >= 0 ? " – " + Aktualizacja.procent + "%" : "…")
+                : Aktualizacja.nowa != null ? "dostępna " + Aktualizacja.nowa + (Aktualizacja.opis.isEmpty() ? "" : " – " + Aktualizacja.opis)
+                : Aktualizacja.blad != null ? "nie mogę sprawdzić: " + Aktualizacja.blad : "masz najnowszą ✓";
+        wierszSystemu(p, "Aktualizacja", akt, Aktualizacja.pobiera ? null : Aktualizacja.nowa != null ? "Zainstaluj" : "Sprawdź",
+                () -> { if (Aktualizacja.nowa != null) Aktualizacja.instaluj(this); else { Aktualizacja.sprawdz(this, true); toast("Sprawdzam na GitHubie…"); } });
+        boolean sx = SerwerX5.polaczony(this);
+        String sxOpis = !sx ? "niepołączony – kilometrówka, „gdzie zaparkowałem” i raporty ruszą po połączeniu"
+                : "połączony ✓" + (Jazda.ostatniaWysylka > 0 ? ", ostatnio " + new SimpleDateFormat("H:mm", PL).format(new Date(Jazda.ostatniaWysylka)) : "")
+                + (Jazda.ostatniBlad.isEmpty() ? "" : " – " + Jazda.ostatniBlad);
+        wierszSystemu(p, "Serwer X5", sxOpis, sx ? "Kilometrówka" : "Połącz", sx
+                ? () -> { String l = SerwerX5.link(this); if (l.isEmpty()) toast("Link do kilometrówki: na serwerze sudo x5 link"); else Okna.qr(this, "Kilometrówka", "Zeskanuj aparatem iPhone'a – otworzy się Twoja kilometrówka (zapisz ją na ekranie początkowym).", l); }
+                : () -> Okna.kod(this));
+        if (sx) wierszSystemu(p, "Połącz ponownie (nowy kod z serwera)", "", "Połącz", () -> Okna.kod(this));
+        boolean tlo = android.os.Build.VERSION.SDK_INT < 29 || checkSelfPermission(Manifest.permission.ACCESS_BACKGROUND_LOCATION) == PackageManager.PERMISSION_GRANTED;
+        wierszSystemu(p, "Lokalizacja zawsze (kilometrówka, gdy na ekranie jest inna aplikacja)", tlo ? "włączona ✓" : "tylko gdy X5 System jest na ekranie",
+                tlo ? null : "Zezwól", () -> requestPermissions(new String[] { Manifest.permission.ACCESS_BACKGROUND_LOCATION }, 8));
+        boolean smsZ = checkSelfPermission(Manifest.permission.RECEIVE_SMS) == PackageManager.PERMISSION_GRANTED;
+        boolean czyt = Motyw.prefs(this).getBoolean("sms_czytaj", true);
+        wierszSystemu(p, "SMS-y z iPhone'a (iPhone: Bluetooth → ⓘ przy radiu → Pokaż powiadomienia)",
+                !smsZ ? "wyłączone" : (czyt ? "na ekranie i czytane na głos ✓" : "tylko na ekranie ✓") + (Jazda.smsOdebrane > 0 ? ", odebrane: " + Jazda.smsOdebrane : ""),
+                !smsZ ? "Zezwól" : czyt ? "Bez głosu" : "Czytaj na głos",
+                () -> { if (!smsZ) requestPermissions(new String[] { Manifest.permission.RECEIVE_SMS }, 6); else { Motyw.prefs(this).edit().putBoolean("sms_czytaj", !czyt).apply(); zbuduj(); } });
+        ObdBt.Wynik obd = ObdBt.sprawdz(this);
+        wierszSystemu(p, "Bluetooth dla przejściówki OBD (podłącz najpierw iPhone'a)", obd.wiersz, "Sprawdź ponownie", this::zbuduj);
+        boolean fr = Fotoradary.wlaczone(this);
+        wierszSystemu(p, "Fotoradary, odcinkowe, kamery na czerwonym" + (fr ? "" : " – WYŁĄCZONE"),
+                Zagrozenia.pobiera ? "pobieram najnowsze dane…" : Zagrozenia.opis(this) + (Zagrozenia.jest() ? " ✓" : "") + (Zagrozenia.blad != null ? " – " + Zagrozenia.blad : ""),
+                "Pobierz teraz", () -> { Zagrozenia.pobierzWTle(this, true); toast("Pobieram najnowsze dane o fotoradarach…"); h.postDelayed(this::zbuduj, 4000); });
+        int gl = Komunikaty.ileGlosow(this), wsz = Komunikaty.ZDANIA.size();
+        wierszSystemu(p, "Ostrzeżenia głosem (działają bez internetu)", !fr ? "wyłączone" : gl >= wsz ? "głos gotowy ✓ – przytrzymaj palec na mapie, żeby zgłosić fotoradar"
+                        : "pobieram głos lektora (" + gl + "/" + wsz + ") – potrzebny raz internet; do tego czasu same dźwięki",
+                fr ? "Wyłącz" : "Włącz", () -> { Motyw.prefs(this).edit().putBoolean("fotoradary", !fr).apply(); if (!fr) Jazda.start(this); zbuduj(); });
+        String lek = Motyw.prefs(this).getString("fr_lektor", "marek");
+        wierszSystemu(p, "Lektor ostrzeżeń: " + ("zofia".equals(lek) ? "Zofia" : "Marek") + " (jak w nawigacji)", "", "zofia".equals(lek) ? "Zmień na Marka" : "Zmień na Zofię",
+                () -> { Motyw.prefs(this).edit().putString("fr_lektor", "zofia".equals(lek) ? "marek" : "zofia").apply(); Komunikaty.pobierzGlosy(this); toast("Pobieram nowy głos – potrzebny internet"); zbuduj(); });
         boolean lok = checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED;
         wierszSystemu(p, "Lokalizacja (mapa, pogoda)", lok ? "włączona ✓" : "wyłączona", lok ? null : "Zezwól",
                 () -> requestPermissions(new String[] { Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION }, 1));
@@ -1091,8 +1144,9 @@ public class Glowna extends Activity {
     private void wierszSystemu(LinearLayout p, String a, String b, String przycisk, Runnable r) {
         LinearLayout w = Ui.poziom(this, 14);
         LinearLayout t = Ui.pion(this, 2);
-        t.addView(Ui.tekst(this, a, 20, m.txt, Ui.J400));
-        if (!b.isEmpty()) t.addView(Ui.tekst(this, b, 16, b.contains("✓") ? 0xFF4FBF8F : 0xFFFF8A78, Ui.J400));
+        // długie opisy (np. wskazówka dla iPhone'a) zmniejszają litery zamiast ucinać się
+        t.addView(Ui.auto(Ui.tekst(this, a, 20, m.txt, Ui.J400), 15), Ui.lp(Ui.MATCH, Ui.WRAP));
+        if (!b.isEmpty()) t.addView(Ui.auto(Ui.tekst(this, b, 16, b.contains("✓") ? 0xFF4FBF8F : 0xFFFF8A78, Ui.J400), 13), Ui.lp(Ui.MATCH, Ui.WRAP));
         w.addView(t, Ui.lpW(0, Ui.WRAP, 1));
         if (przycisk != null) {
             TextView btn = Ui.tekst(this, przycisk, 18, m.txt, Ui.J400);
@@ -1129,6 +1183,21 @@ public class Glowna extends Activity {
             r.addView(qr, Ui.lp(Ui.WRAP, 68));
         }
         p.addView(r, Ui.lp(Ui.MATCH, 68));
+        if (SerwerX5.polaczony(this)) {
+            LinearLayout r2 = Ui.poziom(this, 14);
+            r2.setGravity(Gravity.CENTER_VERTICAL);
+            TextView wr = Ui.tekst(this, "Wyślij raport na serwer", 19, m.txt, Ui.J400);
+            wr.setGravity(Gravity.CENTER); wr.setPadding(26, 0, 26, 0);
+            wr.setBackground(Ui.kafel(m));
+            wr.setOnClickListener(v -> wyslijRaport());
+            r2.addView(wr, Ui.lp(Ui.WRAP, 60));
+            TextView zw = Ui.tekst(this, "Zwiad radia → serwer", 19, m.txt, Ui.J400);
+            zw.setGravity(Gravity.CENTER); zw.setPadding(26, 0, 26, 0);
+            zw.setBackground(Ui.kafel(m));
+            zw.setOnClickListener(v -> zwiad());
+            r2.addView(zw, Ui.lp(Ui.WRAP, 60));
+            p.addView(r2, Ui.lpM(Ui.MATCH, 60, 0, 12, 0, 0));
+        }
         LinearLayout dol = Ui.poziom(this, 18);
         dol.setGravity(Gravity.TOP);
         logScroll = new ScrollView(this);
@@ -1624,7 +1693,42 @@ public class Glowna extends Activity {
         }, "pogoda").start();
     }
 
+    /** Ograniczenie z prowadzenia („50”), 0 = brak. */
+    int limitNawi() { try { String d = nawi.lim.replaceAll("\\D", ""); return d.isEmpty() ? 0 : Integer.parseInt(d); } catch (Throwable e) { return 0; } }
+
     String adresKalendarza() { return Motyw.prefs(this).getString("kalendarz", ""); }
+
+    /** Plan na dziś i 2 kolejne dni dla Serwera X5 (cel trasy w kilometrówce): [{d, items:[{t, l, s, e, ad}]}]. */
+    static String agendaDlaSerwera(List<Dane.Wpis> w) {
+        try {
+            java.util.TreeMap<String, org.json.JSONArray> dni = new java.util.TreeMap<>();
+            long t = System.currentTimeMillis();
+            String od = new SimpleDateFormat("yyyy-MM-dd", Locale.ROOT).format(new Date(t - 86400_000L));
+            String doo = new SimpleDateFormat("yyyy-MM-dd", Locale.ROOT).format(new Date(t + 3 * 86400_000L));
+            for (Dane.Wpis x : w) {
+                if (x.zadanie || x.data.compareTo(od) < 0 || x.data.compareTo(doo) > 0) continue;
+                org.json.JSONArray a = dni.get(x.data);
+                if (a == null) dni.put(x.data, a = new org.json.JSONArray());
+                a.put(new org.json.JSONObject().put("t", x.tytul).put("l", x.miejsce).put("s", x.start).put("e", x.koniec).put("ad", x.calyDzien ? 1 : 0));
+            }
+            org.json.JSONArray r = new org.json.JSONArray();
+            for (java.util.Map.Entry<String, org.json.JSONArray> e : dni.entrySet()) r.put(new org.json.JSONObject().put("d", e.getKey()).put("items", e.getValue()));
+            return r.toString();
+        } catch (Throwable e) { return null; }
+    }
+
+    /** Połączenie z dowolnego miejsca (SMS, wpis w Kalendarzu) – przez iPhone'a (HFP), jak na ekranie Telefon. */
+    void zadzwon(String nr, String nazwa) {
+        if (nr == null || nr.isEmpty()) return;
+        if (checkSelfPermission(Manifest.permission.CALL_PHONE) != PackageManager.PERMISSION_GRANTED) {
+            requestPermissions(new String[] { Manifest.permission.CALL_PHONE }, 5);
+            toast("Zezwól X5 System na dzwonienie i stuknij jeszcze raz");
+            return;
+        }
+        dopiszDiag("TELEFON: dzwonię (" + (nr.length() > 3 ? "…" + nr.substring(nr.length() - 3) : nr) + ")");
+        try { startActivity(new Intent(Intent.ACTION_CALL, Uri.fromParts("tel", nr, null)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); }
+        catch (Throwable t) { toast("Nie udało się zadzwonić – czy iPhone jest połączony?"); }
+    }
 
     private void pobierzKalendarz() {
         String a = adresKalendarza();
@@ -1633,7 +1737,7 @@ public class Glowna extends Activity {
         new Thread(() -> {
             try {
                 List<Dane.Wpis> w = Dane.kalendarz(a);
-                h.post(() -> { wpisy = w; bladKalendarza = null; kalendarzPobrany = System.currentTimeMillis(); odswiezKalendarz(); });
+                h.post(() -> { wpisy = w; bladKalendarza = null; kalendarzPobrany = System.currentTimeMillis(); odswiezKalendarz(); Jazda.agenda = agendaDlaSerwera(w); });
             } catch (Throwable t) {
                 final String b = t.getMessage() == null ? t.getClass().getSimpleName() : t.getMessage();
                 h.post(() -> { bladKalendarza = b; kalendarzPobrany = System.currentTimeMillis() - 4 * 60_000L; odswiezKalendarz(); });
@@ -1712,6 +1816,7 @@ public class Glowna extends Activity {
 
     /** Zmiana stanu prowadzenia w mojej nawigacji: kafelek na Starcie, usługa „nawigacja prowadzi”, powiadomienie. */
     private void nawiZmiana() {
+        Fotoradary.prowadzenie = nawi.prowadzi;
         if (nawi.prowadzi != usluga) {
             usluga = nawi.prowadzi;
             if (usluga) { NawiUsluga.start(this, nawi.krotko()); dopiszDiag("NAWIGACJA: prowadzi – " + nawi.krotko()); if (karta != null) karta.zamknij(); }
@@ -2073,7 +2178,45 @@ public class Glowna extends Activity {
         String zgody = naw + "Zgody: dostępność=" + Klawisze.dziala + ", powiadomienia=" + Sluchacz.polaczony + ", nakładka=" + Settings.canDrawOverlays(this)
                 + ", serwer=" + (Serwer.blad == null ? "ok" : Serwer.blad) + ", wersja " + BuildConfig.VERSION_NAME + "\n";
         serwer.raport = "X5 SYSTEM " + BuildConfig.VERSION_NAME + " – RAPORT Z TESTU W AUCIE\n" + zgody + "\n=== ODPOWIEDZI ===\n" + odpowiedzi
-                + "\n" + raportDiag + muz + poz + nawi.opis() + "\n=== DZIENNIK TESTU ===\n" + diagLog;
+                + "\n" + raportDiag + muz + poz + nawi.opis() + "\n=== DZIENNIK TESTU ===\n" + diagLog + "\n" + stanUslug();
+        if (SerwerX5.polaczony(this)) wyslijRaport();
+    }
+
+    /** Kod raportu z serwera (do pokazania na końcu testu); null = nie wysłany. */
+    volatile String raportKod = null;
+
+    private String stanUslug() {
+        return "=== USŁUGI 1.10 ===\nSerwer X5: " + (SerwerX5.polaczony(this) ? "połączony" : "nie") + ", punkty wysłane: " + Jazda.wyslanePunkty
+                + ", błąd: " + (Jazda.ostatniBlad.isEmpty() ? "-" : Jazda.ostatniBlad) + ", licznik GPS: " + String.format(Locale.ROOT, "%.1f km", Jazda.kmLicznik)
+                + "\nSMS: zgoda " + (checkSelfPermission(Manifest.permission.RECEIVE_SMS) == PackageManager.PERMISSION_GRANTED) + ", odebrane " + Jazda.smsOdebrane
+                + ", MAP w radiu: " + DiagDodatki.mapKlient(this)
+                + "\n" + Fotoradary.opis() + "\nAktualizacja: " + (Aktualizacja.nowa == null ? "brak nowszej" : Aktualizacja.nowa) + "\n";
+    }
+
+    /** Raport na Serwer X5 (z testu albo bieżący: dziennik i stan usług). */
+    void wyslijRaport() {
+        String r = serwer.raport.isEmpty() ? "X5 SYSTEM " + BuildConfig.VERSION_NAME + " – RAPORT BIEŻĄCY\n" + Raport.podsumowanie(this) + "\n\n" + nawi.opis()
+                + "\n" + odt.opisWszystkich() + "\n" + stanUslug() + "\n=== DZIENNIK ===\n" + diagLog : serwer.raport;
+        dopiszDiag("RAPORT: wysyłam na serwer (" + (r.length() / 1024) + " KB)…");
+        SerwerX5.raport(this, r, (ok, kod) -> {
+            raportKod = ok ? kod : null;
+            dopiszDiag(ok ? "RAPORT na serwerze: " + kod + " – napisz Claude „raport X5 " + kod + "”" : "RAPORT: nie wysłany – " + kod);
+            if (biezacy.equals("test")) zbuduj();
+        });
+    }
+
+    private volatile boolean zwiadTrwa = false;
+    void zwiad() {
+        if (zwiadTrwa) { toast("Zwiad już trwa"); return; }
+        zwiadTrwa = true;
+        dopiszDiag("ZWIAD: zbieram aplikacje producenta i wysyłam na serwer (to potrwa kilka minut, internet z hotspotu)…");
+        new Thread(() -> {
+            String w;
+            try { w = Zwiad.wyslij(getApplicationContext(), s2 -> h.post(() -> dopiszDiag("   " + s2))); }
+            catch (Throwable t) { w = "ZWIAD: błąd – " + SerwerX5.opis(t); }
+            final String ww = w;
+            h.post(() -> { zwiadTrwa = false; dopiszDiag(ww); });
+        }, "x5-zwiad").start();
     }
 
     void pokazQrRaportu() {

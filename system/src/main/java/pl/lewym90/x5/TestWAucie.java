@@ -550,6 +550,12 @@ final class TestWAucie {
         opis("X5 System widzi: " + (kon == null ? "wczytuję kontakty…" : kon.size() + " kontaktów") + ", "
                 + (Telefon.ostatnie == null ? "…" : Telefon.ostatnie.size() + " połączeń w historii") + ", iPhone "
                 + (pol == null ? "– nie wiadomo" : pol ? "połączony" : "NIE jest połączony") + ".", 22);
+        ObdBt.Wynik bt = ObdBt.sprawdz(g);   // od 1.10: czy przejściówka OBD po Bluetooth podłączy się obok iPhone'a
+        odp.put("Bluetooth dla przejściówki OBD", bt.krotko);
+        TextView tb = Ui.tekst(g, "Przejściówka OBD po Bluetooth: " + bt.krotko, 20,
+                bt.werdykt == ObdBt.TAK || bt.werdykt == ObdBt.CHYBA ? g.m.akcent : bt.werdykt == ObdBt.NIE ? 0xFFE0533F : g.m.sub, Ui.J400);
+        tb.setSingleLine(false); tb.setMaxLines(3);
+        tresc.addView(tb, Ui.lpM(Ui.MATCH, Ui.WRAP, 0, 10, 0, 0));
         if (kon != null && !kon.isEmpty()) {
             instrukcja(
                     "Stuknij osobę poniżej, do której możesz zadzwonić na próbę (albo pomiń).",
@@ -729,6 +735,12 @@ final class TestWAucie {
 
     private void krokKoniec() {
         Motyw m = g.m;
+        if (g.raportKod != null) {   // od 1.10: raport sam poszedł na Serwer X5
+            tytul("Gotowe – raport jest na serwerze");
+            instrukcja("W czacie z Claude napisz: „raport X5 " + g.raportKod + "”.", "Nic więcej nie musisz robić.");
+            przycisk(dol, "Zakończ", true, () -> g.koniecTestu("diagnostyka"));
+            return;
+        }
         tytul("Gotowe – wyślij mi raport");
         LinearLayout r = Ui.poziom(g, 40);
         r.setGravity(Gravity.TOP);

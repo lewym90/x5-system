@@ -254,10 +254,23 @@ final class KartaKalendarza {
             }
         }
         p.addView(new View(g), Ui.lpW(1, 0, 1));
-        if (!a.miejsce.isEmpty()) {
-            View b = przycisk("Prowadź", R.drawable.ic_nav);
-            b.setOnClickListener(v -> prowadz(a));
-            p.addView(b, Ui.lp(MATCH, 64));
+        boolean tel = !a.telefon.isEmpty();
+        if (!a.miejsce.isEmpty() || tel) {
+            // od 1.10: obok „Prowadź” telefon klienta z wpisu – „Zadzwoń” przez iPhone'a
+            LinearLayout rz = Ui.poziom(g, 12);
+            rz.setClipChildren(false);
+            if (!a.miejsce.isEmpty()) {
+                View b = przycisk("Prowadź", R.drawable.ic_nav);
+                b.setOnClickListener(v -> prowadz(a));
+                rz.addView(b, Ui.lpW(0, 64, 1));
+            }
+            if (tel) {
+                View z;
+                if (a.miejsce.isEmpty()) { z = przycisk("Zadzwoń", R.drawable.ic_phone); rz.addView(z, Ui.lpW(0, 64, 1)); }
+                else { z = guzik(R.drawable.ic_phone, true); rz.addView(z, Ui.lp(64, 64)); }
+                z.setOnClickListener(v -> { zamknij(); g.zadzwon(a.telefon, a.tytul); });
+            }
+            p.addView(rz, Ui.lp(MATCH, 64));
         }
         return p;
     }

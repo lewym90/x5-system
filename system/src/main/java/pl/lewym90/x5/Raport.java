@@ -188,7 +188,7 @@ final class Raport {
     }
 
     /** Czyta binarny AndroidManifest innej aplikacji (publiczne API, bez uprawnień specjalnych). */
-    private static String manifest(Context c, String pkg) {
+    static String manifest(Context c, String pkg) {
         StringBuilder s = new StringBuilder();
         try {
             Context pc = c.createPackageContext(pkg, 0);

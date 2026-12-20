@@ -89,6 +89,9 @@ final class MapaOffline {
         } catch (Throwable e) { return null; }
     }
 
+    /** Surowy kafel 14 (wektorowy) – do dróg przed autem (fotoradary); null = brak mapy albo kafla. */
+    static byte[] kafel14(Context c, int x, int y) { if (!jest(c)) return null; return surowy14(x, y); }
+
     /** Kafel 256×256 poziomu 16 (jak w MapaView). null = poza mapą (np. za granicą) – wtedy MapaView bierze mapę z internetu.
      *  Jeden kafel 14 rysuje się raz i od razu tnie na 16 kafli 16 – mapa obrócona w kierunku jazdy potrzebuje ich więcej naraz. */
     static Bitmap kafel16(Context c, int paleta, int x16, int y16) {

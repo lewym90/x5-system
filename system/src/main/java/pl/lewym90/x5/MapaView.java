@@ -90,7 +90,13 @@ final class MapaView extends View {
         p.setColorFilter(new android.graphics.ColorMatrixColorFilter(mx));
         strz.setColor(akcent);
         strzalka.moveTo(0, -16); strzalka.lineTo(12, 13); strzalka.lineTo(0, 6); strzalka.lineTo(-12, 13); strzalka.close();
+        // przytrzymanie = zgłoś fotoradar; zwykłe stuknięcie idzie dalej do karty z mapą (jak dotąd)
+        setOnLongClickListener(v -> { Runnable r = dlugie; if (r == null) return false; performHapticFeedback(android.view.HapticFeedbackConstants.LONG_PRESS); r.run(); return true; });
+        setOnClickListener(v -> { android.view.ViewParent pr = getParent(); while (pr instanceof View) { View pv = (View) pr; if (pv.hasOnClickListeners()) { pv.performClick(); return; } pr = pv.getParent(); } });
     }
+
+    /** Przytrzymanie palca na mapie (od 1.10): „Zgłoś fotoradar” – ustawia Glowna. */
+    static volatile Runnable dlugie;
 
     private static boolean posprzatane = false;
     /** Kafelki CARTO z wersji 1.1 (z napisem „API KEY REQUIRED”) – kasujemy raz. */
@@ -175,6 +181,7 @@ final class MapaView extends View {
             }
         }
         rysujTrase(c, ox, oy, sx, sy, r);
+        rysujZagrozenia(c, ox, oy, sx, sy, r);
         c.restore();
         // 3. auto: strzałka zawsze w górę (mapa kręci się pod nią)
         if (ceramika) { krazek(c, sx, sy, roznica(obrot, kurs)); if (ruch && isShown()) postInvalidateDelayed(33); return; }
@@ -202,6 +209,58 @@ final class MapaView extends View {
             synchronized (NAPISY_W_TOKU) { NAPISY_W_TOKU.remove(k); }
             h.post(this::invalidate);
         });
+    }
+
+    /** Fotoradary, kamery na czerwonym i końce odcinkowych pomiarów na mapie – zawsze „na stojąco” (od 1.10). */
+    private final Paint zn = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private java.util.List<Zagrozenia.Punkt> blisko = new java.util.ArrayList<>();
+    private double bliskoLat = Double.NaN, bliskoLon;
+    private void rysujZagrozenia(Canvas c, double ox, double oy, float sx, float sy, float r) {
+        if (!Zagrozenia.jest()) return;
+        double mPx = 156543.03392 * Math.cos(Math.toRadians(lat)) / (1 << Z) * 256.0 / T;   // metry na piksel
+        double prom = r * mPx + 100;
+        if (Double.isNaN(bliskoLat) || Zagrozenia.odl(bliskoLat, bliskoLon, lat, lon) > 150) { blisko = Zagrozenia.wPoblizu(lat, lon, Math.min(6000, prom + 300)); bliskoLat = lat; bliskoLon = lon; }
+        for (Zagrozenia.Punkt z : blisko) znaczek(c, tx(z.lon, Z) * T - ox, ty(z.lat, Z) * T - oy, sx, sy, r, z.typ == Zagrozenia.CZERWONE ? 'c' : z.typ == Zagrozenia.ODCINEK ? 'o' : 'f', z.limit);
+        for (Zagrozenia.Odcinek s : Zagrozenia.odcinki()) {
+            if (Zagrozenia.odl(lat, lon, s.aLat, s.aLon) < prom) znaczek(c, tx(s.aLon, Z) * T - ox, ty(s.aLat, Z) * T - oy, sx, sy, r, 'o', s.limit);
+            if (Zagrozenia.odl(lat, lon, s.bLat, s.bLon) < prom) znaczek(c, tx(s.bLon, Z) * T - ox, ty(s.bLat, Z) * T - oy, sx, sy, r, 'o', s.limit);
+        }
+    }
+
+    private void znaczek(Canvas c, double px, double py, float sx, float sy, float r, char typ, int limit) {
+        float x = (float) px, y = (float) py;
+        if (!wKole(x - sx, y - sy, r)) return;
+        c.save();
+        c.translate(x, y);
+        c.rotate(obrot);   // mapa jest obrócona – znak stoi prosto
+        float R = 17;
+        zn.setStyle(Paint.Style.FILL);
+        zn.setColor(0x40000000);
+        c.drawCircle(0, 2, R + 1, zn);
+        if (typ == 'c') {
+            zn.setColor(0xFF242424);
+            c.drawRoundRect(-8, -R, 8, R, 6, 6, zn);
+            zn.setColor(0xFFFF3B30); c.drawCircle(0, -10, 4.5f, zn);
+            zn.setColor(0xFF6A5A1E); c.drawCircle(0, 0, 4.5f, zn);
+            zn.setColor(0xFF24552F); c.drawCircle(0, 10, 4.5f, zn);
+        } else {
+            zn.setColor(0xFFFFFFFF); c.drawCircle(0, 0, R, zn);
+            zn.setStyle(Paint.Style.STROKE); zn.setStrokeWidth(4.5f); zn.setColor(typ == 'o' ? 0xFF1F6FE0 : 0xFFE0261E);
+            c.drawCircle(0, 0, R - 2.5f, zn);
+            zn.setStyle(Paint.Style.FILL); zn.setColor(0xFF111111);
+            if (limit > 0) {
+                zn.setTypeface(Ui.J600); zn.setTextAlign(Paint.Align.CENTER); zn.setTextSize(limit >= 100 ? 12.5f : 15);
+                Paint.FontMetrics fm = zn.getFontMetrics();
+                c.drawText(String.valueOf(limit), 0, -(fm.ascent + fm.descent) / 2f, zn);
+            } else if (typ == 'o') {
+                zn.setTypeface(Ui.J600); zn.setTextAlign(Paint.Align.CENTER); zn.setTextSize(11);
+                c.drawText("OPP", 0, 4, zn);
+            } else {
+                c.drawRoundRect(-8, -4, 8, 6, 2, 2, zn); c.drawRect(-3, -7, 3, -4, zn);
+                zn.setColor(0xFFFFFFFF); c.drawCircle(0, 1, 3, zn);
+            }
+        }
+        c.restore();
     }
 
     private void rysujTrase(Canvas c, double ox, double oy, float sx, float sy, float r) {

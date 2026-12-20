@@ -19,6 +19,13 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_LOCATION" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <!-- od 1.10: aktualizacja jednym stuknięciem, kilometrówka w tle, SMS-y z iPhone'a (Bluetooth MAP) -->
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
+    <uses-permission android:name="android.permission.ACCESS_BACKGROUND_LOCATION" />
+    <uses-permission android:name="android.permission.RECEIVE_SMS" />
+    <!-- od 1.10: sprawdzenie, czy przejściówka OBD po Bluetooth podłączy się obok iPhone'a -->
+    <uses-permission android:name="android.permission.BLUETOOTH" android:maxSdkVersion="30" />
+    <uses-permission android:name="android.permission.BLUETOOTH_ADMIN" android:maxSdkVersion="30" />
 
     <application
         android:label="X5 System"
@@ -66,6 +73,18 @@
             android:name=".NawiUsluga"
             android:exported="false"
             android:foregroundServiceType="location" />
+
+        <service
+            android:name=".Jazda"
+            android:exported="false"
+            android:foregroundServiceType="location" />
+
+        <receiver android:name=".Aktualizacja$Odbiornik" android:exported="false" />
+        <receiver android:name=".Aktualizacja$PoAktualizacji" android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+            </intent-filter>
+        </receiver>
 
         <receiver android:name=".Start" android:exported="true">
             <intent-filter>

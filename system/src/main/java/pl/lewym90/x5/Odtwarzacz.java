@@ -139,17 +139,25 @@ final class Odtwarzacz {
         return null;
     }
 
-    String tytul() {
+    String tytul() { return opis()[0]; }
+    String wykonawca() { return opis()[1]; }
+
+    private String opisZ = null;
+    private String[] opisNa = { "", "" };
+    /** Tytuł i wykonawca; z YouTube (np. przez Bluetooth z iPhone'a) uporządkowane przez Utwor.czysc. */
+    private String[] opis() {
         String t = tekst(MediaMetadata.METADATA_KEY_TITLE);
         if (t.isEmpty()) t = tekst(MediaMetadata.METADATA_KEY_DISPLAY_TITLE);
-        return t;
-    }
-    String wykonawca() {
         String a = tekst(MediaMetadata.METADATA_KEY_ARTIST);
         if (a.isEmpty()) a = tekst(MediaMetadata.METADATA_KEY_ALBUM_ARTIST);
         if (a.isEmpty()) a = tekst(MediaMetadata.METADATA_KEY_DISPLAY_SUBTITLE);
-        if (a.isEmpty() && radio()) a = tekst(MediaMetadata.METADATA_KEY_ALBUM);
-        return a;
+        boolean r = radio();
+        if (a.isEmpty() && r) a = tekst(MediaMetadata.METADATA_KEY_ALBUM);
+        if (r) return new String[] { t, a };
+        String alb = tekst(MediaMetadata.METADATA_KEY_ALBUM);
+        String klucz = t + "\u0001" + a + "\u0001" + alb;
+        if (!klucz.equals(opisZ)) { opisNa = Utwor.czysc(t, a, alb); opisZ = klucz; }
+        return opisNa;
     }
     /** Album (bez radia – tam w albumie bywa nazwa stacji). */
     String album() { return radio() ? "" : tekst(MediaMetadata.METADATA_KEY_ALBUM); }

@@ -420,6 +420,14 @@ final class Nawigacja {
         } catch (Throwable e) { koniecMowy(id); bledyMowy++; zdarzenieMowy(id, "error"); }
     }
 
+    /** Komunikat X5 System (SMS z iPhone'a) głosem telefonu – ze ściszeniem muzyki jak wskazówka nawigacji. */
+    void powiedz(String t) {
+        ttsStart();
+        if (tts == null) return;
+        if (ttsGotowe) mowTeraz("wiadomosc", t, 1f, 1f, 1f);
+        else g.h.postDelayed(() -> { if (ttsGotowe) mowTeraz("wiadomosc", t, 1f, 1f, 1f); }, 2000);
+    }
+
     private void zdarzenieMowy(String id, String typ) {
         if (web == null || id == null) return;
         String nr = id.replaceAll("[^0-9]", "");

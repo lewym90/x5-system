@@ -241,6 +241,15 @@ final class DiagDodatki {
         return s.toString();
     }
 
+    /** Czy stos Bluetooth radia ma klienta wiadomości (MAP) – bez niego SMS-y z iPhone'a nie przyjdą. */
+    static String mapKlient(Context c) {
+        try {
+            android.content.res.Resources r = c.getPackageManager().getResourcesForApplication("com.android.bluetooth");
+            int id = r.getIdentifier("profile_supported_mapmce", "bool", "com.android.bluetooth");
+            return id == 0 ? "nie wiem (brak wpisu)" : r.getBoolean(id) ? "tak" : "NIE – radio nie odbiera SMS-ów po Bluetooth";
+        } catch (Throwable t) { return "nie wiem (" + t.getClass().getSimpleName() + ")"; }
+    }
+
     static String sesje(Context c) {
         StringBuilder s = new StringBuilder();
         try {

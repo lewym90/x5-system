@@ -1,0 +1,120 @@
+package pl.lewym90.x5;
+
+import org.junit.Test;
+import org.junit.runner.RunWith;
+import org.robolectric.Robolectric;
+import org.robolectric.RobolectricTestRunner;
+import org.robolectric.android.controller.ActivityController;
+import org.robolectric.annotation.Config;
+import org.robolectric.annotation.GraphicsMode;
+import org.robolectric.annotation.LooperMode;
+import org.robolectric.shadows.ShadowLooper;
+
+import java.io.File;
+import java.io.FileWriter;
+import java.util.List;
+import java.util.concurrent.TimeUnit;
+
+import static pl.lewym90.x5.EkranyTest.ustaw;
+import static pl.lewym90.x5.EkranyTest.wywolaj;
+
+/**
+ * Nowości 1.10 we wszystkich wyglądach, jasne i ciemne: pigułka nowej wersji, fotoradar i odcinkowy pomiar, SMS z iPhone'a,
+ * „Zadzwoń” do klienta w Kalendarzu, okno kodu serwera, Ustawienia → System. Zrzuty n110-*.png,
+ * raport nachodzących i wystających napisów: build/ekrany/nowe.txt. /tmp/x5-nowe.txt zawęża (1. linia wyglądy, 2. motywy).
+ */
+@RunWith(RobolectricTestRunner.class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@LooperMode(LooperMode.Mode.PAUSED)
+@Config(sdk = 30, qualifiers = "w1280dp-h720dp-land-mdpi")
+public class NoweTest {
+
+    static Fotoradary.Alert alert(char typ, int limit, String tytul, String opis, boolean alarm) {
+        Fotoradary.Alert a = new Fotoradary.Alert();
+        a.typ = typ; a.limit = limit; a.tytul = tytul; a.opis = opis; a.alarm = alarm;
+        return a;
+    }
+
+    /** Fotoradary wokół miejsca z testów (Lublin, Al. Kraśnicka) – znaki na mapie Startu. */
+    static void fotoradaryWokol() throws Exception {
+        org.json.JSONArray k = new org.json.JSONArray()
+                .put(new org.json.JSONObject().put("id", "t1").put("type", "camera").put("lat", 51.2391).put("lng", 22.5530).put("limit", 50).put("source", "gitd"))
+                .put(new org.json.JSONObject().put("id", "t2").put("type", "redlight").put("lat", 51.2418).put("lng", 22.5462).put("limit", org.json.JSONObject.NULL).put("source", "gitd"))
+                .put(new org.json.JSONObject().put("id", "t3").put("type", "camera").put("lat", 51.2422).put("lng", 22.5520).put("limit", org.json.JSONObject.NULL).put("source", "osm"));
+        org.json.JSONArray o = new org.json.JSONArray().put(new org.json.JSONObject().put("id", "t4").put("type", "section")
+                .put("start", new org.json.JSONArray().put(22.5440).put(51.2385)).put("end", new org.json.JSONArray().put(22.5600).put(51.2370)).put("limit", 70).put("source", "osm"));
+        Zagrozenia.ustawDoTestu(new org.json.JSONObject[] { new org.json.JSONObject().put("cameras", k).put("sections", o) }, null, null);
+    }
+
+    @Test public void nowosci110() throws Exception {
+        EkranyTest.SKRAJNE[0] = true;   // celowo długi wpis Kalendarza – ucięcia idą do skrajne-uciete.txt, uciete.txt zostaje czysty
+        fotoradaryWokol();
+        SkrajneTest.RAPORT.clear();
+        ActivityController<Glowna> c = Robolectric.buildActivity(Glowna.class).create();
+        Glowna a = StyleEkranowTest.przygotuj(c, true);
+        List<Dane.Wpis> plan = KalendarzTest.plan();
+        plan.get(0).telefon = "+48601234567";
+        plan.get(0).tytul = "Prezentacja mieszkania – Pani Nowak (3 pokoje, Kazimierz)";
+        ustaw(a, "wpisy", plan);
+        a.getSharedPreferences("x5", 0).edit().putString("sx_klucz", "test-klucz").putString("sx_www", "https://example.org/x5-api/p/abc/").commit();
+        org.robolectric.Shadows.shadowOf(a.getApplication()).grantPermissions(android.Manifest.permission.RECEIVE_SMS);
+        Jazda.smsOdebrane = 3; Jazda.wyslanePunkty = 1240; Jazda.ostatniaWysylka = System.currentTimeMillis() - 60_000L;
+
+        File wf = new File("/tmp/x5-nowe.txt");
+        String[] style = StartNowy.STYLE, tryby = { "ciemny", "jasny" };
+        if (wf.exists()) { String[] l = new String(java.nio.file.Files.readAllBytes(wf.toPath()), "UTF-8").split("\n"); if (l.length > 0 && !l[0].trim().isEmpty()) style = l[0].trim().split(","); if (l.length > 1 && !l[1].trim().isEmpty()) tryby = l[1].trim().split(","); }
+
+        for (String tr : tryby) for (String s : style) {
+            a.getSharedPreferences("x5", 0).edit().putString("tryb", tr).putString("styl_startu", s).commit();
+            String pf = "n110-" + s + "-" + tr + "-";
+            // Start: nowa wersja + fotoradar (za szybko)
+            Aktualizacja.nowa = "1.10.1"; Aktualizacja.nowaKod = 99; Aktualizacja.opis = "Poprawki kilometrówki i SMS-ów";
+            wywolaj(a, "pokaz", "start");
+            a.wierzch.alert(alert('f', 50, "Fotoradar · 450 m", "ograniczenie 50 · jedziesz 63", true));
+            ShadowLooper.idleMainLooper(100, TimeUnit.MILLISECONDS);
+            SkrajneTest.zrob(a, pf + "start", true);
+            // odcinkowy pomiar + SMS z iPhone'a
+            a.wierzch.alert(alert('o', 90, "Odcinkowy · zostało 3,2 km", "średnia 96 km/h · jedź maks. 84", true));
+            a.wierzch.sms("Ania Kowalska", "+48603111222", "Cześć! Klucze do mieszkania na Dietla zostawiłam u sąsiadki pod 14, domofon nie działa – zadzwoń, jak będziesz na miejscu, to zejdę.");
+            ShadowLooper.idleMainLooper(100, TimeUnit.MILLISECONDS);
+            SkrajneTest.zrob(a, pf + "sms", true);
+            ustaw(a.wierzch, "smsKto", null);
+            a.wierzch.alert(null);
+            // odcinkowy w normie, kamera na czerwonym, zgłoszenie – po kolei na Starcie
+            wywolaj(a, "pokaz", "start");
+            a.wierzch.alert(alert('o', 100, "Odcinkowy · zostało 12,4 km", "średnia 97 km/h · limit 100", false));
+            ShadowLooper.idleMainLooper(100, TimeUnit.MILLISECONDS);
+            SkrajneTest.zrob(a, pf + "opp", true);
+            a.wierzch.alert(alert('c', 0, "Kamera na czerwonym · 280 m", "zwolnij przed światłami", false));
+            ShadowLooper.idleMainLooper(100, TimeUnit.MILLISECONDS);
+            SkrajneTest.zrob(a, pf + "czerwone", true);
+            Fotoradary.Alert z = alert('z', 0, "Fotoradar zgłoszony", "stuknij, żeby cofnąć", false);
+            z.idZgloszenia = "x5:1";
+            a.wierzch.alert(z);
+            ShadowLooper.idleMainLooper(100, TimeUnit.MILLISECONDS);
+            SkrajneTest.zrob(a, pf + "zgloszony", true);
+            a.wierzch.alert(null);
+            Aktualizacja.nowa = null;
+            // Kalendarz z telefonem klienta
+            wywolaj(a, "pokaz", "start");
+            wywolaj(a, "pokazKalendarz");
+            ShadowLooper.idleMainLooper(400, TimeUnit.MILLISECONDS);
+            SkrajneTest.zrob(a, pf + "kal", true);
+            // Ustawienia → System
+            ustaw(a, "sekcja", "system");
+            wywolaj(a, "pokaz", "ustawienia");
+            ShadowLooper.idleMainLooper(100, TimeUnit.MILLISECONDS);
+            SkrajneTest.zrob(a, pf + "system", false);
+            Okna.kod(a);
+            ShadowLooper.idleMainLooper(100, TimeUnit.MILLISECONDS);
+            SkrajneTest.zrob(a, pf + "kod", true);
+            wywolaj(a, "pokaz", "start");
+        }
+        new File("build/ekrany").mkdirs();
+        try (FileWriter f = new FileWriter("build/ekrany/nowe.txt")) { for (String x : SkrajneTest.RAPORT) f.write(x); }
+        a.getSharedPreferences("x5", 0).edit().putString("styl_startu", "klasyczny").putString("tryb", "auto").remove("sx_klucz").remove("sx_www").commit();
+        c.pause().stop().destroy();
+        Zagrozenia.ustawDoTestu(new org.json.JSONObject[0], null, null);
+        EkranyTest.SKRAJNE[0] = false;
+    }
+}

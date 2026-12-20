@@ -166,6 +166,9 @@ final class Diagnostyka {
                 try { String v = am.getParameters(k); if (v != null && !v.isEmpty()) s.append("parametr ").append(k).append(": ").append(v).append('\n'); } catch (Throwable ignored) { }
         } catch (Throwable t) { s.append("błąd: ").append(t).append('\n'); }
 
+        log.dopisz("Bluetooth dla przejściówki OBD…");
+        s.append(ObdBt.raport(c));
+
         log.dopisz("Manifesty producenta (akcje do nasłuchu)…");
         s.append("\n=== RAPORT PODSTAWOWY (jak X5 Zwiad 1) ===\n");
         try { s.append(Raport.pelny(c, co -> log.dopisz("Raport: " + co))); } catch (Throwable t) { s.append("błąd raportu: ").append(t).append('\n'); }

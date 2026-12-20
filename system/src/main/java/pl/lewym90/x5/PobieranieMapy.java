@@ -89,6 +89,8 @@ final class PobieranieMapy {
                     cel.delete();
                     if (t.renameTo(cel)) p.edit().putString("mapa_wersja", p.getString("mapa_dl_wersja", "")).apply();
                     MapaOffline.odswiez();
+                    DrogaPrzed.wyczysc();
+                    Zagrozenia.pobierzWTle(c, true);   // razem z mapą: najnowsze fotoradary, odcinkowe, kamery i głos ostrzeżeń
                 }
                 p.edit().remove("mapa_dl").apply();
                 return new long[] { DownloadManager.STATUS_SUCCESSFUL, ile, razem };

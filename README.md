@@ -1,8 +1,8 @@
 # X5 System
 
-## ⬇️ [POBIERZ X5 SYSTEM 1.9.1 (stuknij tutaj)](https://github.com/lewym90/x5-system/raw/main/pobierz/x5-system.apk)
+## ⬇️ [POBIERZ X5 SYSTEM 1.10 (stuknij tutaj)](https://github.com/lewym90/x5-system/raw/main/pobierz/x5-system.apk)
 
-**Aktualna wersja: 1.9.1** (20.12.2026). Numer wersji widać w X5 System: Ustawienia → System.
+**Aktualna wersja: 1.10** (20.12.2026). Numer wersji widać w X5 System: Ustawienia → System. Od 1.10 kolejne wersje instalują się jednym stuknięciem w pigułkę „Nowa wersja” na ekranie.
 
 **Mapa Polski bez internetu:** [wydanie „mapa-polska”](https://github.com/lewym90/x5-system/releases/tag/mapa-polska) – pobierasz ją w X5 System: Ustawienia → Nawigacja → Mapa bez internetu → Pobierz (ok. 0,9 GB, najlepiej przez Wi-Fi). GitHub odświeża ją co miesiąc.
 
@@ -25,6 +25,8 @@ Działa jak zwykła aplikacja (nie zastępuje ekranu fabrycznego). Radio, telefo
 **Wersja 1.4.3:** mapa Polski bez internetu na kafelku mapy na Starcie – pozycja i okolica widać bez zasięgu (ulice z nazwami, budynki, lasy, woda, tory). Poza Polską mapa dalej z internetu.
 
 **Wersja 1.5:** głos nawigacji już nie wyłącza radia ani muzyki z iPhone'a – na czas komunikatu muzyka się ścisza, a jeśli mimo to stanie, X5 System sam włącza ją z powrotem (Ustawienia → Nawigacja → „Głos nawigacji a muzyka”: ściszaj / zatrzymaj i wznów / mów na muzykę, przycisk „Posłuchaj”). Nawigacja płynniejsza: na radiu jakość „Radio” (ok. 5 razy więcej klatek w pomiarze). Mapa na Starcie obraca się w kierunku jazdy – droga przed autem zawsze u góry, płynny obrót i przesuw, nazwy ulic zawsze czytelne; kompas usunięty. Ustawienia przewijają się palcem.
+
+**Wersja 1.10:** fotoradary, odcinkowe pomiary i kamery na czerwonym – także bez prowadzenia i bez internetu. Dane te same co w nawigacji (oficjalne GITD/CANARD z najnowszego wykazu, OpenStreetMap, własne poprawki i fotoradary zgłoszone z radia); pobierają się razem z mapą bez internetu i odświeżają co dobę, gdy radio ma internet. Radio patrzy na drogę przed autem z mapy w radiu (bez mapy – na kierunek jazdy), więc nie ostrzega o fotoradarach na bocznych i równoległych ulicach. Gong i lektor (Marek albo Zofia, jak w nawigacji – nagrania pobierane raz, potem działają bez internetu): „Uwaga, fotoradar. Ograniczenie do siedemdziesięciu”, a gdy jedziesz za szybko – „Zwolnij!”. Odcinkowy pomiar: ile zostało, Twoja średnia i do ilu zwolnić, gdy średnia za wysoka; na końcu wynik. Kamera na czerwonym – sama pigułka, bez dźwięku. Znaki fotoradarów, kamer i odcinkowych na mapie Startu. Przytrzymanie palca na mapie zgłasza fotoradar w miejscu auta (stuknięcie pigułki cofa). Muzyka i radio na czas komunikatu tylko się ściszają. Ustawienia → System: stan bazy, „Pobierz teraz”, włącz/wyłącz, lektor. Do tego: aktualizacja jednym stuknięciem; Serwer X5 na Twoim serwerze (kilometrówka z wydrukiem dla księgowej, „gdzie zaparkowałem” na WhatsAppie, raporty z testu i zwiad radia prosto na serwer); SMS-y z iPhone'a na ekranie i czytane na głos; „Zadzwoń” przy wpisie Kalendarza z numerem klienta; tytuły z YouTube bez „(Official Video)” i z wykonawcą zamiast nazwy kanału; test Bluetooth pod przejściówkę OBD (Test w aucie → Telefon i Ustawienia → System).
 
 **Wersja 1.9.1:** wszystkie ekrany sprawdzone na skrajnych danych (bardzo długie tytuły i wykonawcy, długie wpisy Kalendarza i adresy, 142 km/h z ograniczeniem 120, 6 pasów, ostrzeżenie pogodowe, pusto zaraz po uruchomieniu) w 6 wyglądach, jasnych i ciemnych. Napisy, które się nie mieszczą, zmniejszają litery zamiast „…” (przyjazd, kilometry, czas jazdy, linia innej nawigacji, pogoda). Tytuły na Starcie bez dopisków typu „– Remastered 2011” i „(Radio Edit)” (pełny tytuł na ekranie Muzyka), czas jazdy „13 h 47 min” zamiast „13 godz. 47 min”, długie nagrania jako „1:06:39”. Poprawki: „Prowadź” w karcie Kalendarza już się nie ucina przy długim wpisie; w Mapie w tle zegar z Kalendarzem nie wchodzą na prędkość; w Obecnym pogoda nie wchodzi na znak BMW, a karta Kalendarza nie wychodzi za dół; w Ceramice temperatura u góry zawsze w całości, bez podwójnego „Dokąd jedziemy?”; Radio FM bez podwójnej nazwy; przed pobraniem pogody nie ma zastępczej ikony; w Teście w aucie przycisk „Dalej” czytelny w Nastroju, Szybie i Mapie w tle, a w pytaniu o wygląd jest Ceramika. Lżej dla radia: trasa i auto w Ceramice bez rozmywanych cieni w każdej klatce, strzałki manewrów i dopasowane napisy liczone raz, okładka szukana raz na utwór.
 
@@ -60,3 +62,13 @@ Co sprawdza:
 4. **Wyślij raport** – raport idzie tylko z radia do iPhone'a w sieci lokalnej (hotspot), nie do internetu.
 
 Budowanie: `gradle :zwiad:assembleRelease` (klucz podpisu poza repozytorium).
+
+## Serwer X5 (od 1.10, na własnym serwerze)
+
+Kilometrówka, „gdzie zaparkowałem”, raporty z radia i zgłoszone fotoradary. Python 3 bez dodatkowych bibliotek, SQLite, za Caddy pod `/x5-api` (obok Gońca i innych aplikacji – niczego im nie zmienia). Fotoradary NIE wymagają serwera.
+
+1. `sudo git clone https://github.com/lewym90/x5-system /opt/x5/zrodlo`
+2. `sudo bash /opt/x5/zrodlo/serwer/install.sh` – na końcu pokazuje 6 cyfr do radia.
+3. Radio: Ustawienia → System → Serwer X5 → Połącz → wpisz kod.
+
+Polecenia: `sudo x5 stan`, `sudo x5 paruj`, `sudo x5 link`, `sudo x5 zgloszenia`, `sudo x5 goniec`, `sudo x5 github`, `sudo x5 dziennik`, `sudo x5 aktualizuj`. Testy: `cd serwer && python3 -m unittest`.
