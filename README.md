@@ -1,8 +1,8 @@
 # X5 System
 
-## ⬇️ [POBIERZ X5 SYSTEM 1.9 (stuknij tutaj)](https://github.com/lewym90/x5-system/raw/main/pobierz/x5-system.apk)
+## ⬇️ [POBIERZ X5 SYSTEM 1.9.1 (stuknij tutaj)](https://github.com/lewym90/x5-system/raw/main/pobierz/x5-system.apk)
 
-**Aktualna wersja: 1.9** (20.12.2026). Numer wersji widać w X5 System: Ustawienia → System.
+**Aktualna wersja: 1.9.1** (20.12.2026). Numer wersji widać w X5 System: Ustawienia → System.
 
 **Mapa Polski bez internetu:** [wydanie „mapa-polska”](https://github.com/lewym90/x5-system/releases/tag/mapa-polska) – pobierasz ją w X5 System: Ustawienia → Nawigacja → Mapa bez internetu → Pobierz (ok. 0,9 GB, najlepiej przez Wi-Fi). GitHub odświeża ją co miesiąc.
 
@@ -25,6 +25,8 @@ Działa jak zwykła aplikacja (nie zastępuje ekranu fabrycznego). Radio, telefo
 **Wersja 1.4.3:** mapa Polski bez internetu na kafelku mapy na Starcie – pozycja i okolica widać bez zasięgu (ulice z nazwami, budynki, lasy, woda, tory). Poza Polską mapa dalej z internetu.
 
 **Wersja 1.5:** głos nawigacji już nie wyłącza radia ani muzyki z iPhone'a – na czas komunikatu muzyka się ścisza, a jeśli mimo to stanie, X5 System sam włącza ją z powrotem (Ustawienia → Nawigacja → „Głos nawigacji a muzyka”: ściszaj / zatrzymaj i wznów / mów na muzykę, przycisk „Posłuchaj”). Nawigacja płynniejsza: na radiu jakość „Radio” (ok. 5 razy więcej klatek w pomiarze). Mapa na Starcie obraca się w kierunku jazdy – droga przed autem zawsze u góry, płynny obrót i przesuw, nazwy ulic zawsze czytelne; kompas usunięty. Ustawienia przewijają się palcem.
+
+**Wersja 1.9.1:** wszystkie ekrany sprawdzone na skrajnych danych (bardzo długie tytuły i wykonawcy, długie wpisy Kalendarza i adresy, 142 km/h z ograniczeniem 120, 6 pasów, ostrzeżenie pogodowe, pusto zaraz po uruchomieniu) w 6 wyglądach, jasnych i ciemnych. Napisy, które się nie mieszczą, zmniejszają litery zamiast „…” (przyjazd, kilometry, czas jazdy, linia innej nawigacji, pogoda). Tytuły na Starcie bez dopisków typu „– Remastered 2011” i „(Radio Edit)” (pełny tytuł na ekranie Muzyka), czas jazdy „13 h 47 min” zamiast „13 godz. 47 min”, długie nagrania jako „1:06:39”. Poprawki: „Prowadź” w karcie Kalendarza już się nie ucina przy długim wpisie; w Mapie w tle zegar z Kalendarzem nie wchodzą na prędkość; w Obecnym pogoda nie wchodzi na znak BMW, a karta Kalendarza nie wychodzi za dół; w Ceramice temperatura u góry zawsze w całości, bez podwójnego „Dokąd jedziemy?”; Radio FM bez podwójnej nazwy; przed pobraniem pogody nie ma zastępczej ikony; w Teście w aucie przycisk „Dalej” czytelny w Nastroju, Szybie i Mapie w tle, a w pytaniu o wygląd jest Ceramika. Lżej dla radia: trasa i auto w Ceramice bez rozmywanych cieni w każdej klatce, strzałki manewrów i dopasowane napisy liczone raz, okładka szukana raz na utwór.
 
 **Wersja 1.9:** szósty wygląd do wyboru w Ustawieniach → Wygląd: „Ceramika” – matowa ceramika (jasna albo grafitowa) z jednym miedzianym akcentem; karty i przyciski unoszą się nad tłem na miękkich cieniach. Start: po lewej manewr (miedziana strzałka, odległość, ulica, pasy ruchu, przyjazd, czas i kilometry), a bez prowadzenia najbliższy wpis z Kalendarza z „Prowadź” i ulubione cele z odległością; w środku mapa w zagłębieniu z bryłami budynków, drzewami w parkach i miedzianą trasą; po prawej prędkość z ograniczeniem (bez ograniczenia – pogoda) i muzyka z falą postępu. Dok to jedna listwa z miedzianym „Do domu”. Muzyka, Telefon, Aplikacje, Ustawienia, karta Kalendarza i okna Telefonu też w tym wyglądzie, jasne i ciemne. Czcionka Inter.
 

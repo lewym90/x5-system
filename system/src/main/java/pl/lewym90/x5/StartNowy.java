@@ -72,6 +72,7 @@ abstract class StartNowy {
 
     /** Ikony pogody są narysowane na ciemne tło (jasna chmura) – na jasnym je przyciemniamy. */
     void ikonaPogody(ImageView v) {
+        if (g.pogoda == null) { v.setImageDrawable(null); return; }   // zanim przyjdzie pogoda – puste miejsce (nie zastępcza ikona)
         v.setImageResource(ikonaPogody());
         if (jasny) v.setColorFilter(0xFFB3BAC4, android.graphics.PorterDuff.Mode.MULTIPLY); else v.clearColorFilter();
     }
@@ -100,11 +101,29 @@ abstract class StartNowy {
             x.pasy = n.pasy; x.pasyMij = n.pasyMij;
             double k = Nawigacja.km(n.zostalo);
             if (n.kmStart > 0 && k > 0) x.postep = (float) Math.max(0, Math.min(1, 1 - k / n.kmStart));
+            x.czas = krotko(x.czas);
             return x;
         }
         String[] s = Sluchacz.nawigacja;
-        if (s != null && !(s[0].isEmpty() && s[1].isEmpty())) { x.on = true; x.dyst = s[0]; x.tekst = s[1]; x.linia = s[2]; x.ik = Sluchacz.nawigacjaIkona; }
+        if (s != null && !(s[0].isEmpty() && s[1].isEmpty())) { x.on = true; x.dyst = s[0]; x.tekst = s[1]; x.linia = krotko(s[2]); x.ik = Sluchacz.nawigacjaIkona; }
         return x;
+    }
+
+    /** „13 godz. 47 min” → „13 h 47 min” – krótsze, mieści się w kolumnie (na radiu liczy się każdy piksel). */
+    static String krotko(String s) {
+        if (s == null) return "";
+        return s.replace(" godz. ", " h ").replace(" godz.", " h").replace(" godz ", " h ").replace("godz.", "h");
+    }
+
+    private static final java.util.regex.Pattern DOPISEK = java.util.regex.Pattern.compile(
+            "\\s*(?:[-–—]\\s*|[(\\[]\\s*)(?:\\d{4}\\s+)?(?:digital\\s+)?(?:remaster(?:ed)?(?:\\s+version)?|radio\\s+edit|single\\s+version|album\\s+version|original\\s+mix|mono(?:\\s+version)?|stereo(?:\\s+version)?|explicit|bonus\\s+track)(?:\\s+\\d{4})?(?:\\s+version)?\\s*[)\\]]?",
+            java.util.regex.Pattern.CASE_INSENSITIVE);
+
+    /** Tytuł na kartach Startu bez dopisków wydania („– Remastered 2011”, „(Radio Edit)”); pełny jest na ekranie Muzyka. */
+    static String krotkiTytul(String t) {
+        if (t == null || t.isEmpty()) return "";
+        String k = DOPISEK.matcher(t).replaceAll("").trim();
+        return k.isEmpty() ? t : k;
     }
 
     Bitmap strzalka(Man x, int rozm, int kolor) {
@@ -368,8 +387,8 @@ abstract class StartNowy {
         }
         muzTresc.setVisibility(View.VISIBLE);
         if (muzBrak != null) muzBrak.setVisibility(View.GONE);
-        if (tvZr != null) tvZr.setText(s.zrodlo);
-        Ui.dopasuj(tvTyt, s.tytul.isEmpty() ? "—" : s.tytul, szerTyt, maksTyt, minTyt, 2);
+        if (tvZr != null) tvZr.setText(s.zrodlo.equalsIgnoreCase(s.tytul) ? "" : s.zrodlo);   // Radio FM bez opisu: nie dwa razy „Radio FM”
+        Ui.dopasuj(tvTyt, s.tytul.isEmpty() ? "—" : krotkiTytul(s.tytul), szerTyt, maksTyt, minTyt, 2);
         if (tvWyk != null) { tvWyk.setText(s.wyk); tvWyk.setVisibility(s.wyk.isEmpty() ? View.GONE : View.VISIBLE); }
         if (ivGraj != null) ivGraj.setImageResource(s.gra ? R.drawable.ic_pause : R.drawable.ic_play);
         if (ivOkl != null) {
@@ -525,12 +544,12 @@ abstract class StartNowy {
             tvOdcz = t("", 18, SUB, Ui.J400);
             r1.addView(tvTemp); r1.addView(tvOdcz, Ui.lpM(Ui.WRAP, Ui.WRAP, 0, 0, 0, 5));
             c.addView(r1);
-            tvPog2 = t("", 18, SUB, Ui.J400);
+            tvPog2 = Ui.auto(t("", 18, SUB, Ui.J400), 14);
             c.addView(tvPog2);
             r.addView(c, Ui.lpW(0, Ui.WRAP, 1));
             p.addView(r);
-            tvOstrz = t("", 19, jasny ? 0xFFA45F00 : 0xFFFFC46B, Ui.J500);
-            p.addView(tvOstrz, Ui.lpM(Ui.WRAP, Ui.WRAP, 0, 12, 0, 0));
+            tvOstrz = Ui.auto(t("", 19, jasny ? 0xFFA45F00 : 0xFFFFC46B, Ui.J500), 14);
+            p.addView(tvOstrz, Ui.lpM(Ui.MATCH, Ui.WRAP, 0, 12, 0, 0));
             return p;
         }
 
@@ -589,7 +608,7 @@ abstract class StartNowy {
             eKolumny.setPadding(24, 18, 24, 22);
             eDoj = kolumna(eKolumny, "Przyjazd"); eZost = kolumna(eKolumny, "Zostało"); eCzas = kolumna(eKolumny, "Czas");
             f.addView(eKolumny, new FrameLayout.LayoutParams(Ui.MATCH, Ui.WRAP));
-            eLinia = t("", 24, TXT, Ui.J400);
+            eLinia = Ui.auto(t("", 24, TXT, Ui.J400), 16);
             eLinia.setPadding(24, 22, 24, 22);
             f.addView(eLinia, new FrameLayout.LayoutParams(Ui.MATCH, Ui.WRAP));
             ePasekTlo = Ui.kreska(g, KRESKA);
@@ -604,9 +623,10 @@ abstract class StartNowy {
 
         private TextView kolumna(LinearLayout r, String etyk) {
             LinearLayout c = Ui.pion(g, 2);
+            c.setPadding(0, 0, 14, 0);   // odstęp między kolumnami, gdy wartości są długie („1 234 km” obok „13 h 47 min”)
             c.addView(t(etyk, 16, SUB, Ui.J400));
-            TextView v = t("", 38, TXT, Ui.J500);
-            c.addView(v);
+            TextView v = Ui.auto(t("", 38, TXT, Ui.J500), 22);   // „1 234 km”, „13 h 47 min” – mniejsze litery zamiast „…”
+            c.addView(v, Ui.lp(Ui.MATCH, Ui.WRAP));
             r.addView(c, Ui.lpW(0, Ui.WRAP, 1));
             return v;
         }
@@ -734,6 +754,23 @@ abstract class StartNowy {
             e.addView(d, lp);
         }
 
+        /**
+         * Lewa kolumna bez prowadzenia (zegar z pogodą + Kalendarz) kończy się nad prędkością. Przy długim wpisie
+         * i ostrzeżeniu pogodowym po kolei: bez drugiej linii pogody, mniejszy zegar, bez opisu wpisu.
+         */
+        private void zmiescLewa() {
+            int max = H - 26 - 76 - 16 - 24;
+            tvZeg.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, 112);
+            tvPog2.setVisibility(tvPog2.getText().length() == 0 ? View.GONE : View.VISIBLE);
+            kOpis.setVisibility(kOpis.getText().length() == 0 ? View.GONE : View.VISIBLE);
+            if (Ui.miesci(lewa, 456, max)) return;
+            tvPog2.setVisibility(View.GONE);
+            if (Ui.miesci(lewa, 456, max)) return;
+            tvZeg.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, 88);
+            if (Ui.miesci(lewa, 456, max)) return;
+            kOpis.setVisibility(View.GONE);
+        }
+
         @Override void odswiez(int co) {
             Man x = man();
             if ((co & (NAWI | ZEGAR)) != 0) {
@@ -757,11 +794,12 @@ abstract class StartNowy {
             }
             if ((co & (KAL | ZEGAR)) != 0) {
                 Object[] k = kalendarz();
-                kKiedy.setText((String) k[0]); kTyt.setText((String) k[1]); kOpis.setText((String) k[2]);
+                kKiedy.setText((String) k[0]); Ui.dopasuj(kTyt, (String) k[1], 456 - 52, 30, 22, 2); kOpis.setText((String) k[2]);
                 kOpis.setVisibility(((String) k[2]).isEmpty() ? View.GONE : View.VISIBLE);
                 wpis = (Dane.Wpis) k[3];
                 kJedz.setVisibility(wpis != null && !wpis.miejsce.isEmpty() ? View.VISIBLE : View.GONE);
             }
+            if ((co & (NAWI | ZEGAR | POGODA | KAL)) != 0 && !x.on) zmiescLewa();
             if ((co & MUZ) != 0) {
                 Glowna.Muz s = pokazMuzyke();
                 String kl = s.jest ? s.klucz + (s.zastepcza ? "" : "#" + (s.okladka == null ? 0 : s.okladka.getGenerationId())) : "-";
@@ -953,8 +991,8 @@ abstract class StartNowy {
             eKol = Ui.poziom(g, 0);
             eDoj = wartosc(eKol, "przyjazd"); eZost = wartosc(eKol, ""); eCzas = wartosc(eKol, "");
             etaP.addView(eKol, Ui.lp(Ui.MATCH, Ui.WRAP));
-            eLinia = t("", 20, TXT, Ui.J400);
-            etaP.addView(eLinia);
+            eLinia = Ui.auto(t("", 20, TXT, Ui.J400), 15);
+            etaP.addView(eLinia, Ui.lp(Ui.MATCH, Ui.WRAP));
             etaP.setOnClickListener(v -> g.otworzNawigacje());
             dol.addView(etaP, Ui.lp(Ui.MATCH, Ui.WRAP));
             kalP = pigulka(22, 16, 16, 16);

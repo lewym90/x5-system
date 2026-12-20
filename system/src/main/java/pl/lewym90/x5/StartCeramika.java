@@ -32,7 +32,7 @@ final class StartCeramika extends StartNowy {
     private MapaView mapa;
     private TextView gps, tvZeg, tvData, tvTemp, tvOstrz, kKiedy, kTyt, kOpis, kJedz;
     private ImageView ivPog, ivMan, ivPogP;
-    private View dokadP, prawyPog, kartaKal, kartaMan, linieCele;
+    private View dokadP, prawyPog, kartaKal, kartaMan, linieCele, kreskaPred;
     private LinearLayout cele, eKol;
     private TextView mDyst, mJedn, mTekst, mZnak, eDoj, eCzas, eZost, eLinia, vPred, vJedn, znak, tPogP, tPogP2;
     private Widoki.Pasy mPasy;
@@ -77,8 +77,10 @@ final class StartCeramika extends StartNowy {
 
         LinearLayout p = Ui.poziom(g, 12);
         p.setGravity(Gravity.END | Gravity.CENTER_VERTICAL);
-        tvOstrz = t("", 18, SUB, Ui.J500);
-        p.addView(tvOstrz, Ui.lpM(Ui.WRAP, Ui.WRAP, 0, 4, 10, 0));
+        tvOstrz = Ui.auto(t("", 18, SUB, Ui.J500), 13);   // ostrzeżenie zajmuje tyle, ile zostanie – temperatura zawsze cała
+        tvOstrz.setGravity(Gravity.END);
+        p.addView(tvOstrz, Ui.lpM(0, Ui.WRAP, 0, 4, 10, 0));
+        ((LinearLayout.LayoutParams) tvOstrz.getLayoutParams()).weight = 1;
         ivPog = new ImageView(g);
         ivPog.setScaleType(ImageView.ScaleType.FIT_CENTER);
         p.addView(ivPog, Ui.lp(40, 34));
@@ -101,7 +103,7 @@ final class StartCeramika extends StartNowy {
         kTyt = wiele("", 30, TXT, Ui.J600, 2);
         kTyt.setLetterSpacing(-0.01f);
         k.addView(kTyt, Ui.lpM(Ui.MATCH, Ui.WRAP, 0, 10, 0, 0));
-        kOpis = t("", 19, SUB, Ui.J400);
+        kOpis = wiele("", 19, SUB, Ui.J400, 2);
         k.addView(kOpis, Ui.lpM(Ui.MATCH, Ui.WRAP, 0, 4, 0, 0));
         kJedz = t("Prowadź", 20, 0xFFFFFFFF, Ui.J600);
         kJedz.setGravity(Gravity.CENTER);
@@ -134,12 +136,8 @@ final class StartCeramika extends StartNowy {
         if (kl.toString().equals(celeKlucz)) return;
         celeKlucz = kl.toString();
         cele.removeAllViews();
-        if (l.isEmpty()) {
-            LinearLayout r = wiersz(R.drawable.ic_search, "Dokąd jedziemy?", "", SUB);
-            r.setOnClickListener(v -> dokad());
-            cele.addView(r, Ui.lp(Ui.MATCH, 58));
-            return;
-        }
+        linieCele.setVisibility(l.isEmpty() ? View.GONE : View.VISIBLE);
+        if (l.isEmpty()) return;   // „Dokąd jedziemy?” jest na mapie obok – bez powtórki
         for (int i = 0; i < l.size() && i < ile; i++) {
             String[] c = l.get(i);
             if (i > 0) cele.addView(Ui.kreska(g, LINIA), Ui.lp(Ui.MATCH, 1));
@@ -194,7 +192,7 @@ final class StartCeramika extends StartNowy {
         d.addView(mJedn, Ui.lpM(Ui.WRAP, Ui.WRAP, 0, 0, 0, 8));
         r.addView(d, Ui.lpW(0, Ui.WRAP, 1));
         k.addView(r);
-        mTekst = wiele("", 26, TXT, Ui.J500, 2);
+        mTekst = wiele("", 26, TXT, Ui.J500, 3);
         k.addView(mTekst, Ui.lpM(Ui.MATCH, Ui.WRAP, 0, 22, 0, 0));
         mZnak = t("", 18, SUB, Ui.J400);
         k.addView(mZnak, Ui.lpM(Ui.WRAP, Ui.WRAP, 0, 4, 0, 0));
@@ -221,7 +219,7 @@ final class StartCeramika extends StartNowy {
         eDoj = t("", 32, TXT, Ui.J600);
         eDoj.setLetterSpacing(-0.02f);
         ac.addView(eDoj, Ui.lp(Ui.WRAP, Ui.WRAP));   // WRAP: przy zmianie godziny kolumna ma urosnąć (MATCH nie przelicza rodzica)
-        ac.addView(t("Przyjazd", 17, SUB, Ui.J400), Ui.lpM(Ui.WRAP, Ui.WRAP, 0, -4, 0, 0));
+        ac.addView(t("Przyjazd", 17, SUB, Ui.J400), Ui.lpM(Ui.WRAP, Ui.WRAP, 0, 2, 0, 0));
         a.addView(ac);
         eKol.addView(a, Ui.lpW(0, Ui.WRAP, 1.2f));
         eKol.addView(Ui.kreska(g, LINIA), Ui.lpM(2, 64, 4, 0, 20, 0));
@@ -242,16 +240,19 @@ final class StartCeramika extends StartNowy {
         LinearLayout r = Ui.poziom(g, 12);
         r.setGravity(Gravity.CENTER_VERTICAL);
         r.addView(Ui.ikona(g, ikona, SUB, 22), Ui.lp(22, 22));
-        TextView v = t("", 23, TXT, Ui.J500);
-        r.addView(v);
-        rodzic.addView(r);
+        TextView v = Ui.auto(t("", 23, TXT, Ui.J500), 16);
+        r.addView(v, Ui.lpW(0, Ui.WRAP, 1));
+        rodzic.addView(r, Ui.lp(Ui.MATCH, Ui.WRAP));
         return v;
     }
 
     /** Strzałka manewru w miedzi (gradient od jasnej do ciemnej), jak w makiecie. */
+    private Bitmap zrodloStrz, miedzStrz;
     private Bitmap strzalkaMiedz(Man x) {
         Bitmap b = strzalka(x, 120, 0xFFFFFFFF);
         if (b == null) return null;
+        if (b == zrodloStrz && miedzStrz != null) return miedzStrz;   // ta sama strzałka co przed chwilą
+        zrodloStrz = b;
         Bitmap o = Bitmap.createBitmap(b.getWidth(), b.getHeight(), Bitmap.Config.ARGB_8888);
         Canvas c = new Canvas(o);
         c.drawBitmap(b, 0, 0, null);
@@ -259,7 +260,7 @@ final class StartCeramika extends StartNowy {
         p.setXfermode(new PorterDuffXfermode(PorterDuff.Mode.SRC_IN));
         p.setShader(new LinearGradient(0, 0, b.getWidth() * 0.4f, b.getHeight(), Ceramika.miedz1(!jasny), Ceramika.miedz2(!jasny), Shader.TileMode.CLAMP));
         c.drawRect(0, 0, o.getWidth(), o.getHeight(), p);
-        return o;
+        return miedzStrz = o;
     }
 
     // ================================================================== mapa w zagłębieniu
@@ -316,7 +317,8 @@ final class StartCeramika extends StartNowy {
         vJedn = t("km/h", 20, SUB, Ui.J400);
         v.addView(vJedn, Ui.lpM(Ui.WRAP, Ui.WRAP, 0, 2, 0, 0));
         k.addView(v, Ui.lpW(0, Ui.WRAP, 1));
-        k.addView(Ui.kreska(g, LINIA), Ui.lp(2, 84));
+        kreskaPred = Ui.kreska(g, LINIA);
+        k.addView(kreskaPred, Ui.lp(2, 84));
         FrameLayout pr = new FrameLayout(g);
         znak = t("", 40, 0xFF161311, Ui.font(g, "inter700"));
         znak.setGravity(Gravity.CENTER);
@@ -327,12 +329,13 @@ final class StartCeramika extends StartNowy {
         pg.setGravity(Gravity.CENTER);
         ivPogP = new ImageView(g);
         ivPogP.setScaleType(ImageView.ScaleType.FIT_CENTER);
-        pg.addView(ivPogP, Ui.lp(54, 46));
+        pg.setPadding(14, 0, 0, 0);
+        pg.addView(ivPogP, Ui.lp(46, 40));
         LinearLayout pt = Ui.pion(g, 0);
-        tPogP = t("", 34, TXT, Ui.J600);
-        tPogP2 = t("", 16, SUB, Ui.J400);
-        pt.addView(tPogP, Ui.lp(Ui.WRAP, Ui.WRAP)); pt.addView(tPogP2, Ui.lp(Ui.WRAP, Ui.WRAP));
-        pg.addView(pt);
+        tPogP = Ui.auto(t("", 34, TXT, Ui.J600), 24);
+        tPogP2 = Ui.auto(t("", 16, SUB, Ui.J400), 12);
+        pt.addView(tPogP, Ui.lp(Ui.MATCH, Ui.WRAP)); pt.addView(tPogP2, Ui.lp(Ui.MATCH, Ui.WRAP));
+        pg.addView(pt, Ui.lpW(0, Ui.WRAP, 1));
         prawyPog = pg;
         pr.addView(pg, new FrameLayout.LayoutParams(Ui.MATCH, Ui.MATCH, Gravity.CENTER));
         k.addView(pr, Ui.lpW(0, Ui.MATCH, 1));
@@ -436,7 +439,7 @@ final class StartCeramika extends StartNowy {
             if (p != null && ko != 0) { tvOstrz.setText(zdanie(p.status)); tvOstrz.setTextColor(ko); }
             ikonaPogody(ivPogP);
             tPogP.setText(temp());
-            tPogP2.setText(g.pogoda == null ? "pobieram…" : odczuwalna());
+            tPogP2.setText(g.pogoda == null ? "pobieram…" : "odcz. " + Dane.minus(Math.round(g.pogoda.odcz)) + "°");
         }
         if ((co & (KAL | ZEGAR)) != 0) {
             Object[] k = kalendarz();
@@ -452,7 +455,7 @@ final class StartCeramika extends StartNowy {
         if ((co & MUZ) != 0) {
             Glowna.Muz s = pokazMuzyke();
             fala.utwor(s.klucz);
-            if (s.jest) fala.czesc(s.dl > 0 ? s.poz / (float) s.dl : 0);
+            if (s.jest) fala.czesc(s.dl > 0 ? s.poz / (float) s.dl : s.gra ? 1 : 0);   // radio na żywo (bez długości) – cała fala w miedzi, gdy gra
         }
         if ((co & POSTEP) != 0) {
             pokazPostep(null);
@@ -465,7 +468,7 @@ final class StartCeramika extends StartNowy {
                 String[] l = liczba(x.dyst);
                 Ui.dopasuj(mDyst, l[0], LW - 58 - 100 - 18 - 60, 74, 36, 1);
                 mJedn.setText(l[1]);
-                Ui.dopasuj(mTekst, x.tekst, LW - 58, 26, 19, 2);
+                Ui.dopasuj(mTekst, x.tekst, LW - 58, 26, 19, 3);
                 mZnak.setText(x.znak); mZnak.setVisibility(x.znak.isEmpty() ? View.GONE : View.VISIBLE);
                 mPasy.ustaw(x.pasy, x.pasyMij);
                 mPasyRama.setVisibility(x.pasy == null || x.pasy.length == 0 ? View.INVISIBLE : View.VISIBLE);
@@ -479,7 +482,7 @@ final class StartCeramika extends StartNowy {
             }
             mapa.invalidate();
         }
-        if ((co & (POZ | NAWI)) != 0) {
+        if ((co & (POZ | NAWI | POGODA)) != 0) {
             if (g.maFix && !Double.isNaN(g.lat)) { mapa.pozycja(g.lat, g.lon, g.kurs); gps.setVisibility(View.GONE); }
             int v = kmh();
             vPred.setText(v >= 0 ? String.valueOf(v) : g.maFix ? "0" : "–");
@@ -488,6 +491,10 @@ final class StartCeramika extends StartNowy {
             Ui.dopasuj(znak, x.lim, 76, 40, 26, 1);
             znak.setVisibility(lim ? View.VISIBLE : View.GONE);
             prawyPog.setVisibility(lim ? View.GONE : View.VISIBLE);
+            // bez ograniczenia i bez pogody (zaraz po uruchomieniu) – sama prędkość na środku karty
+            boolean prawa = lim || g.pogoda != null;
+            ((View) znak.getParent()).setVisibility(prawa ? View.VISIBLE : View.GONE);
+            kreskaPred.setVisibility(prawa ? View.VISIBLE : View.GONE);
         }
     }
 }

@@ -60,11 +60,11 @@ final class StartSzyba extends StartNowy {
         // lewy górny róg: wpis z Kalendarza (bez prowadzenia) albo zegar (gdy prowadzi)
         kal = Ui.pion(g, 0);
         kKiedy = t("", 16, BURSZTYN, e4); kKiedy.setLetterSpacing(0.06f);
-        kTyt = t("", 24, LOD, e4);
+        kTyt = Ui.auto(t("", 24, LOD, e4), 18);
         kOpis = t("", 15, SUB, e4);
-        kal.addView(kKiedy); kal.addView(kTyt, Ui.lpM(Ui.WRAP, Ui.WRAP, 0, 6, 0, 0)); kal.addView(kOpis, Ui.lpM(Ui.WRAP, Ui.WRAP, 0, 4, 0, 0));
+        kal.addView(kKiedy); kal.addView(kTyt, Ui.lpM(Ui.MATCH, Ui.WRAP, 0, 6, 0, 0)); kal.addView(kOpis, Ui.lpM(Ui.MATCH, Ui.WRAP, 0, 4, 0, 0));
         kal.setOnClickListener(v -> { if (!man().on) kalendarzKarta(); });
-        Ui.w(e, kal, 40, 30, 520, Ui.WRAP);
+        Ui.w(e, kal, 40, 30, 450, Ui.WRAP);   // do x 490 – dalej jest duży zegar
         zegRog = Ui.pion(g, 0);
         rZeg = t("", 64, LOD, e2); rZeg.setLetterSpacing(0.03f);
         rData = t("", 15, SUB, e4); rData.setLetterSpacing(0.08f);
@@ -74,8 +74,8 @@ final class StartSzyba extends StartNowy {
         // prawy górny róg: muzyka
         LinearLayout mt = Ui.pion(g, 4);
         mt.setGravity(Gravity.END);
-        mTyt = t("", 22, LOD, e4); mTyt.setGravity(Gravity.END);
-        mWyk = t("", 15, SUB, e4); mWyk.setGravity(Gravity.END);
+        mTyt = Ui.auto(t("", 22, LOD, e4), 17); mTyt.setGravity(Gravity.END);
+        mWyk = Ui.auto(t("", 15, SUB, e4), 13); mWyk.setGravity(Gravity.END);
         mt.addView(mTyt, Ui.lp(Ui.MATCH, Ui.WRAP)); mt.addView(mWyk, Ui.lp(Ui.MATCH, Ui.WRAP));
         mt.setOnClickListener(v -> g.pokaz("muzyka"));
         ImageView prev = guzik(R.drawable.ic_prev, 54, 0, LOD, 0x47000000 | LINIA, 0.3f);
@@ -104,7 +104,7 @@ final class StartSzyba extends StartNowy {
         sJedn = t("", 40, SUB, e2);
         r.addView(sDuzy); r.addView(sJedn, Ui.lpM(Ui.WRAP, Ui.WRAP, -24, 0, 0, 34));
         srodek.addView(r, Ui.lp(Ui.MATCH, Ui.WRAP));
-        sLinia = t("", 26, LOD, e4); sLinia.setGravity(Gravity.CENTER);
+        sLinia = Ui.auto(t("", 26, LOD, e4), 19); sLinia.setGravity(Gravity.CENTER);
         srodek.addView(sLinia, Ui.lpM(Ui.MATCH, Ui.WRAP, 0, -12, 0, 0));
         mPasy = new Widoki.Pasy(g, 52, 58, LOD2, (LOD & 0xFFFFFF) | 0x4D000000, (LOD & 0xFFFFFF) | 0x33000000, (LOD2 & 0xFFFFFF) | 0x1F000000, e4);
         srodek.addView(mPasy, Ui.lpM(Ui.WRAP, Ui.WRAP, 0, 14, 0, 0));
@@ -126,7 +126,7 @@ final class StartSzyba extends StartNowy {
         // prawy dół: przyjazd albo „Dokąd jedziemy?”
         prawyDol = Ui.pion(g, 0);
         prawyDol.setGravity(Gravity.END);
-        eGodz = t("", 44, LOD, e2); eGodz.setGravity(Gravity.END);
+        eGodz = Ui.auto(t("", 44, LOD, e2), 22); eGodz.setGravity(Gravity.END);
         eOpis = t("", 16, SUB, e4); eOpis.setGravity(Gravity.END);
         prawyDol.addView(eGodz, Ui.lp(Ui.MATCH, Ui.WRAP)); prawyDol.addView(eOpis, Ui.lpM(Ui.MATCH, Ui.WRAP, 0, 8, 0, 0));
         prawyDol.setOnClickListener(v -> g.otworzNawigacje());
@@ -201,8 +201,8 @@ final class StartSzyba extends StartNowy {
         }
         if ((co & MUZ) != 0) {
             Glowna.Muz s = g.muzyka();
-            mTyt.setText(s.jest ? (s.tytul.isEmpty() ? "—" : s.tytul) : s.dostep ? "Nic nie gra" : "Muzyka");
-            mWyk.setText(s.jest ? (s.wyk.isEmpty() ? s.zrodlo : s.wyk + ", " + s.zrodlo) : s.dostep ? "stuknij, żeby wybrać źródło" : "włącz dostęp do powiadomień");
+            mTyt.setText(s.jest ? (s.tytul.isEmpty() ? "—" : krotkiTytul(s.tytul)) : s.dostep ? "Nic nie gra" : "Muzyka");
+            mWyk.setText(s.jest ? (s.wyk.isEmpty() ? (s.zrodlo.equalsIgnoreCase(s.tytul) ? "" : s.zrodlo) : s.wyk + ", " + s.zrodlo) : s.dostep ? "stuknij, żeby wybrać źródło" : "włącz dostęp do powiadomień");
             ivGrajD.setImageResource(s.jest && s.gra ? R.drawable.ic_pause : R.drawable.ic_play);
             ((View) mTyt.getParent()).setOnClickListener(v -> { if (s.dostep) g.pokaz("muzyka"); else dostepPowiadomien(); });
         }

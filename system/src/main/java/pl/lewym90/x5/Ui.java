@@ -153,6 +153,10 @@ final class Ui {
      */
     static void dopasuj(TextView v, CharSequence t, int szer, float maks, float min, int linie) {
         if (t == null) t = "";
+        // to samo co ostatnio (GPS i nawigacja odświeżają co sekundę) – bez mierzenia i bez przeliczania układu
+        String klucz = t + "|" + szer + "|" + maks + "|" + min + "|" + linie;
+        if (klucz.equals(v.getTag(R.id.dopasuj)) && TextUtils.equals(v.getText(), t)) return;
+        v.setTag(R.id.dopasuj, klucz);
         v.setSingleLine(false);
         v.setMaxLines(linie);
         v.setEllipsize(TextUtils.TruncateAt.END);
@@ -167,6 +171,27 @@ final class Ui {
         }
         v.setTextSize(TypedValue.COMPLEX_UNIT_PX, Math.max(min, s));
         v.setText(t);
+    }
+
+    /**
+     * Napis w jednej linii, który sam zmniejsza litery, gdy się nie mieści (zamiast „…”), aż do min px.
+     * Działa, gdy szerokość widoku nie zależy od napisu (MATCH, waga albo stała) – Android 8+, radio ma 11.
+     */
+    static TextView auto(TextView v, float min) {
+        v.setSingleLine(false);
+        v.setMaxLines(1);
+        v.setEllipsize(TextUtils.TruncateAt.END);
+        if (android.os.Build.VERSION.SDK_INT >= 26) {
+            int maks = Math.round(v.getTextSize());
+            v.setAutoSizeTextTypeUniformWithConfiguration(Math.min(Math.round(min), maks), maks, 1, TypedValue.COMPLEX_UNIT_PX);
+        }
+        return v;
+    }
+
+    /** Czy widok (np. kolumna kart) zmieści się w podanej wysokości przy danej szerokości. */
+    static boolean miesci(android.view.View v, int szer, int wys) {
+        v.measure(android.view.View.MeasureSpec.makeMeasureSpec(szer, android.view.View.MeasureSpec.EXACTLY), android.view.View.MeasureSpec.makeMeasureSpec(0, android.view.View.MeasureSpec.UNSPECIFIED));
+        return v.getMeasuredHeight() <= wys;
     }
 
     static ImageView ikona(Context c, int res, int kolor, int rozm) {

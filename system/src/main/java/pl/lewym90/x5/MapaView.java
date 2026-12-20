@@ -226,10 +226,13 @@ final class MapaView extends View {
             linia.setStrokeWidth(20); linia.setColor((akcent & 0xFFFFFF) | 0x2E000000); c.drawPath(droga, linia);
         }
         if (ceramika) {   // miedziana wstęga: ciemniejsza obwódka z cieniem, miedź, jasny połysk na środku
+            // cień bez rozmywania (setShadowLayer co klatkę zwalniał radio): dwa szersze, przezroczyste pociągnięcia przesunięte w dół
+            c.save(); c.translate(0, 3);
+            linia.setStrokeWidth(23); linia.setColor(ciemny ? 0x33000000 : 0x1A6E3E1A); c.drawPath(droga, linia);
+            linia.setStrokeWidth(18); linia.setColor(ciemny ? 0x40000000 : 0x246E3E1A); c.drawPath(droga, linia);
+            c.restore();
             linia.setStrokeWidth(15); linia.setColor(ciemny ? 0xFF7A4520 : 0xFF8A5228);
-            linia.setShadowLayer(5, 0, 3, ciemny ? 0x80000000 : 0x596E3E1A);
             c.drawPath(droga, linia);
-            linia.clearShadowLayer();
             linia.setStrokeWidth(11); linia.setColor(akcent);
             c.drawPath(droga, linia);
             linia.setStrokeWidth(3); linia.setColor(0x40FFFFFF);
@@ -248,10 +251,10 @@ final class MapaView extends View {
         c.translate(sx, sy);
         strz.setStyle(Paint.Style.FILL);
         strz.setShader(null);
+        int cien = ciemny ? 0x000000 : 0x3C2814;   // miękki cień z kilku kół (bez setShadowLayer)
+        for (int i = 0; i < 4; i++) { strz.setColor(cien | ((ciemny ? 34 : 16) << 24)); c.drawCircle(0, 4, 38 - i * 2.5f, strz); }
         strz.setColor(ciemny ? 0xFF3A3532 : 0xFFFBF9F7);
-        strz.setShadowLayer(12, 0, 5, ciemny ? 0x99000000 : 0x5C3C2814);
         c.drawCircle(0, 0, 30, strz);
-        strz.clearShadowLayer();
         strz.setStyle(Paint.Style.STROKE); strz.setStrokeWidth(2); strz.setColor(ciemny ? 0x80D18C55 : 0xFFFFFFFF);
         c.drawCircle(0, 0, 29, strz);
         c.rotate(obr);

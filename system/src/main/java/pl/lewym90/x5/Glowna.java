@@ -353,7 +353,7 @@ public class Glowna extends Activity {
         Ui.w(pas, f, 0, 174, W, 36);
 
         LinearLayout rzad = Ui.poziom(this, 0);
-        Ui.w(ekran, rzad, 40, 0, 1180, 196);
+        Ui.w(ekran, rzad, 40, 0, 880, 196);   // do x 920: dalej w pasie jest auto / znak BMW / słońce – napisy pogody nie wchodzą na obraz
 
         LinearLayout zeg = Ui.pion(this, 0);
         tvZegar = Ui.tekst(this, "", 112, bTxt, Ui.ZEGAR);
@@ -453,8 +453,9 @@ public class Glowna extends Activity {
         eta = Ui.poziom(this, 14);
         eta.setPadding(18, 0, 18, 0);
         eta.setBackground(Ui.pelne(m.nakladka, 14, m.ramka, 1));
-        tvEta = Ui.tekst(this, "", 22, m.txt, Ui.J400);
-        eta.addView(tvEta);
+        tvEta = Ui.auto(Ui.tekst(this, "", 22, m.txt, Ui.J400), 15);
+        eta.setGravity(Gravity.CENTER_VERTICAL);
+        eta.addView(tvEta, Ui.lpW(0, Ui.WRAP, 1));
         FrameLayout.LayoutParams le = new FrameLayout.LayoutParams(w - 28, 56);
         le.leftMargin = 14; le.topMargin = hh - 70;
         k.addView(eta, le);
@@ -1284,8 +1285,9 @@ public class Glowna extends Activity {
         TextView e = Ui.tekst(this, etyk, 16, m.akcent, Ui.J600);
         e.setLetterSpacing(0.12f);
         tx.addView(e);
-        TextView ty = Ui.tekst(this, a.tytul, 32, m.txt, Ui.J500);
-        ty.setSingleLine(false); ty.setMaxLines(2); ty.setLineSpacing(0, 1.05f);
+        TextView ty = Ui.tekst(this, "", 32, m.txt, Ui.J500);
+        Ui.dopasuj(ty, a.tytul, 372 - 44 - 20, 32, 22, 2);
+        ty.setLineSpacing(0, 1.05f);
         tx.addView(ty, Ui.lpM(Ui.MATCH, Ui.WRAP, 0, 4, 0, 0));
         if (!a.miejsce.isEmpty()) {
             LinearLayout mj = Ui.poziom(this, 6);
@@ -1297,7 +1299,8 @@ public class Glowna extends Activity {
         duzy.addView(tx, Ui.lpW(0, Ui.WRAP, 1));
         boxKal.addView(duzy, Ui.lpM(Ui.MATCH, Ui.WRAP, 0, 14, 0, 0));
         if (nadch.size() > 1) {
-            boxKal.addView(Ui.kreska(this, m.ciemny ? 0x1AFFFFFF : 0x14000000), Ui.lpM(Ui.MATCH, 1, 0, 14, 0, 10));
+            View kreska = Ui.kreska(this, m.ciemny ? 0x1AFFFFFF : 0x14000000);
+            boxKal.addView(kreska, Ui.lpM(Ui.MATCH, 1, 0, 14, 0, 10));
             for (int i = 1; i < Math.min(3, nadch.size()); i++) {
                 Dane.Wpis b = nadch.get(i);
                 LinearLayout r = Ui.poziom(this, 12);
@@ -1315,7 +1318,10 @@ public class Glowna extends Activity {
                 c.addView(bt);
                 r.addView(c, Ui.lpW(0, Ui.WRAP, 1));
                 boxKal.addView(r, Ui.lpM(Ui.MATCH, Ui.WRAP, 0, 4, 0, 4));
+                // długi pierwszy wpis (2 linie tytułu i adres) – kolejny nie wchodzi pod dół karty, tylko go nie ma
+                if (!Ui.miesci(boxKal, 372, 380)) { boxKal.removeView(r); break; }
             }
+            if (boxKal.getChildAt(boxKal.getChildCount() - 1) == kreska) boxKal.removeView(kreska);
         }
     }
 
@@ -1371,7 +1377,7 @@ public class Glowna extends Activity {
         if (radio && tyt.isEmpty()) { tyt = wyk.isEmpty() ? zr : wyk; if (tyt.equals(wyk)) wyk = ""; }
         tvZrodlo.setText(zr.toUpperCase(PL));
         // tytuł i wykonawca w całości: mniejsze litery zamiast „…”
-        Ui.dopasuj(tvTytul, tyt.isEmpty() ? "—" : tyt, szerTytulu, muzykaDuza ? 54 : 27, muzykaDuza ? 34 : 19, 2);
+        Ui.dopasuj(tvTytul, tyt.isEmpty() ? "—" : muzykaDuza ? tyt : StartNowy.krotkiTytul(tyt), szerTytulu, muzykaDuza ? 54 : 27, muzykaDuza ? 34 : 19, 2);
         Ui.dopasuj(tvWyk, wyk, szerWyk, muzykaDuza ? 30 : 21, muzykaDuza ? 22 : 16, 2);
         tvWyk.setVisibility(wyk.isEmpty() ? View.GONE : View.VISIBLE);
         if (tvAlbum != null) {
@@ -1388,9 +1394,10 @@ public class Glowna extends Activity {
         else if (radio) ivOkladka.setImageBitmap(okladkaRadia(zr));
         else {
             ivOkladka.setImageBitmap(obraz("tla/winyl.jpg"));
-            if (!tyt.isEmpty() && !Dane.okladkiBrak(wyk + "|" + tyt)) {
+            // jedno szukanie okładki na utwór (bez tego każde odświeżenie – pauza, postęp – zaczynało nowe pobieranie)
+            if (!tyt.isEmpty() && !Dane.okladkiBrak(wyk + "|" + tyt) && szukaneOkladki.add(wyk + "|" + tyt)) {
                 final String kw = wyk, kt = tyt;
-                new Thread(() -> { Bitmap o = Dane.okladka(kw, kt); if (o != null) h.post(() -> { if (kt.equals(odt.tytul())) odswiezMuzyke(); }); }, "okladka").start();
+                new Thread(() -> { Bitmap o = Dane.okladka(kw, kt); h.post(() -> { szukaneOkladki.remove(kw + "|" + kt); if (o != null && kt.equals(odt.tytul())) odswiezMuzyke(); }); }, "okladka").start();
             }
         }
         if (tarczaMuz != null) {
@@ -1412,7 +1419,11 @@ public class Glowna extends Activity {
         tvT2.setText(d > 0 ? czasUtworu(d) : "");
     }
 
-    static String czasUtworu(long ms) { long s = ms / 1000; return (s / 60) + ":" + String.format(Locale.ROOT, "%02d", s % 60); }
+    static String czasUtworu(long ms) {
+        long s = ms / 1000;
+        if (s >= 3600) return (s / 3600) + ":" + String.format(Locale.ROOT, "%02d:%02d", s / 60 % 60, s % 60);   // podcasty i audiobooki
+        return (s / 60) + ":" + String.format(Locale.ROOT, "%02d", s % 60);
+    }
 
     // ================================================================== dane dla nowych wyglądów Startu (StartNowy)
     /** Co gra – jedna paczka dla nowych wyglądów (te same zasady co karta muzyki obecnego Startu). */
@@ -1496,8 +1507,8 @@ public class Glowna extends Activity {
             pasyKlas.ustaw(nawi.pasy, nawi.pasyMij);
             StringBuilder e = new StringBuilder();
             if (!nawi.eta.isEmpty()) e.append("Przyjazd ").append(nawi.eta);
-            if (!nawi.zostalo.isEmpty()) e.append(e.length() > 0 ? "   ·   " : "").append(nawi.zostalo);
-            if (!nawi.czas.isEmpty()) e.append(e.length() > 0 ? "   ·   " : "").append(nawi.czas);
+            if (!nawi.zostalo.isEmpty()) e.append(e.length() > 0 ? "  ·  " : "").append(nawi.zostalo);
+            if (!nawi.czas.isEmpty()) e.append(e.length() > 0 ? "  ·  " : "").append(StartNowy.krotko(nawi.czas));
             if (e.length() > 0) { eta.setVisibility(View.VISIBLE); tvEta.setText(e.toString()); tvPredkosc.setVisibility(View.GONE); }
             else eta.setVisibility(View.GONE);
             odswiezPozycje();
@@ -1514,7 +1525,7 @@ public class Glowna extends Activity {
             tvManewrTekst.setText(n[1]);
             tvManewrTekst.setVisibility(n[1].isEmpty() ? View.GONE : View.VISIBLE);
             pasyKlas.ustaw(null, false);
-            if (!n[2].isEmpty()) { eta.setVisibility(View.VISIBLE); tvEta.setText(n[2]); tvPredkosc.setVisibility(View.GONE); }
+            if (!n[2].isEmpty()) { eta.setVisibility(View.VISIBLE); tvEta.setText(StartNowy.krotko(n[2])); tvPredkosc.setVisibility(View.GONE); }
             else { eta.setVisibility(View.GONE); }
         } else {
             manewr.setVisibility(View.GONE);

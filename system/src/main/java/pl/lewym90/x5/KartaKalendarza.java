@@ -175,7 +175,11 @@ final class KartaKalendarza {
         }
         LinearLayout dwa = Ui.poziom(g, 0);
         dwa.setClipChildren(false); cialo.setClipChildren(false); tresc.setClipChildren(false); tresc.setClipToPadding(false);   // poświata godziny w „Szybie” wychodzi poza kolumnę
-        dwa.addView(bohater(n.get(0)), Ui.lp(szerBohatera, MATCH));
+        // najbliższy wpis: przy długim tytule i adresie po kolei mniejsze litery, mniejsza godzina – „Prowadź” zawsze w całości
+        int wysBoh = h - 22 - 28 - 64 - 18 - 2;
+        View boh = null;
+        for (int poz = 0; poz < 4; poz++) { boh = bohater(n.get(0), poz); if (Ui.miesci(boh, szerBohatera, wysBoh)) break; }
+        dwa.addView(boh, Ui.lp(szerBohatera, MATCH));
         if (!tloBohatera) dwa.addView(Ui.kreska(g, LINIA), Ui.lpM(1, MATCH, 30, 6, 0, 6));
         LinearLayout.LayoutParams ll = Ui.lpW(0, MATCH, 1); ll.leftMargin = tloBohatera ? 34 : 30;
         dwa.addView(n.size() > 1 ? lista(n) : potemWolne(), ll);
@@ -198,7 +202,7 @@ final class KartaKalendarza {
     }
 
     /** Najbliższy wpis: dzień, duża godzina, odliczanie, tytuł, miejsce i „Prowadź”. */
-    private View bohater(Dane.Wpis a) {
+    private View bohater(Dane.Wpis a, int poz) {
         long t = System.currentTimeMillis();
         boolean trwa = !a.calyDzien && a.startMs <= t;
         String godz = a.calyDzien ? (a.zadanie ? "Zadanie" : "Cały dzień") : trwa ? "Teraz" : a.start;
@@ -212,10 +216,12 @@ final class KartaKalendarza {
             TarczaCzasu tc = new TarczaCzasu(g, jasny, fGodz, fM);
             tc.dzien = etykietaDnia(a.data); tc.godz = godz; tc.odl = odl;
             if (!a.calyDzien) { tc.od = trwa ? t : t; tc.doo = trwa ? a.koniecMs : a.startMs; }
-            p.addView(tc, Ui.lp(246, 246));
-            TextView ty = wiele(a.tytul, 28, TXT, fM, 2);
+            int tr = poz >= 2 ? 196 : 246;
+            p.addView(tc, Ui.lp(tr, tr));
+            TextView ty = wiele("", 28, TXT, fM, 2);
+            Ui.dopasuj(ty, a.tytul, szerBohatera - (tloBohatera ? 56 : 0), poz == 0 ? 28 : 24, poz == 0 ? 28 : 20, poz >= 3 ? 1 : 2);
             ty.setGravity(Gravity.CENTER);
-            p.addView(ty, Ui.lpM(MATCH, WRAP, 0, 16, 0, 0));
+            p.addView(ty, Ui.lpM(MATCH, WRAP, 0, poz >= 2 ? 10 : 16, 0, 0));
             if (!a.miejsce.isEmpty()) {
                 TextView mj = wiele(a.miejsce, 19, SUB, fR, 1);
                 mj.setGravity(Gravity.CENTER);
@@ -224,7 +230,8 @@ final class KartaKalendarza {
         } else {
             p.addView(Ui.tekst(g, etykietaDnia(a.data), 21, SUB, fM));
             boolean slowo = !Character.isDigit(godz.charAt(0));
-            TextView gz = Ui.tekst(g, godz, slowo ? Math.round(godzPx * 0.6f) : godzPx, TXT, fGodz);
+            float gp = poz >= 2 ? godzPx * 0.72f : godzPx;
+            TextView gz = Ui.tekst(g, godz, slowo ? Math.round(gp * 0.6f) : gp, TXT, fGodz);
             gz.setFontFeatureSettings("lnum");
             gz.setEllipsize(null);
             int mx = -3, my = slowo ? 10 : 4;
@@ -235,12 +242,14 @@ final class KartaKalendarza {
             }
             p.addView(gz, Ui.lpM(WRAP, WRAP, mx, my, 0, styl.equals(StartNowy.SZYBA) ? -22 : 0));
             if (!odl.isEmpty()) p.addView(Ui.tekst(g, odl, 22, KIEDY, fM), Ui.lpM(WRAP, WRAP, 0, 6, 0, 0));
-            p.addView(wiele(a.tytul, 29, TXT, fM, 2), Ui.lpM(MATCH, WRAP, 0, 20, 0, 0));
+            TextView ty = wiele("", 29, TXT, fM, 2);
+            Ui.dopasuj(ty, a.tytul, szerBohatera - (tloBohatera ? 56 : 0), poz == 0 ? 29 : 24, poz == 0 ? 29 : 20, poz >= 3 ? 1 : 2);
+            p.addView(ty, Ui.lpM(MATCH, WRAP, 0, poz >= 1 ? 12 : 20, 0, 0));
             if (!a.miejsce.isEmpty()) {
                 LinearLayout mj = Ui.poziom(g, 8);
                 mj.setGravity(Gravity.TOP);
                 mj.addView(Ui.ikona(g, R.drawable.ic_pin, SUB, 20), Ui.lpM(20, 20, 0, 2, 0, 0));
-                mj.addView(wiele(a.miejsce, 20, SUB, fR, 2), Ui.lpW(0, WRAP, 1));
+                mj.addView(wiele(a.miejsce, 20, SUB, fR, poz >= 1 ? 1 : 2), Ui.lpW(0, WRAP, 1));
                 p.addView(mj, Ui.lpM(MATCH, WRAP, 0, 8, 0, 0));
             }
         }

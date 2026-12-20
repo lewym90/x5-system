@@ -245,7 +245,7 @@ final class TestWAucie {
 
     private TextView przycisk(LinearLayout gdzie, String t, boolean glowny, Runnable r) {
         Motyw m = g.m;
-        TextView b = Ui.tekst(g, glowny ? t + "   →" : t, glowny ? 25 : 20, glowny && m.ciemny ? 0xFFF6EEE6 : m.txt, glowny ? Ui.J500 : Ui.J400);
+        TextView b = Ui.tekst(g, glowny ? t + "   →" : t, glowny ? 25 : 20, glowny ? m.naAkc : m.txt, glowny ? Ui.J500 : Ui.J400);   // naAkc: na jasnym przycisku (Nastrój, Szyba, Mapa) ciemny napis
         b.setGravity(Gravity.CENTER);
         b.setPadding(glowny ? 44 : 28, 0, glowny ? 44 : 28, 0);
         b.setBackground(glowny ? Ui.kafelAkcent(m) : Ui.kafel(m));
@@ -270,7 +270,7 @@ final class TestWAucie {
         Motyw m = g.m;
         boolean akt = o.equals(wybrana);
         TextView c = Ui.tekst(g, (akt ? "✓  " : "") + o, 22, akt ? m.txt : m.sub, akt ? Ui.J500 : Ui.J400);
-        c.setGravity(Gravity.CENTER); c.setPadding(32, 0, 32, 0);
+        c.setGravity(Gravity.CENTER); c.setPadding(26, 0, 26, 0);
         c.setBackground(akt ? Ui.pelne(m.akcentA(0x2E), 31, m.akcent, 2) : Ui.pelne(0, 31, m.ciemny ? 0x40FFFFFF : 0x38000000, 2));
         c.setOnClickListener(v -> { odp.put(klucz, o); g.dopiszDiag("ODPOWIEDŹ – " + klucz + ": " + o); g.zbuduj(); });
         return c;
@@ -579,9 +579,9 @@ final class TestWAucie {
     // ------------------------------------------------------------------ Wygląd (od 1.8.1)
     private void krokWyglad() {
         tytul("Wygląd – trzy pytania");
-        opis("Wygląd zmienisz zawsze w Ustawieniach → Wygląd – wszystkie pięć zostaje.", 22);
+        opis("Wygląd zmienisz zawsze w Ustawieniach → Wygląd – wszystkie zostają.", 22);
         odp.put("Wygląd w czasie testu", g.m.styl + ", motyw " + g.m.tryb + (g.m.ciemny ? " (ciemny)" : " (jasny)"));
-        pytanieWiersz("Wygląd na co dzień", "Na co dzień", "Obecny", "Mapa w tle", "Zegary X5", "Nastrój", "Szyba");
+        pytanieWiersz("Wygląd na co dzień", "Na co dzień", StartNowy.NAZWY);
         pytanieWiersz("Napisy w jeździe", "Napisy w jeździe", "Czytelne", "Za małe", "Za duże");
         pytanieWiersz("Karta Kalendarza", "Karta Kalendarza", "Otwiera się szybko", "Wolno", "Nie otwierałem");
         przycisk(dol, "Dalej", true, () -> dalej(K_KONIEC));

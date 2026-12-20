@@ -37,11 +37,14 @@ public class EkranyTest {
         // każdy ucięty tekst („…”) albo wystający poza ekran trafia do build/ekrany/uciete.txt
         StringBuilder u = new StringBuilder();
         szukajUcietych(v, u);
-        try (java.io.FileWriter f = new java.io.FileWriter("build/ekrany/uciete.txt", true)) { f.write("== " + nazwa + " (teksty: " + SPRAWDZONE[0] + ")\n" + u); }
+        // SkrajneTest (celowo za długie dane) pisze do skrajne-uciete.txt – uciete.txt ma być pusty przed wydaniem
+        String plik = SKRAJNE[0] ? "build/ekrany/skrajne-uciete.txt" : "build/ekrany/uciete.txt";
+        try (java.io.FileWriter f = new java.io.FileWriter(plik, true)) { f.write("== " + nazwa + " (teksty: " + SPRAWDZONE[0] + ")\n" + u); }
         SPRAWDZONE[0] = 0;
     }
 
     static final int[] SPRAWDZONE = { 0 };
+    static final boolean[] SKRAJNE = { false };
     static void szukajUcietych(View v, StringBuilder u) { szukajUcietych(v, u, false); }
     /** przewijany = tekst w przewijanym panelu (ScrollView dłuższy od okna) – poza widokiem jest, bo da się do niego przewinąć. */
     static void szukajUcietych(View v, StringBuilder u, boolean przewijany) {

@@ -89,14 +89,14 @@ final class StartZegary extends StartNowy {
         Ui.w(e, tvData, 41, 118, 300, 24);
         tvTemp = t("", 34, TXT, b4);
         Ui.w(e, tvTemp, 280, 62, 200, 40);
-        tvPog = t("", 17, SUB, b4);
+        tvPog = Ui.auto(t("", 17, SUB, b4), 14);
         Ui.w(e, tvPog, 281, 106, 470, 22);
 
         predk = new Tarcza(g, b5, jasny);
         Ui.w(e, predk, 40, 150, 352, 352);
         predk.setOnClickListener(v -> g.otworzNawigacje());
-        lA = t("", 25, TXT, b5); lA.setGravity(Gravity.CENTER);
-        lB = t("", 18, SUB, b4); lB.setGravity(Gravity.CENTER);
+        lA = Ui.auto(t("", 25, TXT, b5), 17); lA.setGravity(Gravity.CENTER);
+        lB = Ui.auto(t("", 18, SUB, b4), 14); lB.setGravity(Gravity.CENTER);
         Ui.w(e, lA, 40, 510, 352, 30);
         Ui.w(e, lB, 40, 544, 352, 24);
         lA.setOnClickListener(v -> { if (!man().on) kalendarzKarta(); });
@@ -181,8 +181,8 @@ final class StartZegary extends StartNowy {
         next.setOnClickListener(v -> g.odt.nastepny());
         LinearLayout tx = Ui.pion(g, 2);
         tx.setGravity(Gravity.CENTER_HORIZONTAL);
-        tyt = t("", 25, TXT, b5); tyt.setGravity(Gravity.CENTER);
-        wyk = t("", 18, SUB, b4); wyk.setGravity(Gravity.CENTER);
+        tyt = Ui.auto(t("", 25, TXT, b5), 18); tyt.setGravity(Gravity.CENTER);
+        wyk = Ui.auto(t("", 18, SUB, b4), 14); wyk.setGravity(Gravity.CENTER);
         tx.addView(tyt, Ui.lp(Ui.MATCH, Ui.WRAP)); tx.addView(wyk, Ui.lp(Ui.MATCH, Ui.WRAP));
         pod.addView(prev, Ui.lp(52, 52));
         pod.addView(tx, Ui.lpW(0, Ui.WRAP, 1));
@@ -239,14 +239,15 @@ final class StartZegary extends StartNowy {
             Dane.Pogoda p = g.pogoda;
             tvTemp.setText(p == null ? "–" : Dane.minus(Math.round(p.temp)) + "°C");
             int ko = kolorOstrzezenia();
-            tvPog.setText(p == null ? "pobieram pogodę…" : ko != 0 ? zdanie(p.status) + ". " + p.linia2.replace(" · ", ", ") : odczuwalna() + ", " + p.linia2.replace(" · ", ", ").toLowerCase(PL));
+            // przy ostrzeżeniu samo ostrzeżenie – czytelne w jeździe; szczegóły (noc, skrobanie) i tak się nie mieściły
+            tvPog.setText(p == null ? "pobieram pogodę…" : ko != 0 ? zdanie(p.status) : odczuwalna() + ", " + p.linia2.replace(" · ", ", ").toLowerCase(PL));
             tvPog.setTextColor(ko != 0 ? ko : SUB);
         }
         if ((co & MUZ) != 0) {
             Glowna.Muz s = g.muzyka();
             if (s.jest) {
-                tyt.setText(s.tytul.isEmpty() ? "—" : s.tytul);
-                wyk.setText(s.wyk.isEmpty() ? s.zrodlo : s.wyk + ", " + s.zrodlo);
+                tyt.setText(s.tytul.isEmpty() ? "—" : krotkiTytul(s.tytul));
+                wyk.setText(s.wyk.isEmpty() ? (s.zrodlo.equalsIgnoreCase(s.tytul) ? "" : s.zrodlo) : s.wyk + ", " + s.zrodlo);
             } else {
                 tyt.setText(s.dostep ? "Nic nie gra" : "Muzyka");
                 wyk.setText(s.dostep ? "stuknij tarczę i wybierz źródło" : "włącz dostęp do powiadomień");

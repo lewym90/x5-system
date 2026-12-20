@@ -256,8 +256,18 @@ final class Widoki {
      * Strzałka manewru jak w mojej nawigacji (te same kształty co icons.js, siatka 46×46, gruba kreska).
      * ikona: straight, right, left, slight-…, sharp-…, uturn, roundabout, merge, arrive; pusta = zgadujemy z tekstu.
      */
+    /** Gotowe strzałki (nawigacja podaje manewr co sekundę – ta sama strzałka nie jest rysowana od nowa). */
+    private static final android.util.LruCache<String, android.graphics.Bitmap> STRZALKI = new android.util.LruCache<>(24);
+
     static android.graphics.Bitmap strzalka(String ikona, String tekst, int rozm, int kolor) {
         String n = ikona == null || ikona.isEmpty() ? ikonaZTekstu(tekst) : ikona;
+        String k = n + "|" + rozm + "|" + kolor;
+        android.graphics.Bitmap b = STRZALKI.get(k);
+        if (b == null) { b = rysujStrzalke(n, rozm, kolor); STRZALKI.put(k, b); }
+        return b;
+    }
+
+    private static android.graphics.Bitmap rysujStrzalke(String n, int rozm, int kolor) {
         boolean lewo = n.startsWith("left") || n.startsWith("slight-left") || n.startsWith("sharp-left");
         String baza = n.replace("sharp-left", "sharp-right").replace("slight-left", "slight-right").replaceFirst("^left", "right");
         Path p = new Path();
