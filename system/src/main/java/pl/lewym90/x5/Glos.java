@@ -35,7 +35,7 @@ import java.util.Locale;
  *  2. bierzemy fokus tylko na chwilę, jako wskazówka nawigacji (muzyka ma się ściszyć, a nie zatrzymać);
  *  3. po komunikacie oddajemy fokus, a jeśli to, co grało, mimo to stoi – sami włączamy je z powrotem (play).
  *
- * Tryby (Ustawienia → Nawigacja → „Głos a muzyka”):
+ * Tryby (Ustawienia → Mapa → „Głos nawigacji a muzyka”):
  *  - „sciszaj” (domyślnie): muzyka ciszej na czas komunikatu;
  *  - „pauza”: muzyka staje na czas komunikatu i wraca;
  *  - „mieszaj”: bez fokusu – głos idzie na muzykę, nic się nie ścisza ani nie zatrzymuje.

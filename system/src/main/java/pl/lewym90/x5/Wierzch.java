@@ -58,7 +58,9 @@ final class Wierzch {
         int y = start ? 10 : 92;
         // 1. nowa wersja
         String nowa = Aktualizacja.nowa;
-        if ((nowa != null && Aktualizacja.nowaKod != odlozona) || Aktualizacja.pobiera || (Aktualizacja.blad != null && Aktualizacja.pobiera)) {
+        // w Ustawieniach → Do zrobienia / System nowa wersja jest już na liście z przyciskiem – pigułka by ją dublowała
+        boolean naLiscie = "ustawienia".equals(g.biezacy) && ("dozrobienia".equals(g.sekcja) || "system".equals(g.sekcja));
+        if ((nowa != null && Aktualizacja.nowaKod != odlozona && !naLiscie) || Aktualizacja.pobiera) {
             String t = Aktualizacja.pobiera ? "Pobieram X5 System " + nowa + (Aktualizacja.procent >= 0 ? " – " + Aktualizacja.procent + "%" : "…")
                     : Aktualizacja.blad != null ? "Aktualizacja: " + Aktualizacja.blad : "Nowa wersja " + nowa + " – stuknij, żeby zainstalować";
             LinearLayout p = pigulka(m, true);

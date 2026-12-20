@@ -28,7 +28,7 @@ import java.util.Map;
  */
 final class TestWAucie {
     // od 1.8.1: jeden przejazd sprawdza wszystko, co nowe (Kalendarz, źródła bez aplikacji producenta, Telefon, nawigacja z pasami,
-    // wygląd); kierownica (wyniki znane z 1.3.1, przyciski zostają jak są) tylko z Ustawień → Kierownica → „Sprawdź przyciski”
+    // wygląd); kierownica (wyniki znane z 1.3.1, przyciski zostają jak są) tylko z Ustawień → Samochód → „Sprawdź przyciski”
     static final int K_START = 0, K_ZGODY = 1, K_AUTO = 2, K_KAL = 3, K_ZRODLA = 4, K_TEL = 5, K_NAWI = 6, K_WYGLAD = 7,
             K_KONIEC = 8, K_KIEROWNICA = 9;
     private static final String[] NAZWY = { "Start", "Zgody", "Sprawdzam radio", "Kalendarz", "Źródła muzyki", "Telefon",
@@ -437,7 +437,7 @@ final class TestWAucie {
             });
         } else {
             przycisk(dol, "Jeszcze raz", false, () -> { klawNr = 0; g.zbuduj(); });
-            if (tylkoKierownica) przycisk(dol, "Gotowe", true, () -> g.koniecTestu("kierownica"));
+            if (tylkoKierownica) przycisk(dol, "Gotowe", true, () -> g.koniecTestu("samochod"));
             else przycisk(dol, "Dalej", true, () -> dalej(K_KAL));
         }
     }

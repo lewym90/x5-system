@@ -67,7 +67,7 @@ public class Glowna extends Activity {
     Motyw m;
     FrameLayout root, ekran;
     String biezacy = "start";
-    String sekcja = "wyglad";
+    String sekcja = "dozrobienia";
     private boolean nocPasa;           // stan nieba na pasie, gdy był budowany ekran
     private Widoki.Niebo niebo;        // „żywe niebo” na pasie Startu (null, gdy go nie ma)
     StartNowy start;                   // nowy wygląd Startu (A–D) albo null = obecny
@@ -167,7 +167,7 @@ public class Glowna extends Activity {
         zbuduj();
         // nawigację wczytujemy chwilę po starcie, żeby po stuknięciu mapy była od razu gotowa
         h.postDelayed(() -> { if (nawiWlasna() && !isFinishing()) nawi.utworz(); }, 6000);
-        Aktualizacja.sluchacz = () -> { if (wierzch != null) wierzch.aktualizacja(); if ("ustawienia".equals(biezacy) && "system".equals(sekcja)) zbuduj(); };
+        Aktualizacja.sluchacz = () -> { if (wierzch != null) wierzch.aktualizacja(); if ("ustawienia".equals(biezacy) && ("system".equals(sekcja) || "dozrobienia".equals(sekcja))) zbuduj(); };
         Fotoradary.ekran = a -> { if (wierzch != null) wierzch.alert(a); };
         Komunikaty.glos = nawi.glos;
         MapaView.dlugie = () -> Fotoradary.zglos(this, nawi.prowadzi ? limitNawi() : 0);
@@ -234,7 +234,8 @@ public class Glowna extends Activity {
         if (kod == 2 && test != null) test.zgodyTelefonu();
         if (kod == 4 || kod == 2) { Telefon.wczytano = 0; Telefon.kontakty = null; }
         if ((kod == 4 || kod == 5) && biezacy.equals("telefon")) zbuduj();
-        if (kod == 6 || kod == 8) { Jazda.start(this); if (biezacy.equals("ustawienia")) zbuduj(); }
+        if (kod == 6 || kod == 8) Jazda.start(this);
+        if (biezacy.equals("ustawienia")) zbuduj();
     }
 
     @Override public void onBackPressed() {
@@ -745,42 +746,48 @@ public class Glowna extends Activity {
 
     void pobierzKalendarzTeraz() { kalendarzPobrany = 0; bladKalendarza = null; odswiezKalendarz(); pobierzKalendarz(); }
 
-    /** Ustawienia → Samochód: ekrany auta z aplikacji producenta radia (dawny kafelek „Samochód” w doku). */
+    /** Ustawienia → Samochód: przyciski na kierownicy, przejściówka OBD przez Bluetooth i ekrany auta z aplikacji producenta. */
     private void panelSamochod(LinearLayout p) {
-        tytulSekcji(p, "Samochód", "ekrany auta z aplikacji producenta radia");
+        tytulSekcji(p, "Przyciski na kierownicy", "działają, gdy na ekranie jest X5 System");
+        SharedPreferences pr = Motyw.prefs(this);
+        String[][] r = {
+                { "▲  górny", "następny utwór / stacja", "kod " + pr.getInt("klaw_gora", KOD_GORA) },
+                { "▼  dolny", "poprzedni utwór / stacja", "kod " + pr.getInt("klaw_dol", KOD_DOL) },
+                { "przycisk głosowy", "otwiera nawigację", "kod " + pr.getInt("klaw_glos", KOD_GLOS) },
+                { "+ / −", "głośność (jak dotąd)", "" } };
+        for (String[] x : r) {
+            LinearLayout w = Ui.poziom(this, 0);
+            w.setGravity(Gravity.CENTER_VERTICAL);
+            w.addView(Ui.tekst(this, x[0], 20, m.txt, Ui.J500), Ui.lp(230, Ui.WRAP));
+            w.addView(Ui.auto(Ui.tekst(this, x[1], 20, m.sub, Ui.J400), 14), Ui.lpW(0, Ui.WRAP, 1));
+            w.addView(Ui.tekst(this, x[2], 15, m.dim, Ui.J400));
+            p.addView(w, Ui.lp(Ui.MATCH, 52));
+            p.addView(Ui.kreska(this, m.ramka), Ui.lp(Ui.MATCH, 1));
+        }
+        wiersz(p, "Pierwszeństwo przed radiem (Ułatwienia dostępu)", Klawisze.dziala ? "włączone – ▼ nie przełącza radia na jego Muzykę"
+                : "wyłączone – czasem ▼ przełączy radio na jego Muzykę", Klawisze.dziala ? OK : INFO, Klawisze.dziala ? "Otwórz" : "Włącz",
+                () -> { try { startActivity(new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)); } catch (Throwable e) { toast("Nie udało się otworzyć"); } });
+        wiersz(p, "Sprawdź przyciski", "naciśniesz po kolei każdy przycisk – zobaczysz, czy działa", INFO, "Sprawdź", () -> startTestu(TestWAucie.K_KIEROWNICA));
+
+        tytulSekcji(p, "Diagnostyka auta (OBD)", "przejściówka Deep OBD przez Bluetooth – moduł w przygotowaniu");
+        ObdBt.Wynik obd = ObdBt.sprawdz(this);
+        wiersz(p, "Czy radio połączy się z przejściówką", obd.wiersz, obd.werdykt == ObdBt.TAK ? OK : INFO, "Sprawdź ponownie", this::zbuduj);
+        uwaga(p, "Sprawdzaj z iPhone'em połączonym z radiem. Wynik jest też w Diagnostyce → raport.");
+
+        tytulSekcji(p, "Ekrany auta z radia", "z aplikacji producenta radia");
         String[][] a = {
                 { "com.clw.vehicleinfos.VehicleInfos", "Informacje o aucie", "dane z magistrali CAN" },
                 { "com.clw.vehicleinfos.Door", "Drzwi i klapa", "co jest otwarte" },
                 { "com.clw.vehicleinfos.OriginalVehicleInfos", "Oryginalne informacje auta", "ekran zgodny z BMW" } };
         int ile = 0;
-        for (int i = 0; i < a.length; i++) {
-            final String kl = a[i][0];
+        for (String[] x : a) {
+            final String kl = x[0];
             boolean jest = getPackageManager().resolveActivity(new Intent().setComponent(new ComponentName("com.clw.vehicleinfos", kl)), 0) != null;
             if (!jest) continue;   // tylko ekrany, które są w tym radiu
             ile++;
-            LinearLayout w = Ui.poziom(this, 18);
-            w.setGravity(Gravity.CENTER_VERTICAL);
-            w.addView(Ui.ikona(this, i == 1 ? R.drawable.ic_car : i == 2 ? R.drawable.ic_info : R.drawable.ic_car, m.akcent, 28));
-            LinearLayout t = Ui.pion(this, 2);
-            t.addView(Ui.tekst(this, a[i][1], 21, m.txt, Ui.J400));
-            t.addView(Ui.tekst(this, a[i][2], 16, m.dim, Ui.J400));
-            w.addView(t, Ui.lpW(0, Ui.WRAP, 1));
-            TextView btn = Ui.tekst(this, "Otwórz", 18, m.txt, Ui.J400);
-            btn.setPadding(26, 0, 26, 0); btn.setGravity(Gravity.CENTER_VERTICAL);
-            btn.setBackground(Ui.kafel(m));
-            btn.setOnClickListener(v -> { if (!skladnik("com.clw.vehicleinfos", kl)) uruchom("com.clw.vehicleinfos", "Informacje o aucie"); });
-            w.addView(btn, Ui.lp(Ui.WRAP, 52));
-            p.addView(w, Ui.lpM(Ui.MATCH, 76, 0, 0, 0, 0));
-            p.addView(Ui.kreska(this, m.ramka), Ui.lp(Ui.MATCH, 1));
+            wiersz(p, x[1], x[2], INFO, "Otwórz", () -> { if (!skladnik("com.clw.vehicleinfos", kl)) uruchom("com.clw.vehicleinfos", "Informacje o aucie"); });
         }
-        if (ile == 0) {
-            TextView n = Ui.tekst(this, "W tym radiu aplikacja producenta nie ma ekranu z informacjami o aucie – ma tylko ustawienia fabryczne modułu CAN, których X5 System nie rusza.", 19, m.sub, Ui.J400);
-            n.setSingleLine(false); n.setMaxLines(3);
-            p.addView(n, Ui.lp(Ui.MATCH, Ui.WRAP));
-        }
-        TextView o = Ui.tekst(this, "Kafelek „Samochód” z doku jest teraz tutaj. W jego miejscu w doku jest Kalendarz.", 17, m.dim, Ui.J400);
-        o.setSingleLine(false); o.setMaxLines(2);
-        p.addView(o, Ui.lpM(Ui.MATCH, Ui.WRAP, 0, 16, 0, 0));
+        if (ile == 0) uwaga(p, "W tym radiu aplikacja producenta nie ma ekranu z informacjami o aucie – ma tylko ustawienia fabryczne modułu CAN, których X5 System nie rusza.");
     }
 
     private void naglowek(String tytul) {
@@ -886,55 +893,219 @@ public class Glowna extends Activity {
     }
 
     // ------------------------------------------------------------------ USTAWIENIA
+    /** Sekcje Ustawień (od 1.10.1): „Do zrobienia” na początku, potem tematami – wszystko o mapie w „Mapie” itd. */
+    static final String[][] SEKCJE = { { "dozrobienia", "Do zrobienia" }, { "wyglad", "Wygląd" }, { "mapa", "Mapa" }, { "fotoradary", "Fotoradary" },
+            { "kalendarz", "Kalendarz" }, { "telefon", "Telefon" }, { "samochod", "Samochód" }, { "kilometrowka", "Kilometrówka" }, { "system", "System" },
+            { "diagnostyka", "Diagnostyka" } };
+    private static final int[] SEKCJE_IK = { R.drawable.ic_check, R.drawable.ic_palette, R.drawable.ic_maps, R.drawable.ic_warn, R.drawable.ic_calendar,
+            R.drawable.ic_phone, R.drawable.ic_car, R.drawable.ic_flag, R.drawable.ic_info, R.drawable.ic_pulse };
+
     private void ekranUstawienia() {
         naglowek("Ustawienia");
-        String[][] sek = { { "wyglad", "Wygląd" }, { "nawigacja", "Nawigacja" }, { "kalendarz", "Kalendarz" }, { "kierownica", "Kierownica" }, { "samochod", "Samochód" }, { "system", "System" }, { "diagnostyka", "Diagnostyka" } };
-        int[] ik = { R.drawable.ic_palette, R.drawable.ic_nav, R.drawable.ic_calendar, R.drawable.ic_wheel, R.drawable.ic_car, R.drawable.ic_info, R.drawable.ic_pulse };
-        LinearLayout nav = Ui.pion(this, 4);
-        nav.setPadding(14, 14, 14, 14);
-        nav.setBackground(Ui.karta(m));
-        for (int i = 0; i < sek.length; i++) {
-            boolean akt = sek[i][0].equals(sekcja);
-            LinearLayout r = Ui.poziom(this, 14);
-            r.setPadding(18, 0, 18, 0);
-            if (akt) r.setBackground(Ui.pelne(m.akcentA(0x24), 14, 0, 0));
-            r.addView(Ui.ikona(this, ik[i], akt ? m.akcent : m.sub, 26));
-            r.addView(Ui.tekst(this, sek[i][1], 21, akt ? m.txt : m.sub, akt ? Ui.J500 : Ui.J400));
-            final String s = sek[i][0];
-            r.setOnClickListener(v -> { sekcja = s; zbuduj(); });
-            nav.addView(r, Ui.lp(Ui.MATCH, 60));
-        }
+        if (sekcja.equals("nawigacja")) sekcja = "mapa";            // dawne nazwy sekcji
+        if (sekcja.equals("kierownica")) sekcja = "samochod";
+        boolean znana = false;
+        for (String[] x : SEKCJE) if (x[0].equals(sekcja)) znana = true;
+        if (!znana) sekcja = "dozrobienia";
+        int doZrobienia = 0;
+        for (Zadanie z : doZrobienia()) if (!z.opcjonalne) doZrobienia++;
         int hU = Math.min(494, dolTresci() - 94);
+        // lewa kolumna: 10 kafelków w 2 kolumnach – duże pola do stuknięcia w jeździe
+        LinearLayout nav = Ui.pion(this, 6);
+        nav.setPadding(10, 10, 10, 10);
+        nav.setBackground(Ui.karta(m));
+        int wysK = (hU - 20 - 4 * 6) / 5;
+        for (int rz = 0; rz < 5; rz++) {
+            LinearLayout r = Ui.poziom(this, 6);
+            for (int k = 0; k < 2; k++) {
+                int i = rz * 2 + k;
+                boolean akt = SEKCJE[i][0].equals(sekcja);
+                FrameLayout kaf = new FrameLayout(this);
+                if (akt) kaf.setBackground(Ui.pelne(m.akcentA(0x2A), 14, m.akcentA(0x80), 1));
+                else kaf.setBackground(Ui.pelne(m.ciemny ? 0x08FFFFFF : 0x06000000, 14, 0, 0));
+                LinearLayout c = Ui.pion(this, 4);
+                c.setGravity(Gravity.CENTER);
+                c.addView(Ui.ikona(this, SEKCJE_IK[i], akt ? m.akcent : m.sub, 26), Ui.lp(26, 26));
+                TextView t = Ui.auto(Ui.tekst(this, SEKCJE[i][1], 17, akt ? m.txt : m.sub, akt ? Ui.J500 : Ui.J400), 13);
+                t.setGravity(Gravity.CENTER);
+                c.addView(t, Ui.lpM(Ui.MATCH, Ui.WRAP, 6, 0, 6, 0));
+                kaf.addView(c, new FrameLayout.LayoutParams(Ui.MATCH, Ui.MATCH));
+                if (i == 0) {   // ile jeszcze do zrobienia (albo ✓)
+                    TextView zn = Ui.tekst(this, doZrobienia > 0 ? String.valueOf(doZrobienia) : "✓", 16, 0xFFFFFFFF, Ui.J600);
+                    zn.setGravity(Gravity.CENTER);
+                    zn.setBackground(StartNowy.owal(doZrobienia > 0 ? kolorUwaga() : kolorOk(), 0, 0));
+                    kaf.addView(zn, new FrameLayout.LayoutParams(28, 28, Gravity.TOP | Gravity.END));
+                    ((FrameLayout.LayoutParams) zn.getLayoutParams()).setMargins(0, 8, 8, 0);
+                }
+                final String sk = SEKCJE[i][0];
+                kaf.setOnClickListener(v -> { sekcja = sk; zbuduj(); });
+                r.addView(kaf, Ui.lpW(0, Ui.MATCH, 1));
+            }
+            nav.addView(r, Ui.lp(Ui.MATCH, wysK));
+        }
         Ui.w(ekran, nav, 20, 94, 320, hU);
         FrameLayout panel = Ui.w(ekran, new FrameLayout(this), 356, 94, W - 376, hU);
         panel.setBackground(Ui.karta(m));
         LinearLayout p = Ui.pion(this, 0);
-        p.setPadding(28, 24, 28, 24);
+        p.setPadding(28, 22, 28, 22);
         if (sekcja.equals("diagnostyka")) panel.addView(p, new FrameLayout.LayoutParams(Ui.MATCH, Ui.MATCH));
-        else {   // dłuższe sekcje (Nawigacja) przewijają się palcem
+        else {   // dłuższe sekcje przewijają się palcem
             ScrollView sv = new ScrollView(this);
             sv.setFillViewport(true); sv.setVerticalScrollBarEnabled(false); sv.setOverScrollMode(View.OVER_SCROLL_NEVER);
             sv.addView(p, new FrameLayout.LayoutParams(Ui.MATCH, Ui.WRAP));
             panel.addView(sv, new FrameLayout.LayoutParams(Ui.MATCH, Ui.MATCH));
         }
         switch (sekcja) {
+            case "wyglad": panelWyglad(p); break;
+            case "mapa": panelMapa(p); break;
+            case "fotoradary": panelFotoradary(p); break;
             case "kalendarz": panelKalendarz(p); break;
-            case "nawigacja": panelNawigacja(p); break;
-            case "kierownica": panelKierownica(p); break;
+            case "telefon": panelTelefon(p); break;
             case "samochod": panelSamochod(p); break;
+            case "kilometrowka": panelKilometrowka(p); break;
             case "system": panelSystem(p); break;
             case "diagnostyka": panelDiagnostyka(p); break;
-            default: panelWyglad(p);
+            default: panelDoZrobienia(p);
         }
         dok(null);
     }
 
+    int kolorOk() { return m.ciemny ? 0xFF5CCB8F : 0xFF2E8B57; }
+    int kolorUwaga() { return m.ciemny ? 0xFFF2B04C : 0xFFB86E00; }
+
+    static final int INFO = 0, OK = 1, UWAGA = 2;
+
+    /**
+     * Wiersz Ustawień: co to jest, w jakim jest stanie (zielony = gotowe, bursztynowy = do zrobienia, szary = informacja)
+     * i jeden przycisk. Przycisk wyróżniony, gdy to coś do zrobienia. Długie napisy zmniejszają litery, nie ucinają się.
+     */
+    private void wiersz(LinearLayout p, String tytul, String opis, int stan, String przycisk, Runnable r) {
+        LinearLayout w = Ui.poziom(this, 16);
+        w.setGravity(Gravity.CENTER_VERTICAL);
+        LinearLayout t = Ui.pion(this, 3);
+        t.addView(Ui.auto(Ui.tekst(this, tytul, 20, m.txt, Ui.J500), 15), Ui.lp(Ui.MATCH, Ui.WRAP));
+        if (!opis.isEmpty()) {
+            int kol = stan == OK ? kolorOk() : stan == UWAGA ? kolorUwaga() : m.dim;
+            t.addView(Ui.auto(Ui.tekst(this, (stan == OK ? "✓  " : "") + opis, 16, kol, Ui.J400), 12), Ui.lp(Ui.MATCH, Ui.WRAP));
+        }
+        w.addView(t, Ui.lpW(0, Ui.WRAP, 1));
+        if (przycisk != null) {
+            boolean glowny = stan == UWAGA;
+            TextView btn = Ui.tekst(this, przycisk, 18, glowny ? m.naAkc : m.txt, glowny ? Ui.J500 : Ui.J400);
+            btn.setPadding(24, 0, 24, 0); btn.setGravity(Gravity.CENTER);
+            btn.setBackground(glowny ? Ui.kafelAkcent(m) : Ui.kafel(m));
+            btn.setOnClickListener(v -> r.run());
+            StartNowy.nacisk(btn);
+            w.addView(btn, Ui.lp(Ui.WRAP, 52));
+        }
+        p.addView(w, Ui.lpM(Ui.MATCH, 74, 0, 0, 0, 0));
+        p.addView(Ui.kreska(this, m.ramka), Ui.lp(Ui.MATCH, 1));
+    }
+
+    /** Akapit wyjaśnienia pod wierszami (kilka linii, mniejsze litery). */
+    private void uwaga(LinearLayout p, String tekst) {
+        TextView o = Ui.tekst(this, tekst, 17, m.dim, Ui.J400);
+        o.setSingleLine(false); o.setMaxLines(4); o.setLineSpacing(3, 1);
+        p.addView(o, Ui.lpM(Ui.MATCH, Ui.WRAP, 0, 12, 0, 0));
+    }
+
+    // ------------------------------------------------------------------ Do zrobienia
+    static final class Zadanie {
+        String tytul, opis, przycisk, gotoweNazwa; Runnable akcja; boolean opcjonalne, gotowe;
+    }
+
+    private Zadanie zad(List<Zadanie> l, boolean gotowe, String nazwa, String tytul, String opis, String przycisk, Runnable akcja, boolean opcjonalne) {
+        Zadanie z = new Zadanie();
+        z.gotowe = gotowe; z.gotoweNazwa = nazwa; z.tytul = tytul; z.opis = opis; z.przycisk = przycisk; z.akcja = akcja; z.opcjonalne = opcjonalne;
+        l.add(z);
+        return z;
+    }
+
+    private boolean zgoda(String p) { return checkSelfPermission(p) == PackageManager.PERMISSION_GRANTED; }
+
+    /** Wszystko, co trzeba raz ustawić – w kolejności, w jakiej najlepiej to zrobić. Gotowe punkty mają gotowe = true. */
+    List<Zadanie> doZrobienia() {
+        List<Zadanie> l = new ArrayList<>();
+        if (Aktualizacja.nowa != null) zad(l, false, "", "Zainstaluj nową wersję " + Aktualizacja.nowa, Aktualizacja.opis.isEmpty() ? "jedno stuknięcie, potem X5 System sam się otworzy" : Aktualizacja.opis,
+                "Zainstaluj", () -> Aktualizacja.instaluj(this), false);
+        boolean lok = zgoda(Manifest.permission.ACCESS_FINE_LOCATION);
+        zad(l, lok, "lokalizacja", "Zezwól na lokalizację", "mapa, prędkość, pogoda i fotoradary", "Zezwól",
+                () -> requestPermissions(new String[] { Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION }, 1), false);
+        boolean mapa = MapaOffline.jest(this);
+        long[] st = mapa ? new long[] { -1, 0, 0 } : PobieranieMapy.stan(this);
+        boolean pobiera = st[0] == android.app.DownloadManager.STATUS_RUNNING || st[0] == android.app.DownloadManager.STATUS_PENDING || st[0] == android.app.DownloadManager.STATUS_PAUSED;
+        zad(l, mapa, "mapa Polski", pobiera ? "Pobieram mapę Polski – " + (st[2] > 0 ? st[1] * 100 / st[2] : 0) + "%" : "Pobierz mapę Polski bez internetu",
+                pobiera ? "możesz w tym czasie jeździć – mapa sama się włączy" : "mapa na Starcie i fotoradary bez zasięgu · ok. 0,9 GB, najlepiej przez Wi-Fi",
+                pobiera ? "Pokaż" : "Pobierz", pobiera ? () -> { sekcja = "mapa"; zbuduj(); } : () -> { pobierzMape(); zbuduj(); }, false);
+        String mamM = Motyw.prefs(this).getString("mapa_wersja", ""), nowaM = PobieranieMapy.opis == null ? "" : PobieranieMapy.opis.optString("wersja");
+        if (mapa && !pobiera && !nowaM.isEmpty() && !mamM.isEmpty() && !nowaM.equals(mamM))
+            zad(l, false, "", "Zaktualizuj mapę Polski", "jest nowsza z " + nowaM + " – razem z nią najnowsze fotoradary", "Aktualizuj", () -> { pobierzMape(); zbuduj(); }, false);
+        boolean fr = Fotoradary.wlaczone(this);
+        if (fr) {
+            zad(l, Zagrozenia.jest() || Motyw.prefs(this).getLong("fr_pobrane", 0) > 0, "fotoradary", Zagrozenia.pobiera ? "Pobieram fotoradary…" : "Pobierz fotoradary", "ok. 2 MB z internetu – potem działają bez zasięgu",
+                    "Pobierz", () -> { Zagrozenia.pobierzWTle(this, true); toast("Pobieram fotoradary…"); h.postDelayed(this::zbuduj, 4000); }, false);
+            int gl = Komunikaty.ileGlosow(this), wsz = Komunikaty.ZDANIA.size();
+            zad(l, gl >= wsz, "głos ostrzeżeń", "Pobierz głos ostrzeżeń", "lektor jak w nawigacji – raz, potem mówi bez internetu (" + gl + " z " + wsz + ")",
+                    "Pobierz", () -> { Komunikaty.pobierzGlosy(this); toast("Pobieram głos – potrzebny internet"); h.postDelayed(this::zbuduj, 6000); }, false);
+        }
+        zad(l, !adresKalendarza().isEmpty(), "Kalendarz", "Połącz Kalendarz", "plan dnia na Starcie, „Prowadź” i „Zadzwoń” do klienta", "Połącz",
+                () -> { sekcja = "kalendarz"; zbuduj(); }, false);
+        boolean tel = Telefon.zgoda(this) && zgoda(Manifest.permission.CALL_PHONE);
+        zad(l, tel, "telefon", "Zezwól na kontakty i dzwonienie", "ekran Telefon i dzwonienie przez iPhone'a", "Zezwól",
+                () -> requestPermissions(new String[] { Manifest.permission.READ_CONTACTS, Manifest.permission.READ_CALL_LOG, Manifest.permission.READ_PHONE_STATE,
+                        Manifest.permission.CALL_PHONE }, 4), false);
+        zad(l, zgoda(Manifest.permission.RECEIVE_SMS), "SMS-y", "Włącz SMS-y z iPhone'a na ekranie", "na iPhonie też: Bluetooth → ⓘ przy radiu → Pokaż powiadomienia",
+                "Zezwól", () -> requestPermissions(new String[] { Manifest.permission.RECEIVE_SMS }, 6), false);
+        zad(l, Sluchacz.wlaczony(this), "dostęp do powiadomień", "Włącz dostęp do powiadomień", "tytuły muzyki, a po komunikatach muzyka gra dalej", "Otwórz",
+                () -> { try { startActivity(new Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)); } catch (Throwable e) { toast("Nie udało się otworzyć"); } }, false);
+        boolean dom = Motyw.prefs(this).contains("dom_lat");
+        zad(l, dom, "dom", "Ustaw dom", "stań autem pod domem – „Do domu” poprowadzi tam jednym stuknięciem", "Ustaw tutaj", this::ustawDom, false);
+        boolean tlo = android.os.Build.VERSION.SDK_INT < 29 || zgoda(Manifest.permission.ACCESS_BACKGROUND_LOCATION);
+        if (lok) zad(l, tlo, "lokalizacja zawsze", "Zezwól na lokalizację „zawsze”", "fotoradary i kilometrówka także, gdy na ekranie jest inna aplikacja",
+                "Zezwól", () -> requestPermissions(new String[] { Manifest.permission.ACCESS_BACKGROUND_LOCATION }, 8), false);
+        zad(l, Klawisze.dziala, "przyciski kierownicy", "Włącz X5 System w Ułatwieniach dostępu (opcjonalnie)", "wtedy ▼ na kierownicy nie przełącza radia na jego Muzykę",
+                "Otwórz", () -> { try { startActivity(new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)); } catch (Throwable e) { toast("Nie udało się otworzyć"); } }, true);
+        zad(l, SerwerX5.polaczony(this), "Serwer X5", "Połącz z Serwerem X5 (opcjonalnie)", "kilometrówka, „gdzie zaparkowałem” na WhatsAppie, raporty", "Połącz",
+                () -> { sekcja = "kilometrowka"; zbuduj(); }, true);
+        List<Zadanie> w = new ArrayList<>();
+        for (Zadanie z : l) if (!z.gotowe) w.add(z);
+        gotoweOstatnio = new ArrayList<>();
+        for (Zadanie z : l) if (z.gotowe) gotoweOstatnio.add(z.gotoweNazwa);
+        return w;
+    }
+
+    private List<String> gotoweOstatnio = new ArrayList<>();
+
+    private void panelDoZrobienia(LinearLayout p) {
+        List<Zadanie> l = doZrobienia();
+        if (l.isEmpty()) {
+            tytulSekcji(p, "Wszystko gotowe", "X5 System jest ustawiony – niczego nie musisz robić");
+            LinearLayout r = Ui.poziom(this, 18);
+            r.setGravity(Gravity.CENTER_VERTICAL);
+            TextView zn = Ui.tekst(this, "✓", 40, 0xFFFFFFFF, Ui.J600);
+            zn.setGravity(Gravity.CENTER);
+            zn.setBackground(StartNowy.owal(kolorOk(), 0, 0));
+            r.addView(zn, Ui.lp(72, 72));
+            TextView t = Ui.tekst(this, "Gdy coś będzie wymagało Twojej uwagi (np. nowa wersja), pojawi się tutaj i na kafelku „Do zrobienia”.", 19, m.sub, Ui.J400);
+            t.setSingleLine(false); t.setMaxLines(3);
+            r.addView(t, Ui.lpW(0, Ui.WRAP, 1));
+            p.addView(r, Ui.lpM(Ui.MATCH, Ui.WRAP, 0, 8, 0, 8));
+        } else {
+            int wym = 0;
+            for (Zadanie z : l) if (!z.opcjonalne) wym++;
+            tytulSekcji(p, "Do zrobienia", wym > 0 ? "zrób po kolei – gotowe punkty same znikają" : "zostały tylko rzeczy opcjonalne");
+            int nr = 1;
+            for (Zadanie z : l) wiersz(p, (nr++) + ".  " + z.tytul, z.opis, z.opcjonalne ? INFO : UWAGA, z.przycisk, z.akcja);
+        }
+        if (!gotoweOstatnio.isEmpty()) uwaga(p, "Gotowe: " + String.join(", ", gotoweOstatnio) + ".");
+    }
+
     private TextView tytulSekcji(LinearLayout p, String t, String opis) {
-        LinearLayout r = Ui.poziom(this, 14);
-        r.addView(Ui.tekst(this, t, 22, m.txt, Ui.J500));
-        TextView o = Ui.tekst(this, opis, 16, m.dim, Ui.J400);
-        r.addView(o);
-        p.addView(r, Ui.lpM(Ui.MATCH, Ui.WRAP, 0, p.getChildCount() == 0 ? 0 : 26, 0, 12));
+        LinearLayout r = Ui.pion(this, 2);
+        r.addView(Ui.auto(Ui.tekst(this, t, 23, m.txt, Ui.J600), 16), Ui.lp(Ui.MATCH, Ui.WRAP));
+        TextView o = Ui.auto(Ui.tekst(this, opis, 16, m.dim, Ui.J400), 12);
+        if (!opis.isEmpty()) r.addView(o, Ui.lp(Ui.MATCH, Ui.WRAP));
+        p.addView(r, Ui.lpM(Ui.MATCH, Ui.WRAP, 0, p.getChildCount() == 0 ? 0 : 28, 0, 10));
         return o;
     }
 
@@ -1032,13 +1203,21 @@ public class Glowna extends Activity {
 
     private void panelKalendarz(LinearLayout p) {
         String adres = adresKalendarza();
-        tytulSekcji(p, "Kalendarz", adres.isEmpty() ? "nie połączono" : (bladKalendarza != null ? "błąd: " + bladKalendarza : "połączono ✓"));
+        tytulSekcji(p, "Kalendarz", "plan dnia na Starcie, „Prowadź” i „Zadzwoń” do klienta");
+        if (!adres.isEmpty()) {
+            String st = bladKalendarza != null ? "nie mogę pobrać: " + bladKalendarza
+                    : "połączony" + (kalendarzPobrany > 0 ? ", pobrany o " + new SimpleDateFormat("H:mm", PL).format(new Date(kalendarzPobrany)) : "");
+            wiersz(p, "Twój kalendarz", st, bladKalendarza != null ? UWAGA : OK, "Pobierz teraz", () -> { pobierzKalendarzTeraz(); toast("Pobieram kalendarz…"); h.postDelayed(this::zbuduj, 3000); });
+            wiersz(p, "Odłącz kalendarz", "plan zniknie ze Startu – połączysz go znów kodem poniżej", INFO, "Odłącz",
+                    () -> { Motyw.prefs(this).edit().remove("kalendarz").apply(); wpisy = null; zbuduj(); });
+        }
+        tytulSekcji(p, adres.isEmpty() ? "Jak połączyć" : "Połącz inny kalendarz", "raz, iPhone'em");
         LinearLayout r = Ui.poziom(this, 28);
         r.setGravity(Gravity.TOP);
         ImageView qr = new ImageView(this);
         String ip = Serwer.adres();
-        if (ip != null) qr.setImageBitmap(kodQR("http://" + ip + ":" + Serwer.PORT + "/", 300));
-        r.addView(qr, Ui.lp(300, 300));
+        if (ip != null) qr.setImageBitmap(kodQR("http://" + ip + ":" + Serwer.PORT + "/", 260));
+        r.addView(qr, Ui.lp(260, 260));
         LinearLayout kroki = Ui.pion(this, 12);
         String[] k = {
                 "1. Radio ma internet z hotspotu iPhone'a – tak jak teraz.",
@@ -1046,117 +1225,116 @@ public class Glowna extends Activity {
                 "3. Na stronie wklej adres kalendarza, który dostałeś w czacie od Claude.",
                 "4. Stuknij „Zapisz w radiu”. Plan pojawi się na Starcie.",
         };
-        for (String s : k) {
-            TextView t = Ui.tekst(this, s, 19, m.sub, Ui.J400);
+        for (String x : k) {
+            TextView t = Ui.tekst(this, x, 18, m.sub, Ui.J400);
             t.setSingleLine(false); t.setMaxLines(3);
             kroki.addView(t, Ui.lp(Ui.MATCH, Ui.WRAP));
         }
-        if (!adres.isEmpty()) {
-            TextView od = Ui.tekst(this, "Odłącz kalendarz", 18, m.txt, Ui.J400);
-            od.setPadding(20, 0, 20, 0); od.setGravity(Gravity.CENTER_VERTICAL);
-            od.setBackground(Ui.kafel(m));
-            od.setOnClickListener(v -> { Motyw.prefs(this).edit().remove("kalendarz").apply(); wpisy = null; zbuduj(); });
-            kroki.addView(od, Ui.lpM(Ui.WRAP, 56, 0, 10, 0, 0));
-        }
         r.addView(kroki, Ui.lpW(0, Ui.WRAP, 1));
         p.addView(r);
-        if (ip == null) p.addView(Ui.tekst(this, "Radio nie jest połączone z żadną siecią Wi-Fi.", 18, 0xFFFF8A78, Ui.J400));
-        if (Serwer.blad != null) p.addView(Ui.tekst(this, "Strona w radiu nie działa (" + Serwer.blad + ") – uruchom radio ponownie.", 18, 0xFFFF8A78, Ui.J400));
+        if (ip == null) uwaga(p, "Radio nie jest połączone z żadną siecią Wi-Fi – włącz hotspot w iPhonie.");
+        if (Serwer.blad != null) uwaga(p, "Strona w radiu nie działa (" + Serwer.blad + ") – uruchom radio ponownie.");
     }
 
-    private void panelKierownica(LinearLayout p) {
-        tytulSekcji(p, "Przyciski na kierownicy", "działają, gdy na ekranie jest X5 System");
-        SharedPreferences pr = Motyw.prefs(this);
-        String[][] r = {
-                { "▲  górny", "następny utwór / stacja", "kod " + pr.getInt("klaw_gora", KOD_GORA) },
-                { "▼  dolny", "poprzedni utwór / stacja", "kod " + pr.getInt("klaw_dol", KOD_DOL) },
-                { "przycisk głosowy", "otwiera nawigację", "kod " + pr.getInt("klaw_glos", KOD_GLOS) },
-                { "+ / −", "głośność (jak dotąd)", "" } };
-        for (String[] x : r) {
-            LinearLayout w = Ui.poziom(this, 0);
-            w.addView(Ui.tekst(this, x[0], 21, m.txt, Ui.J500), Ui.lp(260, Ui.WRAP));
-            w.addView(Ui.tekst(this, x[1], 21, m.sub, Ui.J400), Ui.lpW(0, Ui.WRAP, 1));
-            w.addView(Ui.tekst(this, x[2], 16, m.dim, Ui.J400));
-            p.addView(w, Ui.lpM(Ui.MATCH, 58, 0, 0, 0, 0));
-            p.addView(Ui.kreska(this, m.ramka), Ui.lp(Ui.MATCH, 1));
+    /** Ustawienia → Telefon: kontakty i dzwonienie przez iPhone'a, SMS-y na ekranie. */
+    private void panelTelefon(LinearLayout p) {
+        tytulSekcji(p, "Telefon", "iPhone połączony z radiem przez Bluetooth");
+        boolean tel = Telefon.zgoda(this) && zgoda(Manifest.permission.CALL_PHONE);
+        wiersz(p, "Kontakty, ostatnie połączenia i dzwonienie", tel ? "włączone – ekran Telefon i „Zadzwoń” w Kalendarzu" : "wyłączone – ekran Telefon będzie pusty",
+                tel ? OK : UWAGA, tel ? null : "Zezwól", () -> requestPermissions(new String[] { Manifest.permission.READ_CONTACTS, Manifest.permission.READ_CALL_LOG,
+                        Manifest.permission.READ_PHONE_STATE, Manifest.permission.CALL_PHONE }, 4));
+
+        tytulSekcji(p, "SMS-y", "nowy SMS pokazuje się na górze ekranu");
+        boolean smsZ = zgoda(Manifest.permission.RECEIVE_SMS);
+        boolean czyt = Motyw.prefs(this).getBoolean("sms_czytaj", true);
+        wiersz(p, "SMS-y z iPhone'a na ekranie", smsZ ? "włączone" + (Jazda.smsOdebrane > 0 ? " – odebrane od uruchomienia: " + Jazda.smsOdebrane : "") : "wyłączone",
+                smsZ ? OK : UWAGA, smsZ ? null : "Zezwól", () -> requestPermissions(new String[] { Manifest.permission.RECEIVE_SMS }, 6));
+        if (smsZ) wiersz(p, "Czytaj SMS-y na głos", czyt ? "tak – nadawca i treść, muzyka gra dalej" : "nie – tylko na ekranie", czyt ? OK : INFO,
+                czyt ? "Wyłącz" : "Włącz", () -> { Motyw.prefs(this).edit().putBoolean("sms_czytaj", !czyt).apply(); zbuduj(); });
+        uwaga(p, "Na iPhonie raz: Ustawienia → Bluetooth → ⓘ przy radiu → włącz „Pokaż powiadomienia”. "
+                + "Odpisać z radia się nie da – iPhone nie pozwala wysyłać SMS-ów przez Bluetooth.");
+    }
+
+    /** Ustawienia → Fotoradary: ostrzeżenia, dane, głos, zgłaszanie. */
+    private void panelFotoradary(LinearLayout p) {
+        boolean fr = Fotoradary.wlaczone(this);
+        tytulSekcji(p, "Ostrzeżenia", "zawsze – także bez prowadzenia i bez internetu");
+        wiersz(p, "Ostrzegaj przed fotoradarami", fr ? "włączone – fotoradary i odcinkowe głosem, kamery na czerwonym tylko na ekranie" : "wyłączone",
+                fr ? OK : UWAGA, fr ? "Wyłącz" : "Włącz", () -> { Motyw.prefs(this).edit().putBoolean("fotoradary", !fr).apply(); if (!fr) Jazda.start(this); zbuduj(); });
+        if (!fr) { uwaga(p, "Gdy włączysz, X5 System pobierze dane i głos – potrzebny raz internet."); return; }
+
+        tytulSekcji(p, "Dane", "GITD, OpenStreetMap i Twoje zgłoszenia · same odświeżają się raz na dobę");
+        String dane = Zagrozenia.pobiera ? "pobieram najnowsze…" : Zagrozenia.opis(this) + (Zagrozenia.blad != null ? " – ostatnio błąd: " + Zagrozenia.blad : "");
+        wiersz(p, "W radiu", dane, Zagrozenia.jest() ? OK : UWAGA, "Pobierz najnowsze",
+                () -> { Zagrozenia.pobierzWTle(this, true); toast("Pobieram najnowsze dane o fotoradarach…"); h.postDelayed(this::zbuduj, 4000); });
+
+        tytulSekcji(p, "Głos", "ostrzeżenia mówią bez internetu, muzyka po nich gra dalej");
+        String lek = Motyw.prefs(this).getString("fr_lektor", "marek");
+        String lekN = "zofia".equals(lek) ? "Zofia" : "Marek";
+        int gl = Komunikaty.ileGlosow(this), wsz = Komunikaty.ZDANIA.size();
+        wiersz(p, "Lektor: " + lekN + " (jak w nawigacji)", gl >= wsz ? "gotowy w radiu" : "pobrano " + gl + " z " + wsz + " zdań – do tego czasu same dźwięki",
+                gl >= wsz ? OK : UWAGA, gl >= wsz ? ("zofia".equals(lek) ? "Zmień na Marka" : "Zmień na Zofię") : "Pobierz",
+                gl >= wsz ? () -> { Motyw.prefs(this).edit().putString("fr_lektor", "zofia".equals(lek) ? "marek" : "zofia").apply(); Komunikaty.pobierzGlosy(this);
+                                toast("Pobieram nowy głos – potrzebny internet"); h.postDelayed(this::zbuduj, 6000); zbuduj(); }
+                        : () -> { Komunikaty.pobierzGlosy(this); toast("Pobieram głos – potrzebny internet"); h.postDelayed(this::zbuduj, 6000); });
+        wiersz(p, "Posłuchaj ostrzeżenia", "tak brzmi ostrzeżenie przed fotoradarem 50", INFO, "Posłuchaj",
+                () -> Komunikaty.powiedz(this, 1, Komunikaty.GONG, "fotoradar", "lim50"));
+        wiersz(p, "Gdy prowadzi nawigacja", "ostrzega ona sama (głos nawigacji) – X5 System pokazuje tylko kartę", INFO, null, null);
+
+        tytulSekcji(p, "Zgłoś fotoradar", "którego nie ma w danych");
+        uwaga(p, "Jadąc obok niego, przytrzymaj palec na mapie na Starcie. Dodasz go z ograniczeniem z nawigacji. "
+                + "Pomyłkę cofniesz, stukając kartę „Zgłoszony” w ciągu 8 sekund.");
+    }
+
+    /** Ustawienia → Kilometrówka: Twój Serwer X5 (kilometrówka, „gdzie zaparkowałem”, raporty). */
+    private void panelKilometrowka(LinearLayout p) {
+        boolean sx = SerwerX5.polaczony(this);
+        tytulSekcji(p, "Kilometrówka i parkowanie", "przez Twój Serwer X5 – auto zapisuje trasy samo");
+        String sxOpis = !sx ? "niepołączony – kod dostaniesz na serwerze:  sudo x5 paruj"
+                : "połączony" + (Jazda.ostatniaWysylka > 0 ? ", ostatnio wysłano o " + new SimpleDateFormat("H:mm", PL).format(new Date(Jazda.ostatniaWysylka)) : "")
+                + (Jazda.ostatniBlad.isEmpty() ? "" : " – błąd: " + Jazda.ostatniBlad);
+        wiersz(p, "Serwer X5", sxOpis, sx ? (Jazda.ostatniBlad.isEmpty() ? OK : UWAGA) : INFO, sx ? "Połącz ponownie" : "Wpisz kod", () -> Okna.kod(this));
+        if (sx) {
+            wiersz(p, "Kilometrówka na iPhonie", "kod do zeskanowania – otworzy się lista tras", INFO, "Pokaż kod", () -> {
+                String l = SerwerX5.link(this);
+                if (l.isEmpty()) toast("Link do kilometrówki: na serwerze sudo x5 link");
+                else Okna.qr(this, "Kilometrówka", "Zeskanuj aparatem iPhone'a – otworzy się Twoja kilometrówka (zapisz ją na ekranie początkowym).", l);
+            });
+            boolean tlo = android.os.Build.VERSION.SDK_INT < 29 || zgoda(Manifest.permission.ACCESS_BACKGROUND_LOCATION);
+            wiersz(p, "Lokalizacja „zawsze”", tlo ? "włączona – trasy zapisują się też pod nawigacją" : "tylko gdy X5 System jest na ekranie",
+                    tlo ? OK : UWAGA, tlo ? null : "Zezwól", () -> requestPermissions(new String[] { Manifest.permission.ACCESS_BACKGROUND_LOCATION }, 8));
         }
-        TextView o = Ui.tekst(this, Klawisze.dziala
-                ? "Gdy otwarta jest nawigacja albo inna aplikacja, przyciski działają jak dotychczas."
-                : "Włącz „X5 System” w Ułatwieniach dostępu (Test w aucie → krok Zgody) – wtedy ▼ nie będzie przełączać radia na jego Muzykę.", 17, m.dim, Ui.J400);
-        o.setSingleLine(false); o.setMaxLines(3);
-        p.addView(o, Ui.lpM(Ui.MATCH, Ui.WRAP, 0, 16, 0, 0));
-        LinearLayout b = przyciskTekstowy(R.drawable.ic_wheel, "Sprawdź przyciski", v -> startTestu(TestWAucie.K_KIEROWNICA));
-        p.addView(b, Ui.lpM(Ui.WRAP, 60, 0, 18, 0, 0));
+        uwaga(p, sx ? "Po zgaszeniu silnika Goniec napisze na WhatsAppie, gdzie stoi auto. Plan dnia z Kalendarza też idzie na serwer – przypomnienia o wyjeździe."
+                : "Bez serwera wszystko inne działa normalnie. Serwer daje: kilometrówkę, „gdzie zaparkowałem” na WhatsAppie i wysyłanie raportów jednym stuknięciem.");
     }
 
     private void panelSystem(LinearLayout p) {
-        tytulSekcji(p, "System", "X5 System " + BuildConfig.VERSION_NAME);
-        // --- od 1.10: aktualizacje, Serwer X5, kilometrówka, SMS-y, fotoradary
+        tytulSekcji(p, "X5 System " + BuildConfig.VERSION_NAME, "aktualizuje się z GitHuba jednym stuknięciem");
         String akt = Aktualizacja.pobiera ? "pobieram " + Aktualizacja.nowa + (Aktualizacja.procent >= 0 ? " – " + Aktualizacja.procent + "%" : "…")
-                : Aktualizacja.nowa != null ? "dostępna " + Aktualizacja.nowa + (Aktualizacja.opis.isEmpty() ? "" : " – " + Aktualizacja.opis)
-                : Aktualizacja.blad != null ? "nie mogę sprawdzić: " + Aktualizacja.blad : "masz najnowszą ✓";
-        wierszSystemu(p, "Aktualizacja", akt, Aktualizacja.pobiera ? null : Aktualizacja.nowa != null ? "Zainstaluj" : "Sprawdź",
+                : Aktualizacja.nowa != null ? "jest nowa " + Aktualizacja.nowa + (Aktualizacja.opis.isEmpty() ? "" : " – " + Aktualizacja.opis)
+                : Aktualizacja.blad != null ? "nie mogę sprawdzić: " + Aktualizacja.blad : "masz najnowszą";
+        wiersz(p, "Aktualizacja", akt, Aktualizacja.nowa != null || Aktualizacja.blad != null ? UWAGA : OK,
+                Aktualizacja.pobiera ? null : Aktualizacja.nowa != null ? "Zainstaluj" : "Sprawdź",
                 () -> { if (Aktualizacja.nowa != null) Aktualizacja.instaluj(this); else { Aktualizacja.sprawdz(this, true); toast("Sprawdzam na GitHubie…"); } });
-        boolean sx = SerwerX5.polaczony(this);
-        String sxOpis = !sx ? "niepołączony – kilometrówka, „gdzie zaparkowałem” i raporty ruszą po połączeniu"
-                : "połączony ✓" + (Jazda.ostatniaWysylka > 0 ? ", ostatnio " + new SimpleDateFormat("H:mm", PL).format(new Date(Jazda.ostatniaWysylka)) : "")
-                + (Jazda.ostatniBlad.isEmpty() ? "" : " – " + Jazda.ostatniBlad);
-        wierszSystemu(p, "Serwer X5", sxOpis, sx ? "Kilometrówka" : "Połącz", sx
-                ? () -> { String l = SerwerX5.link(this); if (l.isEmpty()) toast("Link do kilometrówki: na serwerze sudo x5 link"); else Okna.qr(this, "Kilometrówka", "Zeskanuj aparatem iPhone'a – otworzy się Twoja kilometrówka (zapisz ją na ekranie początkowym).", l); }
-                : () -> Okna.kod(this));
-        if (sx) wierszSystemu(p, "Połącz ponownie (nowy kod z serwera)", "", "Połącz", () -> Okna.kod(this));
-        boolean tlo = android.os.Build.VERSION.SDK_INT < 29 || checkSelfPermission(Manifest.permission.ACCESS_BACKGROUND_LOCATION) == PackageManager.PERMISSION_GRANTED;
-        wierszSystemu(p, "Lokalizacja zawsze (kilometrówka, gdy na ekranie jest inna aplikacja)", tlo ? "włączona ✓" : "tylko gdy X5 System jest na ekranie",
-                tlo ? null : "Zezwól", () -> requestPermissions(new String[] { Manifest.permission.ACCESS_BACKGROUND_LOCATION }, 8));
-        boolean smsZ = checkSelfPermission(Manifest.permission.RECEIVE_SMS) == PackageManager.PERMISSION_GRANTED;
-        boolean czyt = Motyw.prefs(this).getBoolean("sms_czytaj", true);
-        wierszSystemu(p, "SMS-y z iPhone'a (iPhone: Bluetooth → ⓘ przy radiu → Pokaż powiadomienia)",
-                !smsZ ? "wyłączone" : (czyt ? "na ekranie i czytane na głos ✓" : "tylko na ekranie ✓") + (Jazda.smsOdebrane > 0 ? ", odebrane: " + Jazda.smsOdebrane : ""),
-                !smsZ ? "Zezwól" : czyt ? "Bez głosu" : "Czytaj na głos",
-                () -> { if (!smsZ) requestPermissions(new String[] { Manifest.permission.RECEIVE_SMS }, 6); else { Motyw.prefs(this).edit().putBoolean("sms_czytaj", !czyt).apply(); zbuduj(); } });
-        ObdBt.Wynik obd = ObdBt.sprawdz(this);
-        wierszSystemu(p, "Bluetooth dla przejściówki OBD (podłącz najpierw iPhone'a)", obd.wiersz, "Sprawdź ponownie", this::zbuduj);
-        boolean fr = Fotoradary.wlaczone(this);
-        wierszSystemu(p, "Fotoradary, odcinkowe, kamery na czerwonym" + (fr ? "" : " – WYŁĄCZONE"),
-                Zagrozenia.pobiera ? "pobieram najnowsze dane…" : Zagrozenia.opis(this) + (Zagrozenia.jest() ? " ✓" : "") + (Zagrozenia.blad != null ? " – " + Zagrozenia.blad : ""),
-                "Pobierz teraz", () -> { Zagrozenia.pobierzWTle(this, true); toast("Pobieram najnowsze dane o fotoradarach…"); h.postDelayed(this::zbuduj, 4000); });
-        int gl = Komunikaty.ileGlosow(this), wsz = Komunikaty.ZDANIA.size();
-        wierszSystemu(p, "Ostrzeżenia głosem (działają bez internetu)", !fr ? "wyłączone" : gl >= wsz ? "głos gotowy ✓ – przytrzymaj palec na mapie, żeby zgłosić fotoradar"
-                        : "pobieram głos lektora (" + gl + "/" + wsz + ") – potrzebny raz internet; do tego czasu same dźwięki",
-                fr ? "Wyłącz" : "Włącz", () -> { Motyw.prefs(this).edit().putBoolean("fotoradary", !fr).apply(); if (!fr) Jazda.start(this); zbuduj(); });
-        String lek = Motyw.prefs(this).getString("fr_lektor", "marek");
-        wierszSystemu(p, "Lektor ostrzeżeń: " + ("zofia".equals(lek) ? "Zofia" : "Marek") + " (jak w nawigacji)", "", "zofia".equals(lek) ? "Zmień na Marka" : "Zmień na Zofię",
-                () -> { Motyw.prefs(this).edit().putString("fr_lektor", "zofia".equals(lek) ? "marek" : "zofia").apply(); Komunikaty.pobierzGlosy(this); toast("Pobieram nowy głos – potrzebny internet"); zbuduj(); });
-        boolean lok = checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED;
-        wierszSystemu(p, "Lokalizacja (mapa, pogoda)", lok ? "włączona ✓" : "wyłączona", lok ? null : "Zezwól",
-                () -> requestPermissions(new String[] { Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION }, 1));
-        wierszSystemu(p, "Dostęp do powiadomień (muzyka, manewry)", Sluchacz.polaczony ? "włączony ✓" : "wyłączony", "Otwórz",
-                () -> { try { startActivity(new Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)); } catch (Throwable e) { toast("Nie udało się otworzyć"); } });
-        wierszSystemu(p, "Przyciski kierownicy (Ułatwienia dostępu)", Klawisze.dziala ? "włączone ✓" : "wyłączone", "Otwórz",
-                () -> { try { startActivity(new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)); } catch (Throwable e) { toast("Nie udało się otworzyć"); } });
-        boolean zrApl = Motyw.prefs(this).getBoolean("zr_aplikacja", true);
-        wierszSystemu(p, "Gdy źródło muzyki nie włączy się samo", zrApl ? "otwieram na chwilę aplikację producenta ✓" : "nic nie otwieram", zrApl ? "Wyłącz" : "Włącz",
-                () -> { Motyw.prefs(this).edit().putBoolean("zr_aplikacja", !zrApl).apply(); zbuduj(); });
-        wierszSystemu(p, "Ustawienia radia (producenta)", "", "Otwórz", () -> { try { startActivity(new Intent(Settings.ACTION_SETTINGS)); } catch (Throwable e) { toast("Nie udało się otworzyć"); } });
-        wierszSystemu(p, "Ekran fabryczny radia", "", "Otwórz", this::ekranFabryczny);
-    }
 
-    private void wierszSystemu(LinearLayout p, String a, String b, String przycisk, Runnable r) {
-        LinearLayout w = Ui.poziom(this, 14);
-        LinearLayout t = Ui.pion(this, 2);
-        // długie opisy (np. wskazówka dla iPhone'a) zmniejszają litery zamiast ucinać się
-        t.addView(Ui.auto(Ui.tekst(this, a, 20, m.txt, Ui.J400), 15), Ui.lp(Ui.MATCH, Ui.WRAP));
-        if (!b.isEmpty()) t.addView(Ui.auto(Ui.tekst(this, b, 16, b.contains("✓") ? 0xFF4FBF8F : 0xFFFF8A78, Ui.J400), 13), Ui.lp(Ui.MATCH, Ui.WRAP));
-        w.addView(t, Ui.lpW(0, Ui.WRAP, 1));
-        if (przycisk != null) {
-            TextView btn = Ui.tekst(this, przycisk, 18, m.txt, Ui.J400);
-            btn.setPadding(22, 0, 22, 0); btn.setGravity(Gravity.CENTER_VERTICAL);
-            btn.setBackground(Ui.kafel(m));
-            btn.setOnClickListener(v -> r.run());
-            w.addView(btn, Ui.lp(Ui.WRAP, 52));
-        }
-        p.addView(w, Ui.lpM(Ui.MATCH, 72, 0, 0, 0, 0));
-        p.addView(Ui.kreska(this, m.ramka), Ui.lp(Ui.MATCH, 1));
+        tytulSekcji(p, "Zgody", "bez nich część rzeczy nie działa");
+        boolean lok = zgoda(Manifest.permission.ACCESS_FINE_LOCATION);
+        wiersz(p, "Lokalizacja", lok ? "włączona – mapa, prędkość, pogoda, fotoradary" : "wyłączona – mapa i fotoradary nie działają", lok ? OK : UWAGA,
+                lok ? null : "Zezwól", () -> requestPermissions(new String[] { Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION }, 1));
+        boolean pow = Sluchacz.wlaczony(this);
+        wiersz(p, "Dostęp do powiadomień", pow ? "włączony – tytuły muzyki, manewry, muzyka gra po komunikatach" : "wyłączony – brak tytułów muzyki",
+                pow ? OK : UWAGA, pow ? "Otwórz" : "Włącz",
+                () -> { try { startActivity(new Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)); } catch (Throwable e) { toast("Nie udało się otworzyć"); } });
+
+        tytulSekcji(p, "Muzyka", "");
+        boolean zrApl = Motyw.prefs(this).getBoolean("zr_aplikacja", true);
+        wiersz(p, "Gdy źródło muzyki nie włączy się samo", zrApl ? "otwieram na 3 s aplikację producenta i wracam" : "nic nie otwieram", zrApl ? OK : INFO,
+                zrApl ? "Wyłącz" : "Włącz", () -> { Motyw.prefs(this).edit().putBoolean("zr_aplikacja", !zrApl).apply(); zbuduj(); });
+
+        tytulSekcji(p, "Radio", "ustawienia producenta – X5 System ich nie zmienia");
+        wiersz(p, "Ustawienia Androida", "Wi-Fi, Bluetooth, dźwięk, data", INFO, "Otwórz",
+                () -> { try { startActivity(new Intent(Settings.ACTION_SETTINGS)); } catch (Throwable e) { toast("Nie udało się otworzyć"); } });
+        wiersz(p, "Ekran fabryczny radia", "Start producenta, gdyby był potrzebny", INFO, "Otwórz", this::ekranFabryczny);
     }
 
     private void panelDiagnostyka(LinearLayout p) {
@@ -1842,11 +2020,11 @@ public class Glowna extends Activity {
             return;
         }
         String p = nawiPakiet();
-        if (p.isEmpty()) { toast("Brak aplikacji do nawigacji – zainstaluj OsmAnd"); sekcja = "nawigacja"; pokaz("ustawienia"); return; }
+        if (p.isEmpty()) { toast("Brak aplikacji do nawigacji – zainstaluj OsmAnd"); sekcja = "mapa"; pokaz("ustawienia"); return; }
         uruchom(p, nazwaAplikacji(p));
     }
 
-    /** „Do domu”: nawigacja od razu prowadzi do miejsca zapisanego w Ustawieniach → Nawigacja. */
+    /** „Do domu”: nawigacja od razu prowadzi do miejsca zapisanego w Ustawieniach → Mapa → Dom. */
     void doDomu() {
         SharedPreferences pr = Motyw.prefs(this);
         if (nawiWlasna()) {
@@ -1867,7 +2045,7 @@ public class Glowna extends Activity {
             });
             return;
         }
-        if (!pr.contains("dom_lat")) { toast("Najpierw ustaw dom: Ustawienia → Nawigacja"); sekcja = "nawigacja"; pokaz("ustawienia"); return; }
+        if (!pr.contains("dom_lat")) { toast("Najpierw ustaw dom: Ustawienia → Mapa → Dom"); sekcja = "mapa"; pokaz("ustawienia"); return; }
         double la = Double.longBitsToDouble(pr.getLong("dom_lat", 0)), lo = Double.longBitsToDouble(pr.getLong("dom_lon", 0));
         String p = nawiPakiet();
         if (p.isEmpty()) { otworzNawigacje(); return; }
@@ -1890,17 +2068,32 @@ public class Glowna extends Activity {
         }
     }
 
-    private void panelNawigacja(LinearLayout p) {
+    /** Ustawienia → Mapa: mapa Polski w radiu, która nawigacja, dom, głos nawigacji a muzyka. */
+    private void panelMapa(LinearLayout p) {
+        tytulSekcji(p, "Mapa Polski w radiu", "mapa na Starcie i fotoradary działają bez zasięgu");
+        LinearLayout mr = Ui.poziom(this, 14);
+        mr.setGravity(Gravity.CENTER_VERTICAL);
+        tvMapa = Ui.tekst(this, "", 18, m.txt, Ui.J400);
+        tvMapa.setSingleLine(false); tvMapa.setMaxLines(3);
+        mr.addView(tvMapa, Ui.lpW(0, Ui.WRAP, 1));
+        mapaGuziki = Ui.poziom(this, 12);
+        mr.addView(mapaGuziki, Ui.lp(Ui.WRAP, 56));
+        p.addView(mr, Ui.lpM(Ui.MATCH, Ui.WRAP, 0, 4, 0, 4));
+        PobieranieMapy.pobierzOpis(() -> h.post(this::odswiezMape));
+        odswiezMape();
+        h.postDelayed(tikMapy, 1000);
+        uwaga(p, "Razem z mapą X5 System pobiera najnowsze fotoradary. Nowa wersja mapy pojawia się tu sama – wtedy „Aktualizuj”.");
+
         tytulSekcji(p, "Nawigacja", "otwiera się po stuknięciu mapy na Starcie i przyciskiem głosowym");
         boolean wlasna = nawiWlasna();
         String wybrana = wlasna ? NAWI_WLASNA : nawiPakiet();
-        LinearLayout r = Ui.poziom(this, 12);
+        LinearLayout r = Ui.poziom(this, 10);
         String os = osmand();
         String[][] apki = { { NAWI_WLASNA, "Moja nawigacja" }, { os.isEmpty() ? "net.osmand" : os, "OsmAnd" }, { P_HERE, "HERE WeGo" }, { P_GMAPS, "Mapy Google" } };
         for (String[] a : apki) {
             boolean jest = a[0].equals(NAWI_WLASNA) || zainstalowana(a[0]), akt = a[0].equals(wybrana);
-            TextView c = Ui.tekst(this, (akt ? "✓  " : "") + a[1] + (jest ? "" : "  ↓"), 19, akt ? m.txt : m.sub, akt ? Ui.J500 : Ui.J400);
-            c.setGravity(Gravity.CENTER); c.setPadding(22, 0, 22, 0);
+            TextView c = Ui.auto(Ui.tekst(this, (akt ? "✓ " : "") + a[1] + (jest ? "" : " ↓"), 18, akt ? m.txt : m.sub, akt ? Ui.J500 : Ui.J400), 13);
+            c.setGravity(Gravity.CENTER); c.setPadding(10, 0, 10, 0);
             c.setBackground(akt ? Ui.pelne(m.akcentA(0x2E), 26, m.akcent, 2) : Ui.pelne(0, 26, m.ciemny ? 0x33FFFFFF : 0x2E000000, 1));
             c.setOnClickListener(v -> {
                 if (!jest) { sklep(a[0]); return; }
@@ -1908,76 +2101,42 @@ public class Glowna extends Activity {
                 if (a[0].equals(NAWI_WLASNA)) nawi.utworz();
                 zbuduj();
             });
-            r.addView(c, Ui.lp(Ui.WRAP, 54));
+            r.addView(c, Ui.lpW(0, 54, 1));
         }
-        p.addView(r);
+        p.addView(r, Ui.lp(Ui.MATCH, 54));
         if (wlasna) {
-            LinearLayout w = Ui.poziom(this, 14);
-            w.setGravity(Gravity.CENTER_VERTICAL);
             String st = nawi.web == null ? "jeszcze nie otwarta" : nawi.gotowa ? (nawi.prowadzi ? "prowadzi – " + nawi.krotko() : "gotowa") : "wczytuje się…";
-            TextView o = Ui.tekst(this, "Twoja nawigacja z lewym90.github.io/nawigacja – działa też pod Startem i w tle. Teraz: " + st, 17, m.dim, Ui.J400);
-            o.setSingleLine(false); o.setMaxLines(2);
-            w.addView(o, Ui.lpW(0, Ui.WRAP, 1));
-            w.addView(przyciskTekstowy(R.drawable.ic_web, "Wczytaj od nowa", v -> { nawi.odswiez(); toast("Wczytuję najnowszą wersję nawigacji"); }), Ui.lp(Ui.WRAP, 58));
-            p.addView(w, Ui.lpM(Ui.MATCH, Ui.WRAP, 0, 14, 0, 0));
-        } else {
-            TextView o = Ui.tekst(this, "Na Starcie w kafelku mapy widać wtedy następny manewr, odległość i czas dojazdu. Najwięcej podaje OsmAnd "
-                    + "(strzałkę, ulicę, czas) – działa bez internetu, mapy województw pobierasz w nim raz.", 17, m.dim, Ui.J400);
-            o.setSingleLine(false); o.setMaxLines(3);
-            p.addView(o, Ui.lpM(Ui.MATCH, Ui.WRAP, 0, 14, 0, 0));
-        }
+            wiersz(p, "Moja nawigacja (lewym90.github.io/nawigacja)", "teraz: " + st, INFO, "Wczytaj od nowa",
+                    () -> { nawi.odswiez(); toast("Wczytuję najnowszą wersję nawigacji"); });
+        } else uwaga(p, "Na Starcie w kafelku mapy widać wtedy następny manewr, odległość i czas dojazdu. Najwięcej podaje OsmAnd "
+                + "(strzałkę, ulicę, czas) – działa bez internetu, mapy województw pobierasz w nim raz.");
+
+        SharedPreferences pr = Motyw.prefs(this);
+        boolean dom = pr.contains("dom_lat");
+        tytulSekcji(p, "Dom", "dla przycisku „Do domu” na dole ekranu");
+        if (dom) wiersz(p, pr.getString("dom_adres", "zapisany"), "„Do domu” prowadzi tutaj", OK, "Usuń",
+                () -> { Motyw.prefs(this).edit().remove("dom_lat").remove("dom_lon").remove("dom_adres").apply(); zbuduj(); });
+        wiersz(p, dom ? "Zmień dom" : "Dom nie ustawiony", "stań autem pod domem i stuknij „Ustaw tutaj”", dom ? INFO : UWAGA, "Ustaw tutaj", this::ustawDom);
 
         if (wlasna) {
             tytulSekcji(p, "Głos nawigacji a muzyka", "co robi radio albo muzyka z iPhone'a, gdy nawigacja mówi");
-            LinearLayout gm = Ui.poziom(this, 12);
+            LinearLayout gm = Ui.poziom(this, 10);
             gm.setGravity(Gravity.CENTER_VERTICAL);
             String tr = nawi.glos.tryb();
             String[][] tryby = { { Glos.SCISZAJ, "Ściszaj muzykę" }, { Glos.PAUZA, "Zatrzymaj i wznów" }, { Glos.MIESZAJ, "Mów na muzykę" } };
             for (String[] t : tryby) {
                 boolean akt = t[0].equals(tr);
-                TextView c = Ui.tekst(this, (akt ? "✓  " : "") + t[1], 19, akt ? m.txt : m.sub, akt ? Ui.J500 : Ui.J400);
-                c.setGravity(Gravity.CENTER); c.setPadding(22, 0, 22, 0);
+                TextView c = Ui.auto(Ui.tekst(this, (akt ? "✓ " : "") + t[1], 18, akt ? m.txt : m.sub, akt ? Ui.J500 : Ui.J400), 13);
+                c.setGravity(Gravity.CENTER); c.setPadding(10, 0, 10, 0);
                 c.setBackground(akt ? Ui.pelne(m.akcentA(0x2E), 26, m.akcent, 2) : Ui.pelne(0, 26, m.ciemny ? 0x33FFFFFF : 0x2E000000, 1));
                 c.setOnClickListener(v -> { nawi.glos.ustawTryb(t[0]); zbuduj(); });
-                gm.addView(c, Ui.lp(Ui.WRAP, 54));
+                gm.addView(c, Ui.lpW(0, 54, 1));
             }
-            gm.addView(new View(this), Ui.lpW(0, 1, 1));
-            gm.addView(przyciskTekstowy(R.drawable.ic_play, "Posłuchaj", v -> { nawi.probka(); toast("Włącz radio albo muzykę – po komunikacie ma grać dalej"); }), Ui.lp(Ui.WRAP, 58));
-            p.addView(gm, Ui.lp(Ui.MATCH, Ui.WRAP));
-            boolean dost = Sluchacz.wlaczony(this);
-            TextView go = Ui.tekst(this, dost ? "Po każdym komunikacie X5 System sprawdza, czy to, co grało, gra dalej – jeśli stanęło, włącza je z powrotem."
-                    : "Włącz „X5 System” w dostępie do powiadomień (Ustawienia → System) – bez tego po komunikacie nie da się pewnie włączyć muzyki z powrotem.",
-                    17, dost ? m.dim : m.akcent, Ui.J400);
-            go.setSingleLine(false); go.setMaxLines(2);
-            p.addView(go, Ui.lpM(Ui.MATCH, Ui.WRAP, 0, 12, 0, 0));
+            p.addView(gm, Ui.lp(Ui.MATCH, 54));
+            wiersz(p, "Posłuchaj", "włącz radio albo muzykę – po komunikacie ma grać dalej", INFO, "Posłuchaj",
+                    () -> { nawi.probka(); toast("Włącz radio albo muzykę – po komunikacie ma grać dalej"); });
+            if (!Sluchacz.wlaczony(this)) uwaga(p, "Włącz dostęp do powiadomień (Ustawienia → System) – bez tego po komunikacie nie da się pewnie włączyć muzyki z powrotem.");
         }
-
-        SharedPreferences pr = Motyw.prefs(this);
-        boolean dom = pr.contains("dom_lat");
-        tytulSekcji(p, "Dom", "dla przycisku „Do domu” na dole ekranu");
-        LinearLayout d = Ui.poziom(this, 14);
-        d.setGravity(Gravity.CENTER_VERTICAL);
-        TextView st = Ui.tekst(this, dom ? "✓  " + pr.getString("dom_adres", "zapisany") : "Nie ustawiony. Stań autem pod domem i stuknij „Ustaw dom tutaj”.", 19,
-                dom ? m.txt : m.sub, Ui.J400);
-        st.setSingleLine(false); st.setMaxLines(2);
-        d.addView(st, Ui.lpW(0, Ui.WRAP, 1));
-        d.addView(przyciskTekstowy(R.drawable.ic_pin, "Ustaw dom tutaj", v -> ustawDom()), Ui.lp(Ui.WRAP, 58));
-        if (dom) d.addView(przyciskTekstowy(R.drawable.ic_x, "Usuń", v -> {
-            Motyw.prefs(this).edit().remove("dom_lat").remove("dom_lon").remove("dom_adres").apply(); zbuduj(); }), Ui.lp(Ui.WRAP, 58));
-        p.addView(d, Ui.lp(Ui.MATCH, Ui.WRAP));
-
-        tytulSekcji(p, "Mapa bez internetu", "Polska w radiu – mapa na Starcie działa też bez zasięgu");
-        LinearLayout mr = Ui.poziom(this, 14);
-        mr.setGravity(Gravity.CENTER_VERTICAL);
-        tvMapa = Ui.tekst(this, "", 19, m.txt, Ui.J400);
-        tvMapa.setSingleLine(false); tvMapa.setMaxLines(2);
-        mr.addView(tvMapa, Ui.lpW(0, Ui.WRAP, 1));
-        mapaGuziki = Ui.poziom(this, 12);
-        mr.addView(mapaGuziki, Ui.lp(Ui.WRAP, 58));
-        p.addView(mr, Ui.lp(Ui.MATCH, Ui.WRAP));
-        PobieranieMapy.pobierzOpis(() -> h.post(this::odswiezMape));
-        odswiezMape();
-        h.postDelayed(tikMapy, 1000);
     }
 
     private final Runnable tikMapy = new Runnable() {
@@ -2023,7 +2182,7 @@ public class Glowna extends Activity {
                 PobieranieMapy.opisPobrany = 0; PobieranieMapy.opis = null; odswiezMape(); PobieranieMapy.pobierzOpis(() -> h.post(this::odswiezMape)); } });
         }
         tvMapa.setText(tekst);
-        tvMapa.setTextColor(jest ? m.txt : m.sub);
+        tvMapa.setTextColor(jest && (nowa.isEmpty() || nowa.equals(mam)) ? kolorOk() : m.txt);
         if (klucz.equals(mapaStan)) return;
         mapaStan = klucz;
         mapaGuziki.removeAllViews();

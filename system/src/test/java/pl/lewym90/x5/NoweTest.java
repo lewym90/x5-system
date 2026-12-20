@@ -46,6 +46,24 @@ public class NoweTest {
         Zagrozenia.ustawDoTestu(new org.json.JSONObject[] { new org.json.JSONObject().put("cameras", k).put("sections", o) }, null, null);
     }
 
+    /** Wszystkie zgody, dom, głos ostrzeżeń, powiadomienia i Ułatwienia dostępu – „Do zrobienia” ma być puste. */
+    static void wszystkoGotowe(Glowna a, boolean tak) throws Exception {
+        String[] zgody = { android.Manifest.permission.ACCESS_FINE_LOCATION, android.Manifest.permission.ACCESS_COARSE_LOCATION,
+                android.Manifest.permission.ACCESS_BACKGROUND_LOCATION, android.Manifest.permission.READ_CONTACTS, android.Manifest.permission.READ_CALL_LOG,
+                android.Manifest.permission.READ_PHONE_STATE, android.Manifest.permission.CALL_PHONE };
+        if (tak) org.robolectric.Shadows.shadowOf(a.getApplication()).grantPermissions(zgody);
+        else org.robolectric.Shadows.shadowOf(a.getApplication()).denyPermissions(zgody);
+        android.provider.Settings.Secure.putString(a.getContentResolver(), "enabled_notification_listeners", tak ? a.getPackageName() + "/pl.lewym90.x5.Sluchacz" : "");
+        Klawisze.dziala = tak;
+        if (tak) a.getSharedPreferences("x5", 0).edit().putLong("dom_lat", Double.doubleToLongBits(51.24)).putLong("dom_lon", Double.doubleToLongBits(22.55))
+                .putString("dom_adres", "Nadbystrzycka 40, Lublin").commit();
+        else a.getSharedPreferences("x5", 0).edit().remove("dom_lat").remove("dom_lon").remove("dom_adres").commit();
+        for (String k : Komunikaty.ZDANIA.keySet()) {
+            File f = new File(Komunikaty.katalog(a), k + ".mp3");
+            if (tak) java.nio.file.Files.write(f.toPath(), new byte[600]); else f.delete();
+        }
+    }
+
     @Test public void nowosci110() throws Exception {
         EkranyTest.SKRAJNE[0] = true;   // celowo długi wpis Kalendarza – ucięcia idą do skrajne-uciete.txt, uciete.txt zostaje czysty
         fotoradaryWokol();
@@ -105,6 +123,23 @@ public class NoweTest {
             wywolaj(a, "pokaz", "ustawienia");
             ShadowLooper.idleMainLooper(100, TimeUnit.MILLISECONDS);
             SkrajneTest.zrob(a, pf + "system", false);
+            // Ustawienia → Do zrobienia: z nową wersją na górze
+            Aktualizacja.nowa = "1.10.2"; Aktualizacja.opis = "Poprawki fotoradarów";
+            ustaw(a, "sekcja", "dozrobienia");
+            wywolaj(a, "pokaz", "ustawienia");
+            ShadowLooper.idleMainLooper(100, TimeUnit.MILLISECONDS);
+            SkrajneTest.zrob(a, pf + "dozrobienia", false);
+            Aktualizacja.nowa = null; Aktualizacja.opis = "";
+            // … i gdy wszystko jest ustawione
+            wszystkoGotowe(a, true);
+            wywolaj(a, "pokaz", "ustawienia");
+            ShadowLooper.idleMainLooper(100, TimeUnit.MILLISECONDS);
+            SkrajneTest.zrob(a, pf + "gotowe", false);
+            ustaw(a, "sekcja", "fotoradary");
+            wywolaj(a, "pokaz", "ustawienia");
+            ShadowLooper.idleMainLooper(100, TimeUnit.MILLISECONDS);
+            SkrajneTest.zrob(a, pf + "fotoradary", false);
+            wszystkoGotowe(a, false);
             Okna.kod(a);
             ShadowLooper.idleMainLooper(100, TimeUnit.MILLISECONDS);
             SkrajneTest.zrob(a, pf + "kod", true);

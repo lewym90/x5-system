@@ -116,7 +116,7 @@ public class EkranyTest {
         Dane.Wpis y = new Dane.Wpis(); y.data = "2099-01-01"; y.start = "09:00"; y.tytul = "Bank – podpisanie umowy"; y.startMs = 4070908800000L; y.koniecMs = y.startMs + 3600_000L; w.add(y);
         ustaw(a, "wpisy", w);
         a.getSharedPreferences("x5", 0).edit().putString("kalendarz", "https://example.org/widget/abc").commit();
-        String[][] sceny = { { "start", "" }, { "muzyka", "" }, { "aplikacje", "" }, { "ustawienia", "wyglad" }, { "ustawienia", "kalendarz" }, { "ustawienia", "kierownica" }, { "ustawienia", "system" }, { "ustawienia", "diagnostyka" } };
+        String[][] sceny = { { "start", "" }, { "muzyka", "" }, { "aplikacje", "" }, { "ustawienia", "wyglad" }, { "ustawienia", "kalendarz" }, { "ustawienia", "mapa" }, { "ustawienia", "fotoradary" }, { "ustawienia", "dozrobienia" }, { "ustawienia", "samochod" }, { "ustawienia", "system" }, { "ustawienia", "diagnostyka" } };
         for (String[] s : sceny) {
             if (!s[1].isEmpty()) ustaw(a, "sekcja", s[1]);
             wywolaj(a, "pokaz", s[0]);
@@ -197,7 +197,7 @@ public class EkranyTest {
         wywolaj(a, "pokaz", "start"); ShadowLooper.idleMainLooper(); zapisz(a, "start-nawigacja-google-jasny");
         a.getSharedPreferences("x5", 0).edit().putString("tryb", "auto").commit();
         Sluchacz.nawigacja = null;
-        ustaw(a, "sekcja", "nawigacja"); wywolaj(a, "pokaz", "ustawienia"); ShadowLooper.idleMainLooper(); zapisz(a, "ustawienia-nawigacja");
+        ustaw(a, "sekcja", "mapa"); wywolaj(a, "pokaz", "ustawienia"); ShadowLooper.idleMainLooper(); zapisz(a, "ustawienia-nawigacja");
         przewin(a); zapisz(a, "ustawienia-nawigacja-dol");
 
         // muzyka gra: długi tytuł i wykonawca mają być widoczne w całości
@@ -311,7 +311,7 @@ public class EkranyTest {
                 zapisz(a, "start-mapa-obrot-" + kurs);
             }
             a.getSharedPreferences("x5", 0).edit().putString("tryb", "ciemny").commit();
-            ustaw(a, "sekcja", "nawigacja"); wywolaj(a, "pokaz", "ustawienia"); ShadowLooper.idleMainLooper(); zapisz(a, "ustawienia-mapa-offline");
+            ustaw(a, "sekcja", "mapa"); wywolaj(a, "pokaz", "ustawienia"); ShadowLooper.idleMainLooper(); zapisz(a, "ustawienia-mapa-offline");
             a.getSharedPreferences("x5", 0).edit().putString("tryb", "auto").commit();
         }
 

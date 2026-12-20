@@ -90,11 +90,31 @@ public class StyleEkranowTest {
         return a;
     }
 
+    /** Przewija panel Ustawień na sam dół; false, gdy wszystko i tak się mieści. */
+    static boolean przewinUstawienia(Glowna a) {
+        java.util.ArrayDeque<android.view.View> q = new java.util.ArrayDeque<>();
+        q.add(a.getWindow().getDecorView());
+        android.widget.ScrollView naj = null; int zapas = 0;
+        while (!q.isEmpty()) {
+            android.view.View v = q.poll();
+            if (v instanceof android.widget.ScrollView && ((android.widget.ScrollView) v).getChildCount() > 0) {
+                android.widget.ScrollView sv = (android.widget.ScrollView) v;
+                int z = sv.getChildAt(0).getHeight() - sv.getHeight();
+                if (z > zapas) { zapas = z; naj = sv; }
+            }
+            if (v instanceof android.view.ViewGroup) for (int i = 0; i < ((android.view.ViewGroup) v).getChildCount(); i++) q.add(((android.view.ViewGroup) v).getChildAt(i));
+        }
+        if (naj == null || zapas < 24) return false;
+        naj.scrollTo(0, zapas);
+        ShadowLooper.idleMainLooper();
+        return true;
+    }
+
     @Test public void ekranyWeWszystkichWygladach() throws Exception {
         ActivityController<Glowna> c = Robolectric.buildActivity(Glowna.class).create();
         Glowna a = przygotuj(c, true);
         // /tmp/x5-ekrany.txt (opcjonalnie, do szybkich prób): 1. linia – wyglądy, 2. – ekrany, 3. – motywy (po przecinku)
-        String[] wybor = { "klasyczny,mapa,zegary,nastroj,szyba,ceramika", "muzyka,telefon,aplikacje,ustawienia-wyglad,ustawienia-nawigacja,ustawienia-samochod,ustawienia-system", "ciemny,jasny" };
+        String[] wybor = { "klasyczny,mapa,zegary,nastroj,szyba,ceramika", "muzyka,telefon,aplikacje,ustawienia-dozrobienia,ustawienia-wyglad,ustawienia-mapa,ustawienia-fotoradary,ustawienia-kalendarz,ustawienia-telefon,ustawienia-samochod,ustawienia-kilometrowka,ustawienia-system,ustawienia-diagnostyka", "ciemny,jasny" };
         File wf = new File("/tmp/x5-ekrany.txt");
         if (wf.exists()) { String[] l = new String(java.nio.file.Files.readAllBytes(wf.toPath()), "UTF-8").split("\n"); for (int i = 0; i < Math.min(3, l.length); i++) if (!l[i].trim().isEmpty()) wybor[i] = l[i].trim(); }
         String[] style = wybor[0].split(","), ekrany = wybor[1].split(",");
@@ -105,6 +125,8 @@ public class StyleEkranowTest {
                     if (ek.startsWith("ustawienia-")) { ustaw(a, "sekcja", ek.substring(11)); wywolaj(a, "pokaz", "ustawienia"); }
                     else wywolaj(a, "pokaz", ek);
                     zrzut(a, "styl-" + s + "-" + tr + "-" + ek);
+                    // dłuższa sekcja Ustawień: też jej dół (przewinięta palcem)
+                    if (ek.startsWith("ustawienia-") && przewinUstawienia(a)) zrzut(a, "styl-" + s + "-" + tr + "-" + ek + "-dol");
                 }
             }
         }
