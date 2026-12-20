@@ -69,8 +69,7 @@ public class Jazda extends Service implements LocationListener {
     private final Object zamek = new Object();   // plik punktów: dopisywanie (GPS) i obcinanie po wysyłce
 
     static void start(Context c) {
-        if (!SerwerX5.polaczony(c) && !Fotoradary.wlaczone(c) && !Kilometrowka.trwa(c)
-                && c.checkSelfPermission(Manifest.permission.RECEIVE_SMS) != PackageManager.PERMISSION_GRANTED) return;
+        if (!potrzebna(c)) return;
         try {
             Intent i = new Intent(c, Jazda.class);
             if (Build.VERSION.SDK_INT >= 26) c.startForegroundService(i); else c.startService(i);
@@ -78,6 +77,14 @@ public class Jazda extends Service implements LocationListener {
     }
 
     static void stop(Context c) { try { c.stopService(new Intent(c, Jazda.class)); } catch (Throwable ignored) { } }
+
+    /** Usługa ma sens, gdy coś z niej korzysta: Serwer X5, fotoradary, jazda służbowa, SMS-y albo test możliwości radia. */
+    static boolean potrzebna(Context c) {
+        return SerwerX5.polaczony(c) || Fotoradary.wlaczone(c) || Kilometrowka.trwa(c) || Mozliwosci.trwa(c)
+                || c.checkSelfPermission(Manifest.permission.RECEIVE_SMS) == PackageManager.PERMISSION_GRANTED;
+    }
+
+    static void stopJesliNiepotrzebna(Context c) { if (dziala && !potrzebna(c)) stop(c); }
 
     @Override public void onCreate() {
         super.onCreate();
@@ -98,7 +105,12 @@ public class Jazda extends Service implements LocationListener {
         h.postDelayed(bicie, 10_000);
         wylaczenie = new BroadcastReceiver() { @Override public void onReceive(Context c, Intent i) { Kilometrowka.zakoncz(c, true); } };
         try { registerReceiver(wylaczenie, new IntentFilter(Intent.ACTION_SHUTDOWN)); } catch (Throwable ignored) { }
+        // od 1.11.1: sygnały budzenia radia (zawsze) i test możliwości radia (tylko w czasie testu)
+        rejestrator = new Mozliwosci.Rejestrator(this);
+        rejestrator.start();
     }
+
+    private Mozliwosci.Rejestrator rejestrator;
 
     private BroadcastReceiver wylaczenie;
     private final Runnable bicie = new Runnable() {
@@ -121,6 +133,7 @@ public class Jazda extends Service implements LocationListener {
         try { if (lm != null) lm.removeUpdates(this); } catch (Throwable ignored) { }
         try { unregisterReceiver(sms); } catch (Throwable ignored) { }
         try { if (wylaczenie != null) unregisterReceiver(wylaczenie); } catch (Throwable ignored) { }
+        if (rejestrator != null) rejestrator.stop();
         super.onDestroy();
     }
 
@@ -158,6 +171,7 @@ public class Jazda extends Service implements LocationListener {
             }
             ostatnia = l;
             Kilometrowka.pozycja(this, l, v);
+            Mozliwosci.gps(this, l);
         }
         if (v >= 3) {
             stoiOd = 0;

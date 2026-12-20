@@ -80,6 +80,8 @@ public class Glowna extends Activity {
     private String poNawigacji = "start";   // dokąd wraca przycisk „X5” z nawigacji
     private boolean usluga = false;          // działa usługa „nawigacja prowadzi”
     private boolean naWierzchu = false;
+    /** Czy X5 jest teraz na ekranie (do testu możliwości: usługa w tle sprawdza, czy pokazywanie się udało). */
+    static volatile boolean widoczna = false;
     boolean zewnetrzna = false;   // X5 właśnie otworzył inną aplikację (nawigację, radio…) – wtedy pokazujemy przycisk powrotu
     private View powrot;
 
@@ -197,10 +199,14 @@ public class Glowna extends Activity {
     @Override protected void onResume() {
         super.onResume();
         naWierzchu = true;
+        widoczna = true;
         zewnetrzna = false;
         ukryjPowrot();
         pelnyEkran();
         Klawisze.przechwyt = this::obsluzKlawisz;
+        // test możliwości radia trwa (np. radio zasnęło albo uruchomiło się od nowa w trakcie) – wracamy do niego
+        Mozliwosci.x5Widoczny(this);
+        if (test == null && Mozliwosci.trwa(this)) { test = new TestWAucie(this, Mozliwosci.krok(this)); biezacy = "test"; }
         if (test != null) test.wrocono();
         if (biezacy.equals("test") || biezacy.equals("ustawienia")) zbuduj();
         Sluchacz.przypnij(this);
@@ -218,6 +224,7 @@ public class Glowna extends Activity {
     @Override protected void onPause() {
         super.onPause();
         naWierzchu = false;
+        widoczna = false;
         nawi.powiedzCzyPod();
         Klawisze.przechwyt = null;
         if (zewnetrzna && !isFinishing()) pokazPowrot();
@@ -1091,6 +1098,8 @@ public class Glowna extends Activity {
                 "Zezwól", () -> requestPermissions(new String[] { Manifest.permission.ACCESS_BACKGROUND_LOCATION }, 8), false);
         zad(l, Klawisze.dziala, "przyciski kierownicy", "Włącz X5 System w Ułatwieniach dostępu (opcjonalnie)", "wtedy ▼ na kierownicy nie przełącza radia na jego Muzykę",
                 "Otwórz", () -> { try { startActivity(new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)); } catch (Throwable e) { toast("Nie udało się otworzyć"); } }, true);
+        zad(l, Motyw.prefs(this).getLong("moz_zrobione", 0) > 0, "test możliwości radia", "Sprawdź w aucie możliwości radia", "ok. 10 min, dwa razy zgasisz i odpalisz auto – potem X5 będzie mógł sam startować",
+                "Sprawdź", () -> startTestu(TestWAucie.M_START), false);
         zad(l, !Motyw.prefs(this).getString("kil_nr", "").isEmpty(), "dane auta", "Wpisz dane auta do kilometrówki (opcjonalnie)",
                 "numer rejestracyjny, kierowca i stan licznika – trafią na wydruk ewidencji", "Wpisz", () -> { sekcja = "kilometrowka"; zbuduj(); }, true);
         List<Zadanie> w = new ArrayList<>();
@@ -1487,6 +1496,10 @@ public class Glowna extends Activity {
             r.addView(qr, Ui.lp(Ui.WRAP, 68));
         }
         p.addView(r, Ui.lp(Ui.MATCH, 68));
+        p.addView(new View(this), Ui.lp(Ui.MATCH, 8));
+        wiersz(p, "Sprawdź możliwości radia", Motyw.prefs(this).getLong("moz_zrobione", 0) > 0 ? "sprawdzone – możesz powtórzyć (np. po zmianie w radiu)"
+                : "czy X5 może sam startować po odpaleniu auta, wsteczny, światła · ok. 10 min", Motyw.prefs(this).getLong("moz_zrobione", 0) > 0 ? OK : INFO,
+                "Sprawdź", () -> startTestu(TestWAucie.M_START));
         if (SerwerX5.polaczony(this)) {
             LinearLayout r2 = Ui.poziom(this, 14);
             r2.setGravity(Gravity.CENTER_VERTICAL);
@@ -2449,6 +2462,7 @@ public class Glowna extends Activity {
             try {
                 String dod;
                 try { dod = DiagDodatki.statyczne(getApplicationContext(), this::dopiszDiag); } catch (Throwable t2) { dod = "BŁĄD testów dodatkowych: " + android.util.Log.getStackTraceString(t2); }
+                try { Mozliwosci.sprawdz(getApplicationContext(), this::dopiszDiag); dod += Mozliwosci.tekstAuto; } catch (Throwable t3) { dod += "\nBŁĄD sprawdzenia możliwości: " + t3; }
                 r = Diagnostyka.testy(getApplicationContext(), this::dopiszDiag);
                 int i = r.indexOf("\n=== RAPORT PODSTAWOWY");
                 r = i > 0 ? r.substring(0, i) + dod + r.substring(i) : r + dod;

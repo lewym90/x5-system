@@ -35,7 +35,7 @@ final class Diagnostyka {
     interface Log { void dopisz(String s); }
 
     static final String[] PRODUCENT = { "com.imotor", "com.clw", "com.txznet", "com.carletter", "com.ex.dabplayer", "com.android.bluetooth" };
-    private static final String[] WRAZLIWE = { "serial", "mac", "imei", "bdaddr", "ssid", "password", "token", "uuid", "account", "address", "number", "phone_num", "pin" };
+    private static final String[] WRAZLIWE = { "serial", "mac", "imei", "bdaddr", "ssid", "password", "token", "uuid", "account", "address", "number", "phone_num", "pin", "android_id" };
     private static final String[] SLOWA = { "eq", "bass", "treb", "sound", "audio", "fm", "radio", "freq", "band", "can", "door", "car", "vehic", "steer", "swc", "key",
             "dsp", "viper", "imotor", "backcar", "rvc", "light", "ill", "bright", "dab", "bt", "blue", "amp", "fader", "balance", "loud", "volume", "mcu", "canbus" };
 
@@ -43,7 +43,7 @@ final class Diagnostyka {
 
     static String czas() { return new SimpleDateFormat("HH:mm:ss.SSS", Locale.ROOT).format(new Date()); }
 
-    private static boolean wrazliwe(String k) {
+    static boolean wrazliwe(String k) {
         String m = k.toLowerCase(Locale.ROOT);
         for (String w : WRAZLIWE) if (m.contains(w)) return true;
         return false;

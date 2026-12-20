@@ -95,6 +95,7 @@ public class EkranyTest {
         throw new NoSuchMethodException(metoda);
     }
     static void ustaw(Object o, String pole, Object w) throws Exception { Field f = o.getClass().getDeclaredField(pole); f.setAccessible(true); f.set(o, w); }
+    static Object pole(Object o, String pole) throws Exception { Field f = o.getClass().getDeclaredField(pole); f.setAccessible(true); return f.get(o); }
 
     @Test public void wszystkieEkrany() throws Exception {
         new File("build/ekrany").mkdirs();

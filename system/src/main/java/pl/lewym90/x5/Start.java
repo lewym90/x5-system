@@ -10,6 +10,7 @@ public class Start extends BroadcastReceiver {
     @Override public void onReceive(Context c, Intent i) {
         Motyw.prefs(c).edit().putLong("start_radia", System.currentTimeMillis()).putString("start_akcja", String.valueOf(i.getAction()))
                 .putInt("start_ile", Motyw.prefs(c).getInt("start_ile", 0) + 1).apply();
+        Mozliwosci.sygnal(c, String.valueOf(i.getAction()));
         Jazda.start(c);
     }
 }

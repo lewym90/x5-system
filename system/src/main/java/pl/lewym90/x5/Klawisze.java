@@ -42,6 +42,7 @@ public class Klawisze extends AccessibilityService {
         naEkranieOd = System.currentTimeMillis();
         Odbiorca o = odbiorca;
         if (o != null) o.zapisz("NA EKRANIE: " + p + (e.getClassName() != null ? " / " + e.getClassName() : ""));
+        try { Mozliwosci.okno(this, p, e.getClassName() == null ? null : e.getClassName().toString()); } catch (Throwable ignored) { }
     }
 
     @Override public void onInterrupt() { }

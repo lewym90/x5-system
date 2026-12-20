@@ -55,6 +55,7 @@ public class NoweTest {
         else org.robolectric.Shadows.shadowOf(a.getApplication()).denyPermissions(zgody);
         android.provider.Settings.Secure.putString(a.getContentResolver(), "enabled_notification_listeners", tak ? a.getPackageName() + "/pl.lewym90.x5.Sluchacz" : "");
         Klawisze.dziala = tak;
+        if (tak) a.getSharedPreferences("x5", 0).edit().putLong("moz_zrobione", 1).commit(); else a.getSharedPreferences("x5", 0).edit().remove("moz_zrobione").commit();
         if (tak) a.getSharedPreferences("x5", 0).edit().putLong("dom_lat", Double.doubleToLongBits(51.24)).putLong("dom_lon", Double.doubleToLongBits(22.55))
                 .putString("dom_adres", "Nadbystrzycka 40, Lublin").commit();
         else a.getSharedPreferences("x5", 0).edit().remove("dom_lat").remove("dom_lon").remove("dom_adres").commit();
@@ -246,5 +247,105 @@ public class NoweTest {
         new File(a.getFilesDir(), "kilometrowka.json").delete();
         a.getSharedPreferences("x5", 0).edit().putString("styl_startu", "klasyczny").putString("tryb", "auto").remove("kil_nr").remove("kil_kier").remove("kil_licznik").commit();
         c.pause().stop().destroy();
+    }
+
+    /** 1.11.1: „Sprawdź możliwości radia” – każdy krok i stan, we wszystkich wyglądach, jasne i ciemne (zrzuty n1111-*). */
+    @Test public void mozliwosci1111() throws Exception {
+        SkrajneTest.RAPORT.clear();
+        ActivityController<Glowna> c = Robolectric.buildActivity(Glowna.class).create();
+        Glowna a = StyleEkranowTest.przygotuj(c, false);
+        java.util.List<Mozliwosci.Wynik> w = new java.util.ArrayList<>();
+        w.add(new Mozliwosci.Wynik("Ekran główny", 1, "radio pozwala wybrać inny ekran główny"));
+        w.add(new Mozliwosci.Wynik("Pokazywanie się z tła", 1, "X5 ma zgodę „Wyświetlanie nad innymi”"));
+        w.add(new Mozliwosci.Wynik("Usypianie radia", 1, "usypia – włączone 3 godz. 12 min, spało 2 godz. 51 min"));
+        w.add(new Mozliwosci.Wynik("X5 w tle", 1, "usługa X5 działa, system może ją uśpić"));
+        w.add(new Mozliwosci.Wynik("Internet z iPhone'a", 0, "Wi-Fi jest, ale bez internetu"));
+        w.add(new Mozliwosci.Wynik("Internet przez Bluetooth", 0, "radio nie ma tej funkcji (PAN)"));
+        w.add(new Mozliwosci.Wynik("Moduł auta (CAN)", 1, "odpowiada – da się z nim rozmawiać"));
+        w.add(new Mozliwosci.Wynik("Jasność ekranu", 0, "X5 nie ma zgody na zmianę – teraz 102"));
+        w.add(new Mozliwosci.Wynik("Zegar radia", -1, "nie wiem – GPS nie łapie od 4 min 12 s"));
+        w.add(new Mozliwosci.Wynik("Kamera cofania", 1, "aplikacja kamery jest w radiu"));
+        File wf = new File("/tmp/x5-nowe.txt");
+        String[] style = StartNowy.STYLE, tryby = { "ciemny", "jasny" };
+        if (wf.exists()) { String[] ln = new String(java.nio.file.Files.readAllBytes(wf.toPath()), "UTF-8").split("\n"); if (ln.length > 0 && !ln[0].trim().isEmpty()) style = ln[0].trim().split(","); if (ln.length > 1 && !ln[1].trim().isEmpty()) tryby = ln[1].trim().split(","); }
+        android.content.SharedPreferences p = a.getSharedPreferences("x5", 0);
+        for (String tr : tryby) for (String s : style) {
+            p.edit().putString("tryb", tr).putString("styl_startu", s).commit();
+            String pf = "n1111-" + s + "-" + tr + "-";
+            wywolaj(a, "startTestu", TestWAucie.M_START);
+            ShadowLooper.idleMainLooper(100, TimeUnit.MILLISECONDS);
+            SkrajneTest.zrob(a, pf + "00-start", false);
+            Object t = a.getClass().getDeclaredField("test").get(a);
+            // 1. sprawdzanie i wynik
+            ustaw(t, "krok", TestWAucie.M_AUTO); ustaw(t, "etap", 0); ustaw(t, "mAutoTrwa", true); ustaw(t, "autoStart", System.currentTimeMillis() - 12_000);
+            ekran(a, pf + "01-auto");
+            ustaw(t, "wyniki", w);
+            ekran(a, pf + "01-auto-wynik");
+            // 2. zgaś i odpal: przed, czekam, po starcie, wynik
+            long teraz = System.currentTimeMillis();
+            ustaw(t, "krok", TestWAucie.M_GASZE); ustaw(t, "etap", 0);
+            ekran(a, pf + "02-gasze");
+            p.edit().putLong(Mozliwosci.P_T0, teraz - 75_000).remove(Mozliwosci.P_WAKE).commit();
+            ustaw(t, "etap", 1);
+            ekran(a, pf + "02-gasze-czekam");
+            p.edit().putLong(Mozliwosci.P_WAKE, teraz - 6000).commit();
+            ustaw(t, "etap", 2); ustaw(t, "etap2Od", teraz);
+            ekran(a, pf + "02-gasze-po-starcie");
+            p.edit().putLong(Mozliwosci.P_SPAL, 3 * 60_000 + 12_000).putString(Mozliwosci.P_WAKE_JAK, "sygnał WAKEUP_START (imotor)")
+                    .putString(Mozliwosci.P_SYGNALY, "WAKEUP_START (imotor) (0,0 s)\nSCREEN_ON (0,4 s)\nWAKEUP_FINISHED (imotor) (1,2 s)\nACL_CONNECTED (4,8 s)\nVOLUME_CHANGED_ACTION (5,1 s)\n")
+                    .putLong(Mozliwosci.P_POKAZ, teraz - 4000).putString(Mozliwosci.P_POKAZ_JAK, "radio samo przywróciło X5")
+                    .putString(Mozliwosci.P_PIERWSZE, "com.android.launcher3 (0,9 s)")
+                    .putLong(Mozliwosci.P_GPS, teraz - 1000).putLong(Mozliwosci.P_ZEGAR, 43).putLong(Mozliwosci.P_WIFI, teraz - 2000).commit();
+            ustaw(t, "etap", 3);
+            ekran(a, pf + "02-gasze-wynik");
+            // 3. powrót z tła
+            ustaw(t, "krok", TestWAucie.M_TLO); ustaw(t, "etap", 0);
+            ekran(a, pf + "03-tlo");
+            @SuppressWarnings("unchecked") java.util.Map<String, String> odp = (java.util.Map<String, String>) EkranyTest.pole(t, "odp");
+            odp.put("3. X5 wraca sam z tła", "TAK – wrócił sam 0,6 s po próbie, bez dotykania");
+            ustaw(t, "etap", 2);
+            ekran(a, pf + "03-tlo-wynik");
+            odp.put("3. X5 wraca sam z tła", "NIE – po próbie nic się nie stało; otworzyłeś go ręcznie 14,2 s później");
+            ekran(a, pf + "03-tlo-nie");
+            // 4. drugi raz, X5 schowany
+            ustaw(t, "krok", TestWAucie.M_GASZE2); ustaw(t, "etap", 0);
+            ekran(a, pf + "04-gasze2");
+            p.edit().putString(Mozliwosci.P_POKAZ_JAK, "pokazał się po próbie 2").putLong(Mozliwosci.P_NET, teraz - 500).commit();
+            ustaw(t, "etap", 3);
+            ekran(a, pf + "04-gasze2-wynik");
+            // 5. wsteczny: pierwsza czynność zrobiona, potem pytanie o kamerę
+            ustaw(t, "krok", TestWAucie.M_WSTECZ); ustaw(t, "akcWynik", new String[] { "komunikat FROM_BACK (imotor), otworzyło się com.imotor.backcar (+3)", null });
+            ustaw(t, "akcNr", 1); ustaw(t, "akcStartNr", 1); ustaw(t, "akcCzeka", false);
+            ekran(a, pf + "05-wstecz");
+            ustaw(t, "akcCzeka", true); ustaw(t, "czekamDo", System.currentTimeMillis() + 3000);
+            ekran(a, pf + "05-wstecz-patrze");
+            ustaw(t, "akcWynik", new String[] { "komunikat FROM_BACK (imotor), otworzyło się com.imotor.backcar (+3)", "" });
+            ustaw(t, "akcNr", 2); ustaw(t, "akcCzeka", false); ustaw(t, "czekamDo", 0L);
+            ekran(a, pf + "05-wstecz-koniec");
+            // 6. światła, drzwi, kierunkowskaz
+            ustaw(t, "krok", TestWAucie.M_SWIATLA);
+            ustaw(t, "akcWynik", new String[] { "ustawienie screen_brightness = 64, właściwość sys.imotor.ill (+1)", "", null, "", "", "" });
+            ustaw(t, "akcNr", 3); ustaw(t, "akcStartNr", 3);
+            ekran(a, pf + "06-swiatla");
+            ustaw(t, "akcNr", 6);
+            ekran(a, pf + "06-swiatla-koniec");
+            // raport
+            ustaw(t, "krok", TestWAucie.M_KONIEC);
+            ekran(a, pf + "07-koniec");
+            wywolaj(a, "koniecTestu", "diagnostyka");
+            ShadowLooper.idleMainLooper(100, TimeUnit.MILLISECONDS);
+            SkrajneTest.zrob(a, pf + "08-diagnostyka", false);
+        }
+        new File("build/ekrany").mkdirs();
+        try (java.io.FileWriter f = new java.io.FileWriter("build/ekrany/nowe1111.txt")) { for (String x : SkrajneTest.RAPORT) f.write(x); }
+        p.edit().putString("styl_startu", "klasyczny").putString("tryb", "auto").commit();
+        Mozliwosci.koniec(a);
+        c.pause().stop().destroy();
+    }
+
+    private static void ekran(Glowna a, String nazwa) throws Exception {
+        wywolaj(a, "zbuduj");
+        ShadowLooper.idleMainLooper(100, TimeUnit.MILLISECONDS);
+        SkrajneTest.zrob(a, nazwa, false);
     }
 }
