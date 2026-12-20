@@ -73,6 +73,7 @@ final class StartCeramika extends StartNowy {
         r.addView(Ui.kreska(g, LINIA), Ui.lpM(2, 34, 22, 4, 22, 0));
         tvData = t("", 22, SUB, Ui.J400);
         r.addView(tvData, Ui.lpM(Ui.WRAP, Ui.WRAP, 0, 4, 0, 0));
+        g.status.przy(tvData, false, false);
         Ui.w(e, r, 34, 6, 520, 64);
 
         LinearLayout p = Ui.poziom(g, 12);

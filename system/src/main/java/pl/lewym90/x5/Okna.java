@@ -17,6 +17,7 @@ final class Okna {
         z.setBackgroundColor(g.m.ciemny ? 0xB3000000 : 0x8C3C3530);
         z.setClickable(true);
         z.setTranslationZ(500);
+        z.setTag("okno");
         z.setOnClickListener(v -> zamknij(z));
         karta.setClickable(true);
         z.addView(karta, new FrameLayout.LayoutParams(szer, Ui.WRAP, Gravity.CENTER));
@@ -26,6 +27,13 @@ final class Okna {
     }
 
     static void zamknij(View z) { ViewGroup p = (ViewGroup) z.getParent(); if (p != null) p.removeView(z); }
+
+    /** Czy na ekranie jest otwarte okno (wtedy nie przebudowujemy ekranu pod nim). */
+    static boolean otwarte(Glowna g) {
+        if (g.ekran == null) return false;
+        for (int i = 0; i < g.ekran.getChildCount(); i++) if ("okno".equals(g.ekran.getChildAt(i).getTag())) return true;
+        return false;
+    }
 
     private static LinearLayout karta(Glowna g, String tytul, String opis) {
         Motyw m = g.m;
@@ -114,6 +122,116 @@ final class Okna {
         zam.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, 20);
         k.addView(zam, Ui.lpM(Ui.MATCH, 58, 0, 18, 0, 0));
         FrameLayout z = zaslona(g, 520, k);
+        zam.setOnClickListener(v -> zamknij(z));
+    }
+
+    // ================================================================== kilometrówka (od 1.11)
+    /** Stuknięcie świecącej teczki: koniec jazdy służbowej (albo jedziemy dalej). */
+    static void koniecJazdy(Glowna g) {
+        Motyw m = g.m;
+        double km = Kilometrowka.kmTeraz(g);
+        long od = Kilometrowka.odKiedy(g);
+        String opis = "od " + new java.text.SimpleDateFormat("H:mm", Glowna.PL).format(new java.util.Date(od)) + "  ·  "
+                + String.format(Glowna.PL, "%.1f km", km) + " do tej pory";
+        LinearLayout k = karta(g, "Jazda służbowa", opis);
+        TextView o = Ui.tekst(g, "Jazda kończy się też sama, gdy zgasisz auto.", 17, m.dim, Ui.J400);
+        o.setSingleLine(false); o.setMaxLines(2);
+        k.addView(o, Ui.lpM(Ui.MATCH, Ui.WRAP, 0, 10, 0, 0));
+        LinearLayout r = Ui.poziom(g, 12);
+        TextView dalej = klawisz(g, "Jadę dalej", false), koniec = klawisz(g, "Zakończ jazdę", true);
+        dalej.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, 21);
+        koniec.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, 21);
+        r.addView(dalej, Ui.lpW(0, 64, 1));
+        r.addView(koniec, Ui.lpW(0, 64, 1));
+        k.addView(r, Ui.lpM(Ui.MATCH, 64, 0, 22, 0, 0));
+        FrameLayout z = zaslona(g, 560, k);
+        dalej.setOnClickListener(v -> zamknij(z));
+        koniec.setOnClickListener(v -> {
+            zamknij(z);
+            Kilometrowka.Trasa t = Kilometrowka.zakoncz(g, false);
+            if (t == null) g.toast("Nic nie zapisano – auto nie ruszyło");
+            else g.toast(String.format(Glowna.PL, "Zapisano: %.1f km", t.km) + (t.dokad.isEmpty() ? "" : " – " + t.dokad));
+            if (g.status != null) g.status.odswiez();
+        });
+    }
+
+    /** Pole tekstowe z klawiaturą radia (cel wyjazdu, numer rejestracyjny…). */
+    static void tekst(Glowna g, String tytul, String opis, String wartosc, int typ, java.util.function.Consumer<String> zapisz) {
+        Motyw m = g.m;
+        LinearLayout k = karta(g, tytul, opis);
+        android.widget.EditText pole = new android.widget.EditText(g);
+        pole.setText(wartosc);
+        pole.setSelection(pole.getText().length());
+        pole.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, 26);
+        pole.setTextColor(m.txt);
+        pole.setHintTextColor(m.dim);
+        pole.setTypeface(Ui.J400);
+        pole.setSingleLine(true);
+        pole.setInputType(typ);
+        pole.setPadding(20, 0, 20, 0);
+        pole.setBackground(Ui.pelne(0xFF000000 | m.bg, 14, m.akcentA(0x99), 2));   // nieprzezroczyste – w „Nastroju” karta jest szklana
+        k.addView(pole, Ui.lpM(Ui.MATCH, 68, 0, 18, 0, 0));
+        LinearLayout r = Ui.poziom(g, 12);
+        TextView anuluj = klawisz(g, "Anuluj", false), ok = klawisz(g, "Zapisz", true);
+        anuluj.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, 21);
+        ok.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, 21);
+        r.addView(anuluj, Ui.lpW(0, 62, 1));
+        r.addView(ok, Ui.lpW(0, 62, 1));
+        k.addView(r, Ui.lpM(Ui.MATCH, 62, 0, 18, 0, 0));
+        FrameLayout z = zaslona(g, 640, k);
+        // okno wyżej – pod nim wysuwa się klawiatura radia
+        ((FrameLayout.LayoutParams) k.getLayoutParams()).gravity = Gravity.TOP | Gravity.CENTER_HORIZONTAL;
+        ((FrameLayout.LayoutParams) k.getLayoutParams()).topMargin = 40;
+        android.view.inputmethod.InputMethodManager imm = (android.view.inputmethod.InputMethodManager) g.getSystemService(android.content.Context.INPUT_METHOD_SERVICE);
+        Runnable chowaj = () -> { try { imm.hideSoftInputFromWindow(pole.getWindowToken(), 0); } catch (Throwable ignored) { } };
+        anuluj.setOnClickListener(v -> { chowaj.run(); zamknij(z); });
+        ok.setOnClickListener(v -> { chowaj.run(); zamknij(z); zapisz.accept(pole.getText().toString().trim()); });
+        pole.requestFocus();
+        pole.post(() -> { try { imm.showSoftInput(pole, 0); } catch (Throwable ignored) { } });
+    }
+
+    /** Kody QR kilometrówki: zmieniają się same co 2 s; aparat iPhone'a łapie pierwszy, resztę zbiera strona w telefonie. */
+    static void kodyKilometrowki(Glowna g, String miesiac, java.util.List<String> kody, int tras, double km) {
+        Motyw m = g.m;
+        int ile = kody.size();
+        LinearLayout k = karta(g, "Kilometrówka na telefon – " + miesiac,
+                tras + (tras == 1 ? " jazda, " : tras % 10 >= 2 && tras % 10 <= 4 && (tras % 100 < 10 || tras % 100 >= 20) ? " jazdy, " : " jazd, ")
+                        + String.format(Glowna.PL, "%.1f km", km) + (ile > 1 ? ". " + ile + " kody zmieniają się same." : "."));
+        LinearLayout r = Ui.poziom(g, 26);
+        r.setGravity(Gravity.CENTER_VERTICAL);
+        ImageView iv = new ImageView(g);
+        r.addView(iv, Ui.lp(420, 420));
+        LinearLayout kroki = Ui.pion(g, 12);
+        String[] t = {
+                "1. Na iPhonie otwórz Dziennik Auta → Kilometrówka → „Skanuj z radia”.",
+                ile > 1 ? "2. Trzymaj iPhone'a przy tym ekranie, aż zbierze wszystkie " + ile + " kody – zmieniają się same." : "2. Skieruj aparat na kod – jazdy same trafią do Dziennika.",
+                "Możesz też użyć zwykłego aparatu: stuknij żółty link, otworzy się Dziennik Auta.",
+        };
+        for (String x : t) {
+            TextView tv = Ui.tekst(g, x, 18, m.sub, Ui.J400);
+            tv.setSingleLine(false); tv.setMaxLines(4);
+            kroki.addView(tv, Ui.lp(Ui.MATCH, Ui.WRAP));
+        }
+        TextView licz = Ui.tekst(g, "", 22, m.txt, Ui.J500);
+        kroki.addView(licz, Ui.lpM(Ui.MATCH, Ui.WRAP, 0, 10, 0, 0));
+        r.addView(kroki, Ui.lpW(0, Ui.WRAP, 1));
+        k.addView(r, Ui.lpM(Ui.MATCH, Ui.WRAP, 0, 16, 0, 0));
+        TextView zam = klawisz(g, "Zamknij", false);
+        zam.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, 20);
+        k.addView(zam, Ui.lpM(Ui.MATCH, 58, 0, 16, 0, 0));
+        FrameLayout z = zaslona(g, 900, k);
+        android.graphics.Bitmap[] b = new android.graphics.Bitmap[ile];
+        for (int i = 0; i < ile; i++) b[i] = g.kodQR(kody.get(i), 420);
+        int[] nr = { 0 };
+        Runnable[] krok = new Runnable[1];
+        krok[0] = () -> {
+            if (z.getParent() == null) return;
+            iv.setImageBitmap(b[nr[0]]);
+            licz.setText(ile > 1 ? "Kod " + (nr[0] + 1) + " z " + ile : "");
+            nr[0] = (nr[0] + 1) % ile;
+            if (ile > 1) iv.postDelayed(krok[0], 2000);
+        };
+        krok[0].run();
         zam.setOnClickListener(v -> zamknij(z));
     }
 }

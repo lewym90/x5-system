@@ -1,8 +1,8 @@
 # X5 System
 
-## ⬇️ [POBIERZ X5 SYSTEM 1.10.1 (stuknij tutaj)](https://github.com/lewym90/x5-system/raw/main/pobierz/x5-system.apk)
+## ⬇️ [POBIERZ X5 SYSTEM 1.11 (stuknij tutaj)](https://github.com/lewym90/x5-system/raw/main/pobierz/x5-system.apk)
 
-**Aktualna wersja: 1.10.1** (20.12.2026). Numer wersji widać w X5 System: Ustawienia → System. Od 1.10 kolejne wersje instalują się jednym stuknięciem w pigułkę „Nowa wersja” na ekranie.
+**Aktualna wersja: 1.11** (20.12.2026). Numer wersji widać w X5 System: Ustawienia → System. Od 1.10 kolejne wersje instalują się jednym stuknięciem w pigułkę „Nowa wersja” na ekranie.
 
 **Mapa Polski bez internetu:** [wydanie „mapa-polska”](https://github.com/lewym90/x5-system/releases/tag/mapa-polska) – pobierasz ją w X5 System: Ustawienia → Mapa → Mapa Polski w radiu → Pobierz (ok. 0,9 GB, najlepiej przez Wi-Fi). GitHub odświeża ją co miesiąc.
 
@@ -25,6 +25,8 @@ Działa jak zwykła aplikacja (nie zastępuje ekranu fabrycznego). Radio, telefo
 **Wersja 1.4.3:** mapa Polski bez internetu na kafelku mapy na Starcie – pozycja i okolica widać bez zasięgu (ulice z nazwami, budynki, lasy, woda, tory). Poza Polską mapa dalej z internetu.
 
 **Wersja 1.5:** głos nawigacji już nie wyłącza radia ani muzyki z iPhone'a – na czas komunikatu muzyka się ścisza, a jeśli mimo to stanie, X5 System sam włącza ją z powrotem (Ustawienia → Nawigacja → „Głos nawigacji a muzyka”: ściszaj / zatrzymaj i wznów / mów na muzykę, przycisk „Posłuchaj”). Nawigacja płynniejsza: na radiu jakość „Radio” (ok. 5 razy więcej klatek w pomiarze). Mapa na Starcie obraca się w kierunku jazdy – droga przed autem zawsze u góry, płynny obrót i przesuw, nazwy ulic zawsze czytelne; kompas usunięty. Ustawienia przewijają się palcem.
+
+**Wersja 1.11:** dwie ikonki przy zegarze na każdym ekranie i w każdym wyglądzie: **Wi-Fi** (czy radio ma internet; stuknięcie otwiera okienko Wi-Fi Androida – łączenie z hotspotem iPhone'a; przekreślone = brak internetu) i **teczka** – jazda służbowa. Stukasz teczkę, gdy jedziesz służbowo: świeci się w kolorze akcentu, a radio zapisuje trasę i kilometry z GPS – **bez internetu**. Koniec: drugie stuknięcie („Zakończ jazdę”) albo zgaszenie auta (koniec w miejscu, gdzie auto ostatni raz jechało). Radio o nic samo nie pyta. Zapisują się tylko jazdy służbowe. Cel i adres docelowy radio bierze z Kalendarza (wpis, na który jechałeś), „Dom” z Ustawień, nazwę ulicy z mapy Polski w radiu; plan Kalendarza jest teraz zapisany w radiu i działa bez internetu. Ustawienia → Kilometrówka: miesiąc z podsumowaniem, lista jazd (stuknięcie = cel wyjazdu), numer rejestracyjny, kierowca, stan licznika i „Na telefon” – kody QR do **Dziennika Auta** (lewym90.github.io/dziennik_auta → Kilometrówka → Skanuj z radia): kilka kodów zmienia się samo, Dziennik je zbiera, dopisuje miejscowość i numer domu z OpenStreetMap i robi ewidencję przebiegu do PDF i CSV. Serwer X5 nie jest już do kilometrówki potrzebny (bez niego radio nie zbiera punktów – wcześniej plik rósł bez końca). Raport diagnostyki ma sekcję „Wi-Fi i internet” z tym, po ilu sekundach od włączenia radia pojawił się internet.
 
 **Wersja 1.10.1:** uporządkowane Ustawienia. Po lewej 10 dużych kafelków tematów, na pierwszym „Do zrobienia” – lista tylko tego, co jeszcze trzeba ustawić, po kolei, każde z jednym przyciskiem (zgody, mapa Polski, fotoradary i głos, Kalendarz, SMS-y, dom…); gotowe punkty same znikają, a liczba na kafelku mówi, ile zostało (zielony ✓ = wszystko gotowe). Tematy: Wygląd; Mapa (mapa Polski w radiu, wybór nawigacji, dom, głos nawigacji a muzyka); Fotoradary (ostrzeżenia, dane, lektor, „Posłuchaj”, jak zgłosić); Kalendarz; Telefon (kontakty i dzwonienie, SMS-y, czytanie na głos); Samochód (przyciski kierownicy, przejściówka OBD, ekrany auta); Kilometrówka (Serwer X5); System (aktualizacja, zgody, źródła muzyki, ustawienia radia); Diagnostyka. Każdy wiersz ma ten sam układ: co to jest, stan (zielony – gotowe, bursztynowy – do zrobienia, szary – informacja) i jeden przycisk; przycisk rzeczy do zrobienia jest wyróżniony. Długie sekcje przewijają się palcem.
 
@@ -71,6 +73,6 @@ Kilometrówka, „gdzie zaparkowałem”, raporty z radia i zgłoszone fotoradar
 
 1. `sudo git clone https://github.com/lewym90/x5-system /opt/x5/zrodlo`
 2. `sudo bash /opt/x5/zrodlo/serwer/install.sh` – na końcu pokazuje 6 cyfr do radia.
-3. Radio: Ustawienia → Kilometrówka → Serwer X5 → Wpisz kod.
+3. Radio: Ustawienia → Kilometrówka → Serwer X5 (opcjonalnie) → Wpisz kod.
 
 Polecenia: `sudo x5 stan`, `sudo x5 paruj`, `sudo x5 link`, `sudo x5 zgloszenia`, `sudo x5 goniec`, `sudo x5 github`, `sudo x5 dziennik`, `sudo x5 aktualizuj`. Testy: `cd serwer && python3 -m unittest`.

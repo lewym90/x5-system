@@ -70,6 +70,7 @@ final class StartSzyba extends StartNowy {
         rData = t("", 15, SUB, e4); rData.setLetterSpacing(0.08f);
         zegRog.addView(rZeg); zegRog.addView(rData, Ui.lpM(Ui.WRAP, Ui.WRAP, 0, 10, 0, 0));
         Ui.w(e, zegRog, 40, 28, 520, Ui.WRAP);
+        g.status.przy(rZeg, false, false);
 
         // prawy górny róg: muzyka
         LinearLayout mt = Ui.pion(g, 4);
@@ -101,6 +102,7 @@ final class StartSzyba extends StartNowy {
         sDuzy = t("", 118, LOD, e2); sDuzy.setLetterSpacing(-0.02f);
         sDuzy.setShadowLayer(24, 0, 0, CIEN);
         sDuzy.setPadding(28, 20, 28, 20);   // miejsce na poświatę (inaczej ucina się w prostokąt)
+        g.status.przy(sDuzy, false, false, () -> !man().on);   // bez prowadzenia duża liczba to zegar
         sJedn = t("", 40, SUB, e2);
         r.addView(sDuzy); r.addView(sJedn, Ui.lpM(Ui.WRAP, Ui.WRAP, -24, 0, 0, 34));
         srodek.addView(r, Ui.lp(Ui.MATCH, Ui.WRAP));

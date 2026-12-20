@@ -52,7 +52,7 @@ import java.util.Map;
 /** X5 System – cały ekran radia. Ekrany budowane w kodzie (bez plików układu), w pikselach 1280×720. */
 public class Glowna extends Activity {
 
-    private static final Locale PL = new Locale("pl", "PL");
+    static final Locale PL = new Locale("pl", "PL");
     private static final int W = 1280, H = 720;
     // kody przycisków kierownicy z testu 1.0 (▲ = CALL, ▼ = MEDIA_MODE, głosowy = MEDIA_NEXT); test w aucie może je nadpisać
     static final int KOD_GORA = KeyEvent.KEYCODE_CALL, KOD_DOL = 292, KOD_GLOS = KeyEvent.KEYCODE_MEDIA_NEXT;
@@ -80,7 +80,7 @@ public class Glowna extends Activity {
     private String poNawigacji = "start";   // dokąd wraca przycisk „X5” z nawigacji
     private boolean usluga = false;          // działa usługa „nawigacja prowadzi”
     private boolean naWierzchu = false;
-    private boolean zewnetrzna = false;   // X5 właśnie otworzył inną aplikację (nawigację, radio…) – wtedy pokazujemy przycisk powrotu
+    boolean zewnetrzna = false;   // X5 właśnie otworzył inną aplikację (nawigację, radio…) – wtedy pokazujemy przycisk powrotu
     private View powrot;
 
     // dane
@@ -131,6 +131,9 @@ public class Glowna extends Activity {
     private static final Map<String, Bitmap> OBRAZY = new HashMap<>();
     /** Warstwa nad ekranem: nowa wersja, fotoradary, SMS (od 1.10). */
     Wierzch wierzch;
+    /** Ikonki przy zegarze (Wi-Fi, jazda służbowa) – od 1.11 na każdym ekranie. */
+    StatusIkony status;
+    private android.net.ConnectivityManager.NetworkCallback siec;
 
     // ================================================================== cykl życia
     @Override protected void onCreate(Bundle b) {
@@ -173,6 +176,20 @@ public class Glowna extends Activity {
         MapaView.dlugie = () -> Fotoradary.zglos(this, nawi.prowadzi ? limitNawi() : 0);
         Zagrozenia.pobierzWTle(this, false);
         Jazda.odbiorca = (kto, nr, tekst) -> h.post(() -> { if (wierzch != null) wierzch.sms(kto, nr, tekst); });
+        Kilometrowka.sluchacz = () -> h.post(() -> {
+            if (status != null) status.odswiez();
+            if ("ustawienia".equals(biezacy) && "kilometrowka".equals(sekcja) && !Okna.otwarte(this)) zbuduj();
+        });
+        try {
+            siec = new android.net.ConnectivityManager.NetworkCallback() {
+                @Override public void onAvailable(android.net.Network n) { h.post(Glowna.this::zmianaSieci); }
+                @Override public void onLost(android.net.Network n) { h.post(Glowna.this::zmianaSieci); }
+                @Override public void onCapabilitiesChanged(android.net.Network n, android.net.NetworkCapabilities c) { h.post(Glowna.this::zmianaSieci); }
+            };
+            ((android.net.ConnectivityManager) getSystemService(CONNECTIVITY_SERVICE)).registerDefaultNetworkCallback(siec);
+        } catch (Throwable ignored) { siec = null; }
+        StatusIkony.zapiszZmiane(this);
+        Kilometrowka.bicie(this);   // jazda służbowa sprzed zgaszenia auta kończy się, zanim cokolwiek pokażemy
         if (checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) != PackageManager.PERMISSION_GRANTED)
             requestPermissions(new String[] { Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION }, 1);
     }
@@ -224,6 +241,8 @@ public class Glowna extends Activity {
         if (lm != null) try { lm.removeUpdates(lokalizacja); } catch (Throwable ignored) { }
         Sluchacz.zmiana = null;
         Aktualizacja.sluchacz = null; Fotoradary.ekran = null; Jazda.odbiorca = null; Komunikaty.glos = null; MapaView.dlugie = null;
+        Kilometrowka.sluchacz = null;
+        if (siec != null) try { ((android.net.ConnectivityManager) getSystemService(CONNECTIVITY_SERVICE)).unregisterNetworkCallback(siec); } catch (Throwable ignored) { }
         zakonczNasluch();
     }
 
@@ -309,7 +328,9 @@ public class Glowna extends Activity {
         boolean naw = biezacy.equals("nawigacja");
         root.setBackgroundColor(m.bg);
         ekran.setBackgroundColor(m.bg);
+        if (status != null) status.usun();
         ekran.removeAllViews();
+        status = new StatusIkony(this);
         start = null; karta = null; telefon = null; tarczaMuz = null;
         ekran.setVisibility(naw ? View.GONE : View.VISIBLE);
         nawi.pokaz(naw);
@@ -329,6 +350,7 @@ public class Glowna extends Activity {
         }
         odswiezZegar(); odswiezPogode(); odswiezKalendarz(); odswiezMuzyke(); odswiezNawigacje(); odswiezPozycje();
         if (m.styl.equals(StartNowy.CERAMIKA)) Ceramika.bezPrzycinania(ekran);   // cienie kart wychodzą poza ich obrys
+        status.dodaj();
         if (wierzch == null) wierzch = new Wierzch(this);
         wierzch.doEkranu();
     }
@@ -384,6 +406,8 @@ public class Glowna extends Activity {
         zeg.addView(tvData, Ui.lpM(Ui.WRAP, Ui.WRAP, 2, 10, 0, 0));
         zeg.addView(Ui.kreska(this, m.akcent), Ui.lpM(46, 2, 2, 12, 0, 0));
         rzad.addView(zeg, Ui.lp(Ui.WRAP, Ui.WRAP));
+        rzad.addView(new View(this), Ui.lp(54, 1));   // miejsce na ikonki przy zegarze (Wi-Fi, jazda służbowa)
+        status.przy(tvZegar, false, true);
         rzad.addView(Ui.kreska(this, pasCiemny ? 0x24FFFFFF : 0x24000000), Ui.lpM(1, 104, 30, 0, 30, 0));
 
         LinearLayout pog = Ui.poziom(this, 14);
@@ -795,6 +819,7 @@ public class Glowna extends Activity {
             wyglad.tlo(ekran);
             if (wyglad.mapa != null) mapa = wyglad.mapa;
             tvZegarMaly = wyglad.naglowek(ekran, tytul);
+            status.przy(tvZegarMaly, true, false);
             return;
         }
         FrameLayout n = Ui.w(ekran, new FrameLayout(this), 0, 0, W, 76);
@@ -812,6 +837,7 @@ public class Glowna extends Activity {
         tvZegarMaly.setFontFeatureSettings("lnum");
         tvZegarMaly.setGravity(Gravity.END);
         Ui.w(ekran, tvZegarMaly, W - 228, 14, 200, 48);
+        status.przy(tvZegarMaly, true, false);
     }
 
     // ------------------------------------------------------------------ MUZYKA
@@ -1065,8 +1091,8 @@ public class Glowna extends Activity {
                 "Zezwól", () -> requestPermissions(new String[] { Manifest.permission.ACCESS_BACKGROUND_LOCATION }, 8), false);
         zad(l, Klawisze.dziala, "przyciski kierownicy", "Włącz X5 System w Ułatwieniach dostępu (opcjonalnie)", "wtedy ▼ na kierownicy nie przełącza radia na jego Muzykę",
                 "Otwórz", () -> { try { startActivity(new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)); } catch (Throwable e) { toast("Nie udało się otworzyć"); } }, true);
-        zad(l, SerwerX5.polaczony(this), "Serwer X5", "Połącz z Serwerem X5 (opcjonalnie)", "kilometrówka, „gdzie zaparkowałem” na WhatsAppie, raporty", "Połącz",
-                () -> { sekcja = "kilometrowka"; zbuduj(); }, true);
+        zad(l, !Motyw.prefs(this).getString("kil_nr", "").isEmpty(), "dane auta", "Wpisz dane auta do kilometrówki (opcjonalnie)",
+                "numer rejestracyjny, kierowca i stan licznika – trafią na wydruk ewidencji", "Wpisz", () -> { sekcja = "kilometrowka"; zbuduj(); }, true);
         List<Zadanie> w = new ArrayList<>();
         for (Zadanie z : l) if (!z.gotowe) w.add(z);
         gotoweOstatnio = new ArrayList<>();
@@ -1209,7 +1235,9 @@ public class Glowna extends Activity {
                     : "połączony" + (kalendarzPobrany > 0 ? ", pobrany o " + new SimpleDateFormat("H:mm", PL).format(new Date(kalendarzPobrany)) : "");
             wiersz(p, "Twój kalendarz", st, bladKalendarza != null ? UWAGA : OK, "Pobierz teraz", () -> { pobierzKalendarzTeraz(); toast("Pobieram kalendarz…"); h.postDelayed(this::zbuduj, 3000); });
             wiersz(p, "Odłącz kalendarz", "plan zniknie ze Startu – połączysz go znów kodem poniżej", INFO, "Odłącz",
-                    () -> { Motyw.prefs(this).edit().remove("kalendarz").apply(); wpisy = null; zbuduj(); });
+                    () -> { Motyw.prefs(this).edit().remove("kalendarz").apply(); wpisy = null; Kilometrowka.plan = null;
+                        //noinspection ResultOfMethodCallIgnored
+                        new java.io.File(getFilesDir(), "kalendarz.json").delete(); zbuduj(); });
         }
         tytulSekcji(p, adres.isEmpty() ? "Jak połączyć" : "Połącz inny kalendarz", "raz, iPhone'em");
         LinearLayout r = Ui.poziom(this, 28);
@@ -1286,26 +1314,124 @@ public class Glowna extends Activity {
                 + "Pomyłkę cofniesz, stukając kartę „Zgłoszony” w ciągu 8 sekund.");
     }
 
-    /** Ustawienia → Kilometrówka: Twój Serwer X5 (kilometrówka, „gdzie zaparkowałem”, raporty). */
+    /** Miesiąc pokazywany w Ustawieniach → Kilometrówka (rok × 12 + miesiąc 0–11); -1 = bieżący. */
+    private int kilMiesiac = -1;
+    static final String[] MIESIACE = { "Styczeń", "Luty", "Marzec", "Kwiecień", "Maj", "Czerwiec", "Lipiec", "Sierpień", "Wrzesień",
+            "Październik", "Listopad", "Grudzień" };
+    static final String[] MIESIACE_D = { "stycznia", "lutego", "marca", "kwietnia", "maja", "czerwca", "lipca", "sierpnia", "września",
+            "października", "listopada", "grudnia" };
+
+    static String jazd(int n) {
+        return n == 1 ? "1 jazda" : n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 10 || n % 100 >= 20) ? n + " jazdy" : n + " jazd";
+    }
+
+    /**
+     * Ustawienia → Kilometrówka (od 1.11): jazdy służbowe zapisane w radiu – bez internetu. Miesiąc z podsumowaniem, lista jazd
+     * (stuknięcie = cel wyjazdu), „Na telefon” (kody QR do Dziennika Auta), dane auta do ewidencji. Serwer X5 – opcjonalnie, na dole.
+     */
     private void panelKilometrowka(LinearLayout p) {
+        SharedPreferences pr = Motyw.prefs(this);
+        java.util.Calendar teraz = java.util.Calendar.getInstance();
+        int biez = teraz.get(java.util.Calendar.YEAR) * 12 + teraz.get(java.util.Calendar.MONTH);
+        int km0 = kilMiesiac < 0 ? biez : kilMiesiac;
+        int rok = km0 / 12, mies = km0 % 12 + 1;
+        List<Kilometrowka.Trasa> trasy = Kilometrowka.miesiac(this, rok, mies);
+
+        tytulSekcji(p, "Jazdy służbowe", "zaczynasz teczką przy zegarze – koniec: drugie stuknięcie albo zgaszenie auta");
+        if (Kilometrowka.trwa(this)) {
+            wiersz(p, "Teraz trwa jazda służbowa", "od " + new SimpleDateFormat("H:mm", PL).format(new Date(Kilometrowka.odKiedy(this)))
+                    + String.format(PL, " · %.1f km", Kilometrowka.kmTeraz(this)), OK, "Zakończ", () -> Okna.koniecJazdy(this));
+        }
+        // miesiąc: ◀ Grudzień 2026 ▶ · podsumowanie · Na telefon
+        LinearLayout mr = Ui.poziom(this, 12);
+        mr.setGravity(Gravity.CENTER_VERTICAL);
+        TextView wstecz = Ui.tekst(this, "‹", 34, m.txt, Ui.J400);
+        wstecz.setGravity(Gravity.CENTER); wstecz.setBackground(Ui.kafel(m));
+        wstecz.setOnClickListener(v -> { kilMiesiac = km0 - 1; zbuduj(); });
+        mr.addView(wstecz, Ui.lp(56, 56));
+        LinearLayout mt = Ui.pion(this, 2);
+        mt.addView(Ui.auto(Ui.tekst(this, MIESIACE[mies - 1] + " " + rok, 24, m.txt, Ui.J600), 16), Ui.lp(Ui.MATCH, Ui.WRAP));
+        double suma = Kilometrowka.suma(trasy);
+        mt.addView(Ui.auto(Ui.tekst(this, trasy.isEmpty() ? "brak jazd służbowych" : jazd(trasy.size()) + " · " + String.format(PL, "%.1f km", suma)
+                + " · " + Kilometrowka.dni(trasy) + (Kilometrowka.dni(trasy) == 1 ? " dzień" : " dni"), 17, m.sub, Ui.J400), 13), Ui.lp(Ui.MATCH, Ui.WRAP));
+        mr.addView(mt, Ui.lpW(0, Ui.WRAP, 1));
+        TextView dalej = Ui.tekst(this, "›", 34, km0 >= biez ? m.dim : m.txt, Ui.J400);
+        dalej.setGravity(Gravity.CENTER); dalej.setBackground(Ui.kafel(m));
+        dalej.setAlpha(km0 >= biez ? 0.4f : 1f);
+        if (km0 < biez) dalej.setOnClickListener(v -> { kilMiesiac = km0 + 1; zbuduj(); });
+        mr.addView(dalej, Ui.lp(56, 56));
+        if (!trasy.isEmpty()) {
+            TextView tel = Ui.tekst(this, "Na telefon", 18, m.naAkc, Ui.J500);
+            tel.setGravity(Gravity.CENTER); tel.setPadding(24, 0, 24, 0);
+            tel.setBackground(Ui.kafelAkcent(m));
+            StartNowy.nacisk(tel);
+            final List<Kilometrowka.Trasa> tt = trasy;
+            tel.setOnClickListener(v -> Okna.kodyKilometrowki(this, MIESIACE[mies - 1] + " " + rok,
+                    Kilometrowka.kody(Kilometrowka.eksport(this, rok, mies)), tt.size(), Kilometrowka.suma(tt)));
+            mr.addView(tel, Ui.lp(Ui.WRAP, 56));
+        }
+        p.addView(mr, Ui.lpM(Ui.MATCH, Ui.WRAP, 0, 8, 0, 10));
+        p.addView(Ui.kreska(this, m.ramka), Ui.lp(Ui.MATCH, 1));
+        if (trasy.isEmpty()) {
+            uwaga(p, km0 == biez ? "W tym miesiącu nie ma jeszcze jazd służbowych. Jadąc służbowo, stuknij teczkę obok zegara – zaświeci się, a radio zacznie zapisywać trasę."
+                    : "W tym miesiącu nie ma jazd służbowych.");
+        } else {
+            SimpleDateFormat fd = new SimpleDateFormat("EEE d.MM", PL), fg = new SimpleDateFormat("H:mm", PL);
+            for (int i = trasy.size() - 1; i >= 0; i--) {
+                Kilometrowka.Trasa t = trasy.get(i);
+                LinearLayout w = Ui.poziom(this, 16);
+                w.setGravity(Gravity.CENTER_VERTICAL);
+                LinearLayout kiedy = Ui.pion(this, 2);
+                kiedy.addView(Ui.tekst(this, fd.format(new Date(t.start)), 18, m.txt, Ui.J500));
+                kiedy.addView(Ui.tekst(this, fg.format(new Date(t.start)) + "–" + fg.format(new Date(t.koniec)), 15, m.dim, Ui.J400));
+                w.addView(kiedy, Ui.lp(120, Ui.WRAP));
+                LinearLayout co = Ui.pion(this, 2);
+                String trasa = (t.skad.isEmpty() ? "?" : t.skad) + "  →  " + (t.dokad.isEmpty() ? "?" : t.dokad);
+                co.addView(Ui.auto(Ui.tekst(this, trasa, 18, m.txt, Ui.J400), 13), Ui.lp(Ui.MATCH, Ui.WRAP));
+                co.addView(Ui.auto(Ui.tekst(this, t.cel.isEmpty() ? "dodaj cel wyjazdu" : t.cel, 15, t.cel.isEmpty() ? kolorUwaga() : m.sub, Ui.J400), 12),
+                        Ui.lp(Ui.MATCH, Ui.WRAP));
+                w.addView(co, Ui.lpW(0, Ui.WRAP, 1));
+                w.addView(Ui.tekst(this, String.format(PL, "%.1f km", t.km), 19, m.txt, Ui.J500));
+                final long id = t.start;
+                final String cel = t.cel;
+                w.setOnClickListener(v -> Okna.tekst(this, "Cel wyjazdu", fd.format(new Date(id)) + " · " + trasa, cel,
+                        android.text.InputType.TYPE_CLASS_TEXT | android.text.InputType.TYPE_TEXT_FLAG_CAP_SENTENCES,
+                        x -> { Kilometrowka.zmien(this, id, "cel", x); zbuduj(); }));
+                p.addView(w, Ui.lp(Ui.MATCH, 70));
+                p.addView(Ui.kreska(this, m.ramka), Ui.lp(Ui.MATCH, 1));
+            }
+            uwaga(p, "Stuknij jazdę, żeby wpisać cel. Cel i adres radio bierze samo z Kalendarza, gdy jedziesz na spotkanie z planu. Miejscowość i numer domu dopisze telefon.");
+        }
+
+        tytulSekcji(p, "Dane do ewidencji", "wpisujesz raz – trafiają na wydruk w Dzienniku Auta");
+        String nr = pr.getString("kil_nr", ""), kier = pr.getString("kil_kier", "");
+        wiersz(p, "Numer rejestracyjny", nr.isEmpty() ? "nie wpisany" : nr, nr.isEmpty() ? INFO : OK, nr.isEmpty() ? "Wpisz" : "Zmień",
+                () -> Okna.tekst(this, "Numer rejestracyjny", "np. LU 12345", nr, android.text.InputType.TYPE_CLASS_TEXT | android.text.InputType.TYPE_TEXT_FLAG_CAP_CHARACTERS,
+                        x -> { pr.edit().putString("kil_nr", x.toUpperCase(PL)).apply(); zbuduj(); }));
+        wiersz(p, "Kierowca", kier.isEmpty() ? "nie wpisany" : kier, kier.isEmpty() ? INFO : OK, kier.isEmpty() ? "Wpisz" : "Zmień",
+                () -> Okna.tekst(this, "Kierowca", "imię i nazwisko", kier, android.text.InputType.TYPE_CLASS_TEXT | android.text.InputType.TYPE_TEXT_FLAG_CAP_WORDS,
+                        x -> { pr.edit().putString("kil_kier", x).apply(); zbuduj(); }));
+        boolean lic = pr.contains("kil_licznik");
+        wiersz(p, "Stan licznika", lic ? String.format(PL, "%,d km", pr.getLong("kil_licznik", 0)) + " – wpisany "
+                        + new SimpleDateFormat("d.MM.yyyy", PL).format(new Date(pr.getLong("kil_licznik_t", 0))) : "przepisz z licznika auta – np. na początku miesiąca",
+                lic ? OK : INFO, lic ? "Zmień" : "Wpisz",
+                () -> Okna.tekst(this, "Stan licznika", "tyle, ile pokazuje licznik auta – w kilometrach", lic ? String.valueOf(pr.getLong("kil_licznik", 0)) : "",
+                        android.text.InputType.TYPE_CLASS_NUMBER, x -> {
+                            try { pr.edit().putLong("kil_licznik", Long.parseLong(x.replaceAll("[^0-9]", ""))).putLong("kil_licznik_t", System.currentTimeMillis()).apply(); }
+                            catch (Throwable e) { toast("Wpisz same cyfry"); }
+                            zbuduj();
+                        }));
+        boolean tlo = android.os.Build.VERSION.SDK_INT < 29 || zgoda(Manifest.permission.ACCESS_BACKGROUND_LOCATION);
+        wiersz(p, "Zapis także pod inną aplikacją", tlo ? "włączony – trasa zapisuje się, gdy na ekranie jest np. nawigacja z Aplikacji"
+                        : "tylko gdy na ekranie jest X5 System", tlo ? OK : UWAGA, tlo ? null : "Zezwól",
+                () -> requestPermissions(new String[] { Manifest.permission.ACCESS_BACKGROUND_LOCATION }, 8));
+
+        tytulSekcji(p, "Serwer X5 (opcjonalnie)", "„gdzie zaparkowałem” na WhatsAppie i raporty – kilometrówka go nie potrzebuje");
         boolean sx = SerwerX5.polaczony(this);
-        tytulSekcji(p, "Kilometrówka i parkowanie", "przez Twój Serwer X5 – auto zapisuje trasy samo");
         String sxOpis = !sx ? "niepołączony – kod dostaniesz na serwerze:  sudo x5 paruj"
                 : "połączony" + (Jazda.ostatniaWysylka > 0 ? ", ostatnio wysłano o " + new SimpleDateFormat("H:mm", PL).format(new Date(Jazda.ostatniaWysylka)) : "")
                 + (Jazda.ostatniBlad.isEmpty() ? "" : " – błąd: " + Jazda.ostatniBlad);
         wiersz(p, "Serwer X5", sxOpis, sx ? (Jazda.ostatniBlad.isEmpty() ? OK : UWAGA) : INFO, sx ? "Połącz ponownie" : "Wpisz kod", () -> Okna.kod(this));
-        if (sx) {
-            wiersz(p, "Kilometrówka na iPhonie", "kod do zeskanowania – otworzy się lista tras", INFO, "Pokaż kod", () -> {
-                String l = SerwerX5.link(this);
-                if (l.isEmpty()) toast("Link do kilometrówki: na serwerze sudo x5 link");
-                else Okna.qr(this, "Kilometrówka", "Zeskanuj aparatem iPhone'a – otworzy się Twoja kilometrówka (zapisz ją na ekranie początkowym).", l);
-            });
-            boolean tlo = android.os.Build.VERSION.SDK_INT < 29 || zgoda(Manifest.permission.ACCESS_BACKGROUND_LOCATION);
-            wiersz(p, "Lokalizacja „zawsze”", tlo ? "włączona – trasy zapisują się też pod nawigacją" : "tylko gdy X5 System jest na ekranie",
-                    tlo ? OK : UWAGA, tlo ? null : "Zezwól", () -> requestPermissions(new String[] { Manifest.permission.ACCESS_BACKGROUND_LOCATION }, 8));
-        }
-        uwaga(p, sx ? "Po zgaszeniu silnika Goniec napisze na WhatsAppie, gdzie stoi auto. Plan dnia z Kalendarza też idzie na serwer – przypomnienia o wyjeździe."
-                : "Bez serwera wszystko inne działa normalnie. Serwer daje: kilometrówkę, „gdzie zaparkowałem” na WhatsAppie i wysyłanie raportów jednym stuknięciem.");
     }
 
     private void panelSystem(LinearLayout p) {
@@ -1908,13 +2034,32 @@ public class Glowna extends Activity {
         catch (Throwable t) { toast("Nie udało się zadzwonić – czy iPhone jest połączony?"); }
     }
 
+    /** Plan z kopii w radiu (po starcie bez internetu). */
+    private void kalendarzZKopii() {
+        if (wpisy != null || adresKalendarza().isEmpty()) return;
+        try {
+            java.io.File f = new java.io.File(getFilesDir(), "kalendarz.json");
+            if (!f.exists()) return;
+            java.io.ByteArrayOutputStream o = new java.io.ByteArrayOutputStream();
+            try (java.io.FileInputStream in = new java.io.FileInputStream(f)) { byte[] b = new byte[8192]; for (int n; (n = in.read(b)) > 0; ) o.write(b, 0, n); }
+            wpisy = Dane.kalendarzZTekstu(o.toString("UTF-8"));
+            Kilometrowka.plan = wpisy;
+        } catch (Throwable ignored) { }
+    }
+
     private void pobierzKalendarz() {
+        kalendarzZKopii();
         String a = adresKalendarza();
         if (a.isEmpty() || pobieraKalendarz) { odswiezKalendarz(); return; }
         pobieraKalendarz = true;
         new Thread(() -> {
             try {
-                List<Dane.Wpis> w = Dane.kalendarz(a);
+                String tekst = Dane.tekst(a);
+                List<Dane.Wpis> w = Dane.kalendarzZTekstu(tekst);
+                // kopia w radiu: plan na Starcie i cel w kilometrówce działają też bez internetu (od 1.11)
+                try (java.io.FileOutputStream o = new java.io.FileOutputStream(new java.io.File(getFilesDir(), "kalendarz.json"))) { o.write(tekst.getBytes("UTF-8")); }
+                catch (Throwable ignored) { }
+                Kilometrowka.plan = w;
                 h.post(() -> { wpisy = w; bladKalendarza = null; kalendarzPobrany = System.currentTimeMillis(); odswiezKalendarz(); Jazda.agenda = agendaDlaSerwera(w); });
             } catch (Throwable t) {
                 final String b = t.getMessage() == null ? t.getClass().getSimpleName() : t.getMessage();
@@ -2283,6 +2428,11 @@ public class Glowna extends Activity {
     boolean naWierzchu() { return naWierzchu; }
 
     // ================================================================== diagnostyka
+    private void zmianaSieci() {
+        StatusIkony.zapiszZmiane(this);
+        if (status != null) status.odswiez();
+    }
+
     void dopiszDiag(String s) {
         String l = Diagnostyka.czas().substring(0, 8) + "  " + s + "\n";
         h.post(() -> {

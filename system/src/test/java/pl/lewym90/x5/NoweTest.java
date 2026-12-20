@@ -152,4 +152,99 @@ public class NoweTest {
         Zagrozenia.ustawDoTestu(new org.json.JSONObject[0], null, null);
         EkranyTest.SKRAJNE[0] = false;
     }
+
+    /** Jazdy służbowe z jednego miesiąca – do zrzutów Ustawień → Kilometrówka. */
+    static void jazdy(android.content.Context c) {
+        List<Kilometrowka.Trasa> w = new java.util.ArrayList<>();
+        java.util.Calendar k = java.util.Calendar.getInstance();
+        k.set(java.util.Calendar.DAY_OF_MONTH, 1); k.set(java.util.Calendar.HOUR_OF_DAY, 8); k.set(java.util.Calendar.MINUTE, 40);
+        String[][] d = {
+                { "Dom", "Dietla 14, Kraków", "Prezentacja mieszkania – Pani Nowak", "14.2" },
+                { "Dietla 14, Kraków", "Wielicka 120, Kraków", "Spotkanie z klientem – działka w Bieżanowie", "6.8" },
+                { "Wielicka 120, Kraków", "Dom", "", "11.5" },
+                { "Dom", "Krakowska 7, Wieliczka", "Podpisanie umowy pośrednictwa", "18.9" },
+                { "Krakowska 7, Wieliczka", "Notariusz – Rynek Główny 9, Kraków", "Akt notarialny – sprzedaż mieszkania przy ul. Długiej (3 pokoje, 64 m²)", "16.3" },
+                { "Rynek Główny 9, Kraków", "Bronowicka 33, Kraków", "Zdjęcia mieszkania", "5.4" },
+                { "Bronowicka 33, Kraków", "Dom", "", "9.7" },
+                { "Dom", "Zabierzów, Kolejowa 2", "Oględziny domu", "21.6" },
+                { "Zabierzów, Kolejowa 2", "Dom", "Powrót z oględzin", "20.8" } };
+        for (int i = 0; i < d.length; i++) {
+            Kilometrowka.Trasa t = new Kilometrowka.Trasa();
+            t.start = k.getTimeInMillis() + (i / 3) * 86_400_000L * 2 + (i % 3) * 3L * 3_600_000L;
+            t.koniec = t.start + 35 * 60_000L;
+            t.sLat = 50.05; t.sLon = 19.94; t.kLat = 50.06; t.kLon = 19.95;
+            t.skad = d[i][0]; t.dokad = d[i][1]; t.cel = d[i][2]; t.km = Double.parseDouble(d[i][3]); t.jak = "przycisk";
+            w.add(t);
+        }
+        Kilometrowka.zapisz(c, w);
+    }
+
+    @Test public void kilometrowka111() throws Exception {
+        EkranyTest.SKRAJNE[0] = true;   // celowo długi cel wyjazdu
+        SkrajneTest.RAPORT.clear();
+        ActivityController<Glowna> c = Robolectric.buildActivity(Glowna.class).create();
+        Glowna a = StyleEkranowTest.przygotuj(c, true);
+        jazdy(a);
+        a.getSharedPreferences("x5", 0).edit().putString("kil_nr", "KR 4X512").putString("kil_kier", "Michał Lewandowski")
+                .putLong("kil_licznik", 287450).putLong("kil_licznik_t", System.currentTimeMillis() - 20 * 86_400_000L).commit();
+        // trwająca jazda służbowa: 12,4 km
+        android.location.Location l = new android.location.Location("gps");
+        l.setLatitude(51.240136); l.setLongitude(22.548792); l.setSpeed(13.4f); l.setAccuracy(5); l.setTime(System.currentTimeMillis());
+        Kilometrowka.pozycja(a, l, 48);
+        Kilometrowka.zacznij(a);
+        Kilometrowka.pozycja(a, l, 48);
+        Kilometrowka.metry(a, 12_400);
+
+        File wf = new File("/tmp/x5-nowe.txt");
+        String[] style = StartNowy.STYLE, tryby = { "ciemny", "jasny" };
+        if (wf.exists()) { String[] ln = new String(java.nio.file.Files.readAllBytes(wf.toPath()), "UTF-8").split("\n"); if (ln.length > 0 && !ln[0].trim().isEmpty()) style = ln[0].trim().split(","); if (ln.length > 1 && !ln[1].trim().isEmpty()) tryby = ln[1].trim().split(","); }
+        for (String tr : tryby) for (String s : style) {
+            a.getSharedPreferences("x5", 0).edit().putString("tryb", tr).putString("styl_startu", s).commit();
+            String pf = "n111-" + s + "-" + tr + "-";
+            // Start z trwającą jazdą (teczka w kolorze akcentu)
+            wywolaj(a, "pokaz", "start");
+            ShadowLooper.idleMainLooper(100, TimeUnit.MILLISECONDS);
+            SkrajneTest.zrob(a, pf + "start", false);
+            // okno końca jazdy
+            Okna.koniecJazdy(a);
+            ShadowLooper.idleMainLooper(100, TimeUnit.MILLISECONDS);
+            SkrajneTest.zrob(a, pf + "koniec", true);
+            // Ustawienia → Kilometrówka z jazdami
+            ustaw(a, "sekcja", "kilometrowka");
+            wywolaj(a, "pokaz", "ustawienia");
+            ShadowLooper.idleMainLooper(100, TimeUnit.MILLISECONDS);
+            SkrajneTest.zrob(a, pf + "kilometrowka", false);
+            if (StyleEkranowTest.przewinUstawienia(a)) SkrajneTest.zrob(a, pf + "kilometrowka-dol", false);
+            // kody QR na telefon
+            java.util.Calendar k = java.util.Calendar.getInstance();
+            int rok = k.get(java.util.Calendar.YEAR), mies = k.get(java.util.Calendar.MONTH) + 1;
+            List<Kilometrowka.Trasa> t = Kilometrowka.miesiac(a, rok, mies);
+            Okna.kodyKilometrowki(a, Glowna.MIESIACE[mies - 1] + " " + rok, Kilometrowka.kody(Kilometrowka.eksport(a, rok, mies)), t.size(), Kilometrowka.suma(t));
+            ShadowLooper.idleMainLooper(100, TimeUnit.MILLISECONDS);
+            SkrajneTest.zrob(a, pf + "kody", true);
+            // wpisywanie celu
+            wywolaj(a, "pokaz", "ustawienia");
+            Okna.tekst(a, "Cel wyjazdu", "pon. 1.12 · Wielicka 120, Kraków  →  Dom", "", android.text.InputType.TYPE_CLASS_TEXT, x -> { });
+            ShadowLooper.idleMainLooper(100, TimeUnit.MILLISECONDS);
+            SkrajneTest.zrob(a, pf + "cel", true);
+            wywolaj(a, "pokaz", "muzyka");
+            ShadowLooper.idleMainLooper(100, TimeUnit.MILLISECONDS);
+            SkrajneTest.zrob(a, pf + "muzyka", false);
+        }
+        // bez internetu – przekreślone Wi-Fi
+        android.net.ConnectivityManager cm = (android.net.ConnectivityManager) a.getSystemService(android.content.Context.CONNECTIVITY_SERVICE);
+        org.robolectric.Shadows.shadowOf(cm).setDefaultNetworkActive(false);
+        org.robolectric.Shadows.shadowOf(cm).setActiveNetworkInfo(null);
+        a.getSharedPreferences("x5", 0).edit().putString("tryb", "ciemny").putString("styl_startu", "ceramika").commit();
+        wywolaj(a, "pokaz", "start");
+        ShadowLooper.idleMainLooper(100, TimeUnit.MILLISECONDS);
+        SkrajneTest.zrob(a, "n111-bez-internetu", false);
+        new File("build/ekrany").mkdirs();
+        try (java.io.FileWriter f = new java.io.FileWriter("build/ekrany/nowe111.txt")) { for (String x : SkrajneTest.RAPORT) f.write(x); }
+        Kilometrowka.zakoncz(a, false);
+        //noinspection ResultOfMethodCallIgnored
+        new File(a.getFilesDir(), "kilometrowka.json").delete();
+        a.getSharedPreferences("x5", 0).edit().putString("styl_startu", "klasyczny").putString("tryb", "auto").remove("kil_nr").remove("kil_kier").remove("kil_licznik").commit();
+        c.pause().stop().destroy();
+    }
 }

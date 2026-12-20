@@ -131,8 +131,11 @@ final class Dane {
         long startMs, koniecMs;
     }
 
-    static List<Wpis> kalendarz(String adres) throws Exception {
-        JSONObject j = new JSONObject(tekst(adres));
+    static List<Wpis> kalendarz(String adres) throws Exception { return kalendarzZTekstu(tekst(adres)); }
+
+    /** Plan z tekstu JSON (z sieci albo z kopii w radiu – od 1.11 plan działa też bez internetu). */
+    static List<Wpis> kalendarzZTekstu(String tekst) throws Exception {
+        JSONObject j = new JSONObject(tekst);
         JSONArray dni = j.getJSONArray("days");
         List<Wpis> w = new ArrayList<>();
         SimpleDateFormat f = new SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.ROOT);

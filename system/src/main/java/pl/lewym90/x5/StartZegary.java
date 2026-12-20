@@ -85,12 +85,13 @@ final class StartZegary extends StartNowy {
         tvZeg = t("", 92, TXT, b3);
         tvZeg.setLetterSpacing(0.01f);
         Ui.w(e, tvZeg, 38, 20, 260, 96);
+        g.status.przy(tvZeg, false, true);
         tvData = t("", 19, SUB, b4);
         Ui.w(e, tvData, 41, 118, 300, 24);
         tvTemp = t("", 34, TXT, b4);
-        Ui.w(e, tvTemp, 280, 62, 200, 40);
+        Ui.w(e, tvTemp, 330, 62, 200, 40);
         tvPog = Ui.auto(t("", 17, SUB, b4), 14);
-        Ui.w(e, tvPog, 281, 106, 470, 22);
+        Ui.w(e, tvPog, 331, 106, 440, 22);
 
         predk = new Tarcza(g, b5, jasny);
         Ui.w(e, predk, 40, 150, 352, 352);

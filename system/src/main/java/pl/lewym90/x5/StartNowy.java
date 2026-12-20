@@ -497,6 +497,8 @@ abstract class StartNowy {
             prawa = Ui.pion(g, 14);
             Ui.w(e, prawa, W - 28 - 330, 24, 330, Ui.WRAP);
             czasRog = budujCzasRog(); prawa.addView(czasRog, Ui.lp(330, Ui.WRAP));
+            // ikonki przy zegarze: bez prowadzenia obok dużej godziny, z prowadzeniem przed godziną w rogu
+            g.status.przy(tvZeg, false, false).przy(rTemp, true, false).przy(rZeg, true, false);
             prawa.addView(budujMuzyke(), Ui.lp(330, Ui.WRAP));
             dokadP = budujDokad(); prawa.addView(dokadP, Ui.lp(330, Ui.WRAP));
 
@@ -880,6 +882,7 @@ abstract class StartNowy {
             tvZeg.setFontFeatureSettings("lnum");
             tvZeg.setLetterSpacing(-0.01f);
             Ui.w(e, tvZeg, 42, 18, 600, 176);
+            g.status.przy(tvZeg, false, false);
             LinearLayout dz = Ui.poziom(g, 22);
             dz.setGravity(Gravity.CENTER_VERTICAL);
             tvData = t("", 22, SUB, Ui.J400);

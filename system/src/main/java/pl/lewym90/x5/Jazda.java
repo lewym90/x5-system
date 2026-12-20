@@ -32,8 +32,9 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Jazda w tle (od 1.10): przez cały czas, gdy radio jest włączone, liczy kilometry z GPS i co kilkanaście sekund zapisuje punkt.
- * Punkty czekają w pliku (bez internetu też) i trafiają na Serwer X5 – tam powstają trasy do kilometrówki i powiadomienie
+ * Jazda w tle (od 1.10): przez cały czas, gdy radio jest włączone, liczy kilometry z GPS. Od 1.11 prowadzi kilometrówkę jazd
+ * służbowych w radiu (Kilometrowka) i co 10 s „bije serce” – przerwa znaczy, że auto było zgaszone.
+ * Z Serwerem X5 co kilkanaście sekund zapisuje też punkt: punkty czekają w pliku (bez internetu też) i trafiają na Serwer X5 – tam powstają trasy do kilometrówki i powiadomienie
  * „X5 zaparkowane” przez Gońca. Ta sama usługa odbiera SMS-y z iPhone'a (Bluetooth MAP) i pilnuje fotoradarów.
  */
 public class Jazda extends Service implements LocationListener {
@@ -68,7 +69,8 @@ public class Jazda extends Service implements LocationListener {
     private final Object zamek = new Object();   // plik punktów: dopisywanie (GPS) i obcinanie po wysyłce
 
     static void start(Context c) {
-        if (!SerwerX5.polaczony(c) && !Fotoradary.wlaczone(c) && c.checkSelfPermission(Manifest.permission.RECEIVE_SMS) != PackageManager.PERMISSION_GRANTED) return;
+        if (!SerwerX5.polaczony(c) && !Fotoradary.wlaczone(c) && !Kilometrowka.trwa(c)
+                && c.checkSelfPermission(Manifest.permission.RECEIVE_SMS) != PackageManager.PERMISSION_GRANTED) return;
         try {
             Intent i = new Intent(c, Jazda.class);
             if (Build.VERSION.SDK_INT >= 26) c.startForegroundService(i); else c.startService(i);
@@ -91,7 +93,17 @@ public class Jazda extends Service implements LocationListener {
             else registerReceiver(sms, new IntentFilter(SMS_AKCJA));
         } catch (Throwable ignored) { }
         h.postDelayed(wysylka, 5000);
+        // kilometrówka: przerwa od ostatniego bicia = auto było zgaszone → jazda się kończy
+        Kilometrowka.bicie(this);
+        h.postDelayed(bicie, 10_000);
+        wylaczenie = new BroadcastReceiver() { @Override public void onReceive(Context c, Intent i) { Kilometrowka.zakoncz(c, true); } };
+        try { registerReceiver(wylaczenie, new IntentFilter(Intent.ACTION_SHUTDOWN)); } catch (Throwable ignored) { }
     }
+
+    private BroadcastReceiver wylaczenie;
+    private final Runnable bicie = new Runnable() {
+        @Override public void run() { Kilometrowka.bicie(Jazda.this); h.postDelayed(this, 10_000); }
+    };
 
     @Override public int onStartCommand(Intent i, int f, int id) { gps(); return START_STICKY; }
 
@@ -108,6 +120,7 @@ public class Jazda extends Service implements LocationListener {
         h.removeCallbacksAndMessages(null);
         try { if (lm != null) lm.removeUpdates(this); } catch (Throwable ignored) { }
         try { unregisterReceiver(sms); } catch (Throwable ignored) { }
+        try { if (wylaczenie != null) unregisterReceiver(wylaczenie); } catch (Throwable ignored) { }
         super.onDestroy();
     }
 
@@ -141,9 +154,10 @@ public class Jazda extends Service implements LocationListener {
                 float d = ostatnia.distanceTo(l);
                 float dt = Math.max(0.001f, (l.getTime() - ostatnia.getTime()) / 1000f);
                 // stojąc GPS „pływa” o kilka metrów – liczymy tylko w ruchu i bez skoków (> 250 km/h)
-                if (d / dt < 70 && (v >= 3 || d > 25)) kmLicznik += d / 1000.0;
+                if (d / dt < 70 && (v >= 3 || d > 25)) { kmLicznik += d / 1000.0; Kilometrowka.metry(this, d); }
             }
             ostatnia = l;
+            Kilometrowka.pozycja(this, l, v);
         }
         if (v >= 3) {
             stoiOd = 0;
@@ -169,6 +183,8 @@ public class Jazda extends Service implements LocationListener {
 
     private void punkt(Location l, float v, long teraz) {
         ostatniPunkt = teraz;
+        // bez Serwera X5 punktów nikt nie odbierze – wcześniej plik rósł bez końca
+        if (!SerwerX5.polaczony(this)) { Motyw.prefs(this).edit().putLong("j_km", Double.doubleToLongBits(kmLicznik)).apply(); return; }
         try {
             JSONObject j = new JSONObject().put("t", teraz).put("lat", l.getLatitude()).put("lon", l.getLongitude())
                     .put("v", Math.round(v * 10) / 10.0).put("kurs", Math.round(kurs)).put("km", Math.round(kmLicznik * 1000) / 1000.0)

@@ -166,6 +166,20 @@ final class Diagnostyka {
                 try { String v = am.getParameters(k); if (v != null && !v.isEmpty()) s.append("parametr ").append(k).append(": ").append(v).append('\n'); } catch (Throwable ignored) { }
         } catch (Throwable t) { s.append("błąd: ").append(t).append('\n'); }
 
+        log.dopisz("Wi-Fi i internet…");
+        s.append("\n=== WI-FI I INTERNET (od 1.11) ===\n");
+        try {
+            android.net.wifi.WifiManager wm = (android.net.wifi.WifiManager) c.getApplicationContext().getSystemService(Context.WIFI_SERVICE);
+            s.append("Wi-Fi włączone: ").append(wm.isWifiEnabled()).append('\n');
+            @SuppressWarnings("deprecation") android.net.wifi.WifiInfo wi = wm.getConnectionInfo();
+            if (wi != null) s.append("połączone z: ").append(wi.getSSID()).append(", sygnał ").append(wi.getRssi()).append(" dBm, ").append(wi.getFrequency()).append(" MHz\n");
+            int net = StatusIkony.internet(c);
+            s.append("internet: ").append(net == 2 ? "jest" : net == 1 ? "sieć bez internetu" : "brak").append('\n');
+            s.append("okienko Wi-Fi (Settings.Panel): ").append(android.os.Build.VERSION.SDK_INT >= 29
+                    && c.getPackageManager().resolveActivity(new android.content.Intent(android.provider.Settings.Panel.ACTION_WIFI), 0) != null ? "jest" : "brak – otwieram pełne ustawienia").append('\n');
+            s.append(StatusIkony.HISTORIA);
+        } catch (Throwable t) { s.append("błąd: ").append(t).append('\n'); }
+
         log.dopisz("Bluetooth dla przejściówki OBD…");
         s.append(ObdBt.raport(c));
 
