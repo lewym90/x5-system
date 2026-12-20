@@ -147,28 +147,37 @@ public class EkranyTest {
         ShadowLooper.idleMainLooper();
         zapisz(a, "test-00-start");
         Object t = a.getClass().getDeclaredField("test").get(a);
-        String[] nazwy = { "start", "zgody", "auto", "kierownica", "fm", "dab", "bt", "nawigacja", "can", "koniec" };
+        String[] nazwy = { "start", "zgody", "auto", "kalendarz", "zrodla", "telefon", "nawigacja", "wyglad", "koniec", "kierownica" };
+        for (String pk : new String[] { "com.imotor.btmusic", "com.imotor.fmam", "com.ex.dabplayer.pad", "com.spotify.music" }) {
+            android.content.pm.PackageInfo pz = new android.content.pm.PackageInfo(); pz.packageName = pk;
+            pz.applicationInfo = new android.content.pm.ApplicationInfo(); pz.applicationInfo.packageName = pk;
+            org.robolectric.Shadows.shadowOf(a.getPackageManager()).installPackage(pz);
+        }
         for (int k = 1; k <= 9; k++) {
             if (k == 2) continue;   // testy automatyczne – niżej osobno
             ustaw(t, "krok", k); ustaw(t, "etap", 0);
-            if (k == 9) { wywolaj(a, "zlozRaport", "test"); }
+            if (k == 8) { wywolaj(a, "zlozRaport", "test"); }
             wywolaj(a, "zbuduj"); ShadowLooper.idleMainLooper();
             zapisz(a, String.format("test-%02d-%s", k, nazwy[k]));
-            if (k == 4) {
-                ustaw(t, "etap", 1); ustaw(t, "czekamDo", System.currentTimeMillis() + 4000L);
+            if (k == 4) {   // źródła po próbach: jedno gra, jedno się nie udało, jedno w toku
+                java.lang.reflect.Field fw = Zrodla.class.getDeclaredField("wyniki"); fw.setAccessible(true);
+                @SuppressWarnings("unchecked") java.util.Map<String, String> wz = (java.util.Map<String, String>) fw.get(a.zrodla);
+                wz.put(Odtwarzacz.P_BT, "gra – bez aplikacji producenta, sposób 2 (usługa muzyczna)");
+                wz.put(Odtwarzacz.P_FM, "gra – przez aplikację producenta (zapas)");
+                wz.put(Odtwarzacz.P_DAB, "nie udało się – nie gra nawet po otwarciu aplikacji producenta");
+                wz.put(Odtwarzacz.P_SPOTIFY, "włączam…");
                 wywolaj(a, "zbuduj"); ShadowLooper.idleMainLooper();
-                zapisz(a, "test-04-fm-czekaj");
-                ustaw(t, "czekamDo", 0L);
+                zapisz(a, "test-04-zrodla-po");
             }
-            if (k >= 4 && k <= 7) {
-                if (k == 7) { Sluchacz.nawigacja = Sluchacz.rozbierz("300 m • Skręć w prawo", "ul. Lipowa 1,2 km\n12 km • 15 min • 14:32", "", "net.osmand"); }
+            if (k == 6) {
+                Sluchacz.nawigacja = Sluchacz.rozbierz("300 m • Skręć w prawo", "ul. Lipowa 1,2 km\n12 km • 15 min • 14:32", "", "net.osmand");
                 ustaw(t, "etap", 2);
                 wywolaj(a, "zbuduj"); ShadowLooper.idleMainLooper();
                 zapisz(a, String.format("test-%02d-%s-po", k, nazwy[k]));
             }
         }
         // kierownica: dwa przyciski naciśnięte, trzeci w toku
-        ustaw(t, "krok", 3);
+        ustaw(t, "krok", 9);
         a.dispatchKeyEvent(new android.view.KeyEvent(1000, 1000, android.view.KeyEvent.ACTION_DOWN, 5, 0));
         a.dispatchKeyEvent(new android.view.KeyEvent(1000, 1001, android.view.KeyEvent.ACTION_UP, 5, 0));
         a.dispatchKeyEvent(new android.view.KeyEvent(2000, 2000, android.view.KeyEvent.ACTION_DOWN, 292, 0));

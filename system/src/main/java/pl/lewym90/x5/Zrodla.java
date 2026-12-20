@@ -36,6 +36,13 @@ final class Zrodla {
     private final Glowna g;
     private MediaBrowser przegladarka;
     private String wlaczane = "";
+    /** Ostatni wynik dla pakietu (do testu w aucie i raportu): „włączam…”, „gra – …”, „nie udało się – …”. */
+    private final java.util.Map<String, String> wyniki = new java.util.HashMap<>();
+
+    String wynik(String pkg) { String w = wyniki.get(pkg); return w == null ? "" : w; }
+
+    /** Podpis stanu – test w aucie odświeża ekran, gdy się zmieni. */
+    String stan() { return wlaczane + wyniki.toString(); }
     private int proba = 0;
 
     Zrodla(Glowna g) { this.g = g; }
@@ -53,6 +60,7 @@ final class Zrodla {
         }
         final int nr = ++proba;
         wlaczane = z[1];
+        wyniki.put(z[1], "włączam…");
         g.odswiezMuzykeTeraz();
         int start = Math.max(1, Math.min(3, Motyw.prefs(g).getInt("zr_" + z[1], 1)));
         g.dopiszDiag("ŹRÓDŁO: włączam " + z[0] + " (zaczynam od sposobu " + start + ": " + SPOSOBY[start] + ")");
@@ -80,10 +88,10 @@ final class Zrodla {
                 int nast = nastepny(k, pierwszy);
                 if (nast <= 3) { krok(z, nr, nast, pierwszy); return; }
                 // 4. dawny sposób
-                if (!Motyw.prefs(g).getBoolean("zr_aplikacja", true)) { koniec("nie udało się włączyć: " + z[0]); g.toast("Nie udało się włączyć: " + z[0]); return; }
+                if (!Motyw.prefs(g).getBoolean("zr_aplikacja", true)) { koniec("żaden sposób nie zadziałał (otwieranie aplikacji producenta wyłączone)"); g.toast("Nie udało się włączyć: " + z[0]); return; }
                 g.dopiszDiag("ŹRÓDŁO: " + z[0] + " – otwieram aplikację producenta (sposób 4)");
                 if (!g.uruchomCicho(z[2])) { koniec("brak aplikacji"); g.toast("Brak aplikacji: " + z[0]); return; }
-                g.h.postDelayed(() -> { g.wrocZAplikacji(z[2]); if (g.odt.graPakiet(z[1])) gotowe(z, 4); else koniec("po otwarciu aplikacji nie gra"); }, 3000);
+                g.h.postDelayed(() -> { g.wrocZAplikacji(z[2]); if (g.odt.graPakiet(z[1])) gotowe(z, 4); else koniec("nie gra nawet po otwarciu aplikacji producenta"); }, 3000);
             }
         }, zrobione ? 600 : 0);
     }
@@ -99,13 +107,14 @@ final class Zrodla {
     private void gotowe(String[] z, int k) {
         g.dopiszDiag("ŹRÓDŁO: " + z[0] + " gra – zadziałał sposób " + k + " (" + SPOSOBY[k] + ")");
         if (k <= 3) Motyw.prefs(g).edit().putInt("zr_" + z[1], k).apply();
+        wyniki.put(z[1], "gra – " + (k == 4 ? "przez aplikację producenta (zapas)" : "bez aplikacji producenta, sposób " + k + " (" + SPOSOBY[k] + ")"));
         g.odt.pauzaPozaPakietem(z[1]);
         rozlacz(8000);
         koniec(null);
     }
 
     private void koniec(String blad) {
-        if (blad != null) g.dopiszDiag("ŹRÓDŁO: " + blad);
+        if (blad != null) { g.dopiszDiag("ŹRÓDŁO: " + blad); if (!wlaczane.isEmpty()) wyniki.put(wlaczane, "nie udało się – " + blad); }
         wlaczane = "";
         g.odswiezMuzykeTeraz();
     }

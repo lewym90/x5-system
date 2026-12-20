@@ -1,8 +1,8 @@
 # X5 System
 
-## ⬇️ [POBIERZ X5 SYSTEM 1.8 (stuknij tutaj)](https://github.com/lewym90/x5-system/raw/main/pobierz/x5-system.apk)
+## ⬇️ [POBIERZ X5 SYSTEM 1.8.1 (stuknij tutaj)](https://github.com/lewym90/x5-system/raw/main/pobierz/x5-system.apk)
 
-**Aktualna wersja: 1.8** (20.12.2026). Numer wersji widać w X5 System: Ustawienia → System.
+**Aktualna wersja: 1.8.1** (20.12.2026). Numer wersji widać w X5 System: Ustawienia → System.
 
 **Mapa Polski bez internetu:** [wydanie „mapa-polska”](https://github.com/lewym90/x5-system/releases/tag/mapa-polska) – pobierasz ją w X5 System: Ustawienia → Nawigacja → Mapa bez internetu → Pobierz (ok. 0,9 GB, najlepiej przez Wi-Fi). GitHub odświeża ją co miesiąc.
 
@@ -25,6 +25,8 @@ Działa jak zwykła aplikacja (nie zastępuje ekranu fabrycznego). Radio, telefo
 **Wersja 1.4.3:** mapa Polski bez internetu na kafelku mapy na Starcie – pozycja i okolica widać bez zasięgu (ulice z nazwami, budynki, lasy, woda, tory). Poza Polską mapa dalej z internetu.
 
 **Wersja 1.5:** głos nawigacji już nie wyłącza radia ani muzyki z iPhone'a – na czas komunikatu muzyka się ścisza, a jeśli mimo to stanie, X5 System sam włącza ją z powrotem (Ustawienia → Nawigacja → „Głos nawigacji a muzyka”: ściszaj / zatrzymaj i wznów / mów na muzykę, przycisk „Posłuchaj”). Nawigacja płynniejsza: na radiu jakość „Radio” (ok. 5 razy więcej klatek w pomiarze). Mapa na Starcie obraca się w kierunku jazdy – droga przed autem zawsze u góry, płynny obrót i przesuw, nazwy ulic zawsze czytelne; kompas usunięty. Ustawienia przewijają się palcem.
+
+**Wersja 1.8.1:** nowy Test w aucie (Ustawienia → Diagnostyka → „Rozpocznij test”) – jeden przejazd, około 10 minut: zgody (z dzwonieniem), sprawdzanie radia, Kalendarz (podłączenie kodem QR, ekran sam pokazuje, gdy plan przyjdzie), źródła muzyki bez aplikacji producenta (przy każdym „Włącz” i „Słychać / Cisza”, X5 pokazuje, który sposób zadziałał), Telefon (ile kontaktów i połączeń widzi, próbne połączenie), moja nawigacja (z pytaniem o pasy ruchu) i trzy pytania o wygląd. Przyciski kierownicy sprawdzasz osobno w Ustawieniach → Kierownica.
 
 **Wersja 1.8:** cała aplikacja idzie za wyglądem wybranym w Ustawieniach → Wygląd: Muzyka, Telefon, Aplikacje, Ustawienia i okna mają tło, karty, przyciski, czcionki i dok tego wyglądu (Mapa w tle – mapa za szkłem; Zegary X5 – chrom, klawisze z pomarańczowym podświetleniem, okładka w tarczy; Nastrój – barwy okładki w tle; Szyba – droga za szybą), jasne i ciemne. Nowy ekran Telefon (kafelek „Telefon” w doku): ostatnie połączenia, kontakty z iPhone'a z częstymi na górze, szukanie i alfabet, klawiatura; po stuknięciu kontaktu 2 s na „Anuluj”, potem dzwoni przez iPhone'a. Pasy ruchu przy manewrze na Starcie we wszystkich wyglądach (z mojej nawigacji 0.39.0). Źródła muzyki (iPhone, Radio FM, DAB+, Spotify) włączają się bez otwierania aplikacji producenta – X5 próbuje po kolei: odtwarzacz, usługę muzyczną, przycisk „graj”, a dopiero na końcu otwiera aplikację producenta na chwilę (można wyłączyć w Ustawieniach → System); to, co zadziałało, zapamiętuje i zapisuje w raporcie. Ustawienia → Samochód pokazuje tylko ekrany auta, które są w radiu.
 
