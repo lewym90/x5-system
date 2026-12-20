@@ -94,7 +94,7 @@ public class StyleEkranowTest {
         ActivityController<Glowna> c = Robolectric.buildActivity(Glowna.class).create();
         Glowna a = przygotuj(c, true);
         // /tmp/x5-ekrany.txt (opcjonalnie, do szybkich prób): 1. linia – wyglądy, 2. – ekrany, 3. – motywy (po przecinku)
-        String[] wybor = { "klasyczny,mapa,zegary,nastroj,szyba", "muzyka,telefon,aplikacje,ustawienia-wyglad,ustawienia-nawigacja,ustawienia-samochod,ustawienia-system", "ciemny,jasny" };
+        String[] wybor = { "klasyczny,mapa,zegary,nastroj,szyba,ceramika", "muzyka,telefon,aplikacje,ustawienia-wyglad,ustawienia-nawigacja,ustawienia-samochod,ustawienia-system", "ciemny,jasny" };
         File wf = new File("/tmp/x5-ekrany.txt");
         if (wf.exists()) { String[] l = new String(java.nio.file.Files.readAllBytes(wf.toPath()), "UTF-8").split("\n"); for (int i = 0; i < Math.min(3, l.length); i++) if (!l[i].trim().isEmpty()) wybor[i] = l[i].trim(); }
         String[] style = wybor[0].split(","), ekrany = wybor[1].split(",");
@@ -109,7 +109,7 @@ public class StyleEkranowTest {
             }
         }
         // okna Telefonu: „Dzwonię do…” (odliczanie) i wybór numeru
-        if (wybor[1].contains("telefon")) for (String s : new String[] { "zegary", "nastroj", "szyba" }) {
+        if (wybor[1].contains("telefon")) for (String s : new String[] { "zegary", "nastroj", "szyba", "ceramika" }) {
             a.getSharedPreferences("x5", 0).edit().putString("tryb", s.equals("nastroj") ? "jasny" : "ciemny").putString("styl_startu", s).commit();
             wywolaj(a, "pokaz", "telefon");
             a.telefon.dzwon("Kasia", "+48 608 666 777", "komórka");

@@ -33,12 +33,13 @@ final class Ui {
         ZEGAR = Typeface.createFromAsset(c.getAssets(), "fonty/cormorant500.ttf");
     }
 
-    /** Czcionki całej aplikacji wg wyglądu: „Zegary X5” – Barlow Semi Condensed, „Szyba” – Encode Sans Expanded, reszta – Jost. */
+    /** Czcionki całej aplikacji wg wyglądu: „Zegary X5” – Barlow Semi Condensed, „Szyba” – Encode Sans Expanded, „Ceramika” – Inter, reszta – Jost. */
     static void czcionkiStylu(Context c, String styl) {
         czcionki(c);
         switch (styl) {
             case StartNowy.ZEGARY: J300 = font(c, "barlow300"); J400 = font(c, "barlow400"); J500 = font(c, "barlow500"); J600 = font(c, "barlow600"); break;
             case StartNowy.SZYBA: J300 = font(c, "enc200"); J400 = font(c, "enc400"); J500 = font(c, "enc600"); J600 = font(c, "enc600"); break;
+            case StartNowy.CERAMIKA: J300 = font(c, "inter500"); J400 = font(c, "inter400"); J500 = font(c, "inter600"); J600 = font(c, "inter700"); break;
             default: J300 = JOST300; J400 = JOST400; J500 = JOST500; J600 = JOST600;
         }
     }
@@ -102,6 +103,7 @@ final class Ui {
             }
             case StartNowy.NASTROJ: return gradient(m.karta1, m.karta2, 30, m.ramka, 1);
             case StartNowy.SZYBA: return gradient(m.karta1, m.karta2, 24, m.ramka, 1);
+            case StartNowy.CERAMIKA: return Ceramika.karta(m.ciemny);
             default: return gradient(m.karta1, m.karta2, 18, m.ciemny ? m.akcentA(0x42) : 0x14000000, 1);
         }
     }
@@ -118,6 +120,7 @@ final class Ui {
             case StartNowy.MAPA: return pelne(m.kafel1, 18, m.ramka, 1);
             case StartNowy.NASTROJ: return pelne(m.kafel1, 26, m.ramka, 1);
             case StartNowy.SZYBA: return pelne(m.kafel1, 18, m.ramka, 1);
+            case StartNowy.CERAMIKA: return Ceramika.kafel(m.ciemny);
             default: return gradient(m.kafel1, m.kafel2, 16, m.ramka, 1);
         }
     }
@@ -139,6 +142,7 @@ final class Ui {
             }
             case StartNowy.NASTROJ: return pelne(m.txt, 26, 0, 0);
             case StartNowy.SZYBA: return pelne(m.txt, 18, 0, 0);
+            case StartNowy.CERAMIKA: return Ceramika.akcent(m.ciemny);
             default: return gradient(m.akcentTint1, m.akcentTint2, 16, m.akcentA(0xA6), 1);
         }
     }

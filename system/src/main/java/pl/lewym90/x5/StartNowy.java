@@ -28,14 +28,14 @@ import java.util.Locale;
 
 /**
  * Nowe wyglądy Startu (od 1.6), do wyboru w Ustawieniach → Wygląd:
- *   „Mapa w tle” (A), „Zegary X5” (B, StartZegary), „Nastrój” (C), „Szyba” (D, StartSzyba). „Obecny” buduje Glowna jak dotąd.
+ *   „Mapa w tle” (A), „Zegary X5” (B, StartZegary), „Nastrój” (C), „Szyba” (D, StartSzyba), „Ceramika” (od 1.9, StartCeramika). „Obecny” buduje Glowna jak dotąd.
  * Każdy wygląd sam przechodzi z widoku bez prowadzenia na widok z manewrem, gdy nawigacja zaczyna prowadzić, i z powrotem.
  * Dane (pogoda, Kalendarz, muzyka, GPS, nawigacja) bierze z Glowna; Glowna woła odswiez(…) przy każdej zmianie.
  */
 abstract class StartNowy {
-    static final String KLASYCZNY = "klasyczny", MAPA = "mapa", ZEGARY = "zegary", NASTROJ = "nastroj", SZYBA = "szyba";
-    static final String[] STYLE = { KLASYCZNY, MAPA, ZEGARY, NASTROJ, SZYBA };
-    static final String[] NAZWY = { "Obecny", "Mapa w tle", "Zegary X5", "Nastrój", "Szyba" };
+    static final String KLASYCZNY = "klasyczny", MAPA = "mapa", ZEGARY = "zegary", NASTROJ = "nastroj", SZYBA = "szyba", CERAMIKA = "ceramika";
+    static final String[] STYLE = { KLASYCZNY, MAPA, ZEGARY, NASTROJ, SZYBA, CERAMIKA };
+    static final String[] NAZWY = { "Obecny", "Mapa w tle", "Zegary X5", "Nastrój", "Szyba", "Ceramika" };
     static final int ZEGAR = 1, POGODA = 2, KAL = 4, MUZ = 8, POSTEP = 16, NAWI = 32, POZ = 64, WSZYSTKO = 127;
     static final int W = 1280, H = 720;
     static final Locale PL = new Locale("pl", "PL");
@@ -51,6 +51,7 @@ abstract class StartNowy {
             case ZEGARY: return new StartZegary(g);
             case NASTROJ: return new Nastroj(g);
             case SZYBA: return new StartSzyba(g);
+            case CERAMIKA: return new StartCeramika(g);
             default: return new MapaWTle(g);
         }
     }

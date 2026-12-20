@@ -25,7 +25,7 @@ import java.util.Locale;
 /**
  * Karta Kalendarza (od 1.7): otwiera ją kafelek „Kalendarz” w doku albo stuknięcie wpisu na Starcie.
  * Po lewej najbliższy wpis (duża godzina, odliczanie, „Prowadź”), po prawej to, co potem, dzień po dniu.
- * Wygląd idzie za wybranym wyglądem Startu (Obecny, Mapa w tle, Zegary X5, Nastrój, Szyba) i za motywem.
+ * Wygląd idzie za wybranym wyglądem Startu (Obecny, Mapa w tle, Zegary X5, Nastrój, Szyba, Ceramika) i za motywem.
  * Dok pod kartą zostaje – „Kalendarz” w doku, ✕ albo stuknięcie obok karty ją zamyka.
  */
 final class KartaKalendarza {
@@ -94,6 +94,12 @@ final class KartaKalendarza {
                 fR = Ui.font(g, "enc400"); fM = Ui.font(g, "enc600"); fGodz = Ui.font(g, "enc200"); godzPx = 92;
                 tloBohatera = false;
                 break;
+            case StartNowy.CERAMIKA:
+                x = 16; y = 18; w = 1248; h = 548; dol = 584;
+                zaslona = jasny ? 0x8CEEEAE6 : 0xA61B1917;
+                TXT = m.txt; SUB = m.sub; DIM = m.dim; AKC = KIEDY = m.akcent; DZIEN = m.sub; LINIA = m.ramka;
+                fR = Ui.J400; fM = Ui.J500; fGodz = Ui.J300; godzPx = 92;
+                break;
             default:   // Obecny
                 x = 20; y = 20; w = 1240; h = 572; dol = 600;
                 zaslona = m.ciemny ? 0xC7000000 : 0x8CD9DDE3;
@@ -115,7 +121,7 @@ final class KartaKalendarza {
         FrameLayout karta = new FrameLayout(g);
         karta.setBackground(tloKarty());
         karta.setClickable(true);   // stuknięcie w kartę jej nie zamyka
-        if (jasny && !styl.equals(StartNowy.ZEGARY)) karta.setElevation(18);
+        if (jasny && !styl.equals(StartNowy.ZEGARY) && !styl.equals(StartNowy.CERAMIKA)) karta.setElevation(18);   // Ceramika rysuje własny cień
         if (styl.equals(StartNowy.ZEGARY)) karta.setElevation(18);
         tresc = Ui.pion(g, 0);
         int px = styl.equals(StartNowy.ZEGARY) ? 34 : 32;
@@ -124,6 +130,7 @@ final class KartaKalendarza {
         Ui.w(warstwa, karta, x, y, w, h);
         Ui.w(e, warstwa, 0, 0, StartNowy.W, dol);
         buduj();
+        if (styl.equals(StartNowy.CERAMIKA)) Ceramika.bezPrzycinania(warstwa);
         // wejście: krótko, w odpowiedzi na stuknięcie
         zas.setAlpha(0f); zas.animate().alpha(1f).setDuration(180).start();
         karta.setAlpha(0f); karta.setTranslationY(16); karta.animate().alpha(1f).translationY(0).setDuration(200).start();
@@ -137,7 +144,7 @@ final class KartaKalendarza {
         g.kartaZamknieta(this);
     }
 
-    void odswiez() { if (tresc != null) buduj(); }
+    void odswiez() { if (tresc != null) { buduj(); if (styl.equals(StartNowy.CERAMIKA)) Ceramika.bezPrzycinania(warstwa); } }
 
     // ================================================================== treść
     private void buduj() {
@@ -357,6 +364,7 @@ final class KartaKalendarza {
                 d.setStroke(1, (jasny ? 0x2E000000 : 0x40000000) | LIN);
                 return d;
             }
+            case StartNowy.CERAMIKA: return Ceramika.karta(!jasny, 30);
             default:
                 return Ui.gradient(m.karta1, m.karta2, 22, m.ciemny ? m.akcentA(0x42) : 0x14000000, 1);
         }
@@ -366,6 +374,7 @@ final class KartaKalendarza {
         switch (styl) {
             case StartNowy.MAPA: return Ui.pelne((akcent & 0xFFFFFF) | (jasny ? 0x14000000 : 0x1A000000), 24, (akcent & 0xFFFFFF) | 0x33000000, 1);
             case StartNowy.NASTROJ: return Ui.pelne(jasny ? 0x0D15121E : 0x14FFFFFF, 28, 0, 0);
+            case StartNowy.CERAMIKA: return new LayerDrawable(new Drawable[] { Ui.pelne(jasny ? 0x0D5C442E : 0x1F000000, 22, 0, 0), Ceramika.wglebienie(!jasny, 22) });
             default: return Ui.gradient(m.akcentTint1, m.akcentTint2, 18, m.akcentA(0x59), 1);
         }
     }
@@ -408,6 +417,10 @@ final class KartaKalendarza {
                 b.setBackground(Ui.pelne(LOD, 32, 0, 0));
                 kol = ik = jasny ? 0xFFFFFFFF : 0xFF03050B;
                 break;
+            case StartNowy.CERAMIKA:
+                b.setBackground(Ceramika.akcent(!jasny, 20));
+                kol = ik = 0xFFFFFFFF;
+                break;
             default:
                 b.setBackground(Ui.kafelAkcent(m));
                 kol = ik = m.ciemny ? 0xFFF6EEE6 : m.txt;
@@ -442,6 +455,10 @@ final class KartaKalendarza {
             case StartNowy.SZYBA:
                 b.setBackground(StartNowy.owal(jasny ? 0x80FFFFFF : 0x0FD6F4FF, 0x66000000 | LIN, 1));
                 ik = nawi ? AKC : LOD;
+                break;
+            case StartNowy.CERAMIKA:
+                b.setBackground(Ceramika.owal(!jasny));
+                ik = nawi ? AKC : TXT;
                 break;
             default:
                 b.setBackground(Ui.kafel(m));

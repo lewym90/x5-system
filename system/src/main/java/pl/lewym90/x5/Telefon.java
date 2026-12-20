@@ -589,6 +589,7 @@ final class Telefon {
         FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(640, Ui.WRAP, Gravity.CENTER);
         nakladka.addView(k, lp);
         Ui.w(e, nakladka, 0, 0, Styl.W, Styl.H);
+        if (g.m.styl.equals(StartNowy.CERAMIKA)) Ceramika.bezPrzycinania(nakladka);
         if (po != null) {
             final View pk = pasek;
             pk.animate().scaleX(1f).setDuration(2000).setInterpolator(new android.view.animation.LinearInterpolator()).start();

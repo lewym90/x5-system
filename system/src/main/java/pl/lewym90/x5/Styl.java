@@ -38,6 +38,7 @@ final class Styl {
             case StartNowy.NASTROJ: dokGora = H - 26 - 66; break;
             case StartNowy.SZYBA: dokGora = H - 88; break;
             case StartNowy.MAPA: dokGora = H - 22 - 88; break;
+            case StartNowy.CERAMIKA: dokGora = 584; break;
             default: dokGora = 610;
         }
     }
@@ -79,6 +80,9 @@ final class Styl {
                 odswiezTlo();
                 break;
             }
+            case StartNowy.CERAMIKA:
+                Ui.w(e, new Ceramika.TloEkranu(g, !jasny, false), 0, 0, W, H);   // wcięcie tylko na Starcie – tu w nagłówku są tytuł i przyciski
+                break;
             case StartNowy.SZYBA: {
                 Ui.w(e, new StartSzyba.Droga(g, g.nocTeraz(), jasny), 0, 0, W, H);
                 View c = new View(g);
@@ -120,8 +124,10 @@ final class Styl {
             ch.setBackground(new GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT, new int[] { 0x00FFFFFF, jasny ? 0x66000000 : 0x59FFFFFF, 0x00FFFFFF }));
             Ui.w(e, ch, 0, 86, W, 1);
         }
-        Typeface fz = s.equals(StartNowy.NASTROJ) ? Ui.ZEGAR : Ui.J300;
-        TextView z = Ui.tekst(g, "", s.equals(StartNowy.NASTROJ) ? 58 : 50, m.txt, fz);
+        boolean cer = s.equals(StartNowy.CERAMIKA);
+        Typeface fz = s.equals(StartNowy.NASTROJ) ? Ui.ZEGAR : cer ? Ui.J600 : Ui.J300;
+        TextView z = Ui.tekst(g, "", s.equals(StartNowy.NASTROJ) ? 58 : cer ? 44 : 50, m.txt, fz);
+        if (cer) z.setLetterSpacing(-0.02f);
         z.setFontFeatureSettings("lnum");
         z.setGravity(Gravity.END | Gravity.CENTER_VERTICAL);
         z.setEllipsize(null);
@@ -148,6 +154,7 @@ final class Styl {
             case StartNowy.ZEGARY: dokZegary(e, aktywny); break;
             case StartNowy.NASTROJ: dokNastroj(e, aktywny); break;
             case StartNowy.SZYBA: dokSzyba(e, aktywny); break;
+            case StartNowy.CERAMIKA: dokCeramika(e, aktywny); break;
             default:
         }
     }
@@ -255,7 +262,47 @@ final class Styl {
         }
     }
 
+    /** „Ceramika”: jedna uniesiona listwa; „Do domu” jako miedziany, wypukły klawisz, aktywny ekran – miedziane podświetlenie. */
+    private void dokCeramika(FrameLayout e, String akt) {
+        FrameLayout d = Ui.w(e, new FrameLayout(g), 26, dokGora, W - 52, H - 20 - dokGora);
+        d.setBackground(Ceramika.karta(!jasny, 30));
+        LinearLayout r = Ui.poziom(g, 0);
+        r.setGravity(Gravity.CENTER_VERTICAL);
+        r.setPadding(10, 10, 10, 10);
+        r.setClipChildren(false);
+        for (int i = 0; i < 6; i++) {
+            boolean dom = i == 0, a = StartNowy.DOK[i].equals(akt);
+            if (i >= 2) r.addView(Ui.kreska(g, m.ramka), Ui.lpM(2, 58, 0, 0, 0, 0));
+            LinearLayout b = Ui.pion(g, 8);
+            b.setGravity(Gravity.CENTER);
+            if (dom) b.setBackground(Ceramika.akcent(!jasny, 22));
+            else if (a) b.setBackground(Ui.pelne(m.akcentA(jasny ? 0x1F : 0x2E), 22, 0, 0));
+            int kol = dom ? 0xFFFFFFFF : a ? m.akcent : m.txt;
+            ImageView ik = Ui.ikona(g, StartNowy.DOK_IK[i], kol, 34);
+            b.addView(ik, Ui.lp(34, 34));
+            TextView et = Ui.tekst(g, StartNowy.DOK[i], 22, kol, dom || a ? Ui.J500 : Ui.J400);
+            et.setGravity(Gravity.CENTER);
+            b.addView(et);
+            final int nr = i;
+            b.setOnClickListener(v -> g.akcjaDoku(nr));
+            StartNowy.nacisk(b);
+            LinearLayout.LayoutParams lp = Ui.lpW(0, Ui.MATCH, dom ? 1.15f : 1f);
+            if (dom) lp.rightMargin = 12;
+            r.addView(b, lp);
+        }
+        d.addView(r, new FrameLayout.LayoutParams(Ui.MATCH, Ui.MATCH));
+    }
+
     // ================================================================== przyciski
+    /** Tło z obwódką (pierścień) na wierzchu – miedziany pierścień „graj” w „Ceramice”. */
+    static Drawable pierscien(Drawable spod, int kolor, int gr) {
+        GradientDrawable o = new GradientDrawable();
+        o.setShape(GradientDrawable.OVAL);
+        o.setColor(0);
+        o.setStroke(gr, kolor);
+        return new LayerDrawable(new Drawable[] { spod, o });
+    }
+
     /** Klawisz jak w konsoli E53 (czarny albo srebrny). */
     Drawable klawisz(float r) {
         GradientDrawable kg = new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
@@ -286,10 +333,15 @@ final class Styl {
                     kg.setStroke(3, m.akcent);
                     v.setBackground(kg); ik = m.akcent; break;
                 }
+                case StartNowy.CERAMIKA: {   // jak „graj” w makiecie: wypukłe kółko z miedzianym pierścieniem
+                    v.setBackground(pierscien(Ceramika.owal(!jasny), m.akcent, 3));
+                    ik = m.akcent; break;
+                }
                 default: v.setBackground(StartNowy.owal(m.txt, 0, 0)); ik = m.naAkc;
             }
         } else {
-            if (s.equals(StartNowy.ZEGARY)) { GradientDrawable kg = (GradientDrawable) klawisz(0); kg.setShape(GradientDrawable.OVAL); v.setBackground(kg); ik = m.txt; }
+            if (s.equals(StartNowy.CERAMIKA)) { v.setBackground(Ceramika.owal(!jasny)); ik = m.txt; }
+            else if (s.equals(StartNowy.ZEGARY)) { GradientDrawable kg = (GradientDrawable) klawisz(0); kg.setShape(GradientDrawable.OVAL); v.setBackground(kg); ik = m.txt; }
             else { v.setBackground(StartNowy.owal(s.equals(StartNowy.SZYBA) ? (jasny ? 0x80FFFFFF : 0x0FD6F4FF) : m.kafel1, m.ramka, 1)); ik = m.txt; }
         }
         v.setColorFilter(ik);

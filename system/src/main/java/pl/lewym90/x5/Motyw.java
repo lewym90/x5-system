@@ -63,6 +63,13 @@ final class Motyw {
                 else { bg = 0xFFC9D2DC; karta1 = 0xF2F7FAFD; karta2 = 0xEBE6ECF3; kafel1 = 0x99FFFFFF; kafel2 = 0x80FFFFFF; ramka = 0x330B2545;
                     txt = 0xFF0B2545; sub = 0xB30B2545; dim = 0x8C0B2545; nakladka = 0xF2F7FAFD; naAkc = 0xFFFFFFFF; akcent = 0xFF1F6FD1; akcentTint1 = akcentTint2 = 0xFF0B2545; }
                 break;
+            case StartNowy.CERAMIKA:   // matowa ceramika (jasna albo grafitowa), stała miedź
+                if (ciemny) { bg = 0xFF221F1D; karta1 = 0xFF322E2B; karta2 = 0xFF2A2724; kafel1 = 0xFF38332F; kafel2 = 0xFF2D2926; ramka = 0x1AFFF0E1;
+                    txt = 0xFFF2EDE7; sub = 0xFFAAA197; dim = 0xFF8C837A; nakladka = 0xF22A2724; naAkc = 0xFFFFFFFF; }
+                else { bg = 0xFFEEEAE6; karta1 = 0xFFF8F6F3; karta2 = 0xFFEFEBE7; kafel1 = 0xFFFAF8F5; kafel2 = 0xFFEFEBE6; ramka = 0x1F3C2D23;
+                    txt = 0xFF26221F; sub = 0xFF6F6760; dim = 0xFF877F78; nakladka = 0xF2F8F6F3; naAkc = 0xFFFFFFFF; }
+                akcent = Ceramika.miedz(ciemny); akcentTint1 = Ceramika.miedz1(ciemny); akcentTint2 = Ceramika.miedz2(ciemny);
+                break;
             default:
                 if (ciemny) {
                     bg = 0xFF07080A; karta1 = 0xFF17171A; karta2 = 0xFF0D0D10; kafel1 = 0xFF1D1D21; kafel2 = 0xFF101013;

@@ -66,20 +66,24 @@ final class MapaView extends View {
 
     private final int paleta;           // MapaOffline.JASNA / CIEMNA / GRANAT
     private final boolean poswiata;     // trasa ze świeceniem (nowe wyglądy Startu)
+    private final boolean ceramika;     // „Ceramika”: miedziana wstęga trasy i biały krążek auta z cieniem
     private float autoX = 0.5f, autoY = 0.70f;
 
     MapaView(Context c, boolean ciemny, int akcent) { this(c, MapaOffline.paleta(ciemny), akcent, false); }
 
     MapaView(Context c, int paleta, int akcent, boolean poswiata) {
         super(c);
-        this.paleta = paleta; this.ciemny = paleta != MapaOffline.JASNA; this.akcent = akcent; this.poswiata = poswiata;
+        this.paleta = paleta; this.ciemny = paleta != MapaOffline.JASNA && paleta != MapaOffline.CERAMIKA; this.akcent = akcent; this.poswiata = poswiata;
+        this.ceramika = paleta == MapaOffline.CERAMIKA || paleta == MapaOffline.CERAMIKA_NOC;
         katalog = new File(c.getCacheDir(), ciemny ? "mapa2-c" : "mapa2-j");
         katalog.mkdirs();
         usunStare(c);
-        tlo.setColor(paleta == MapaOffline.GRANAT ? 0xFF0C111E : ciemny ? 0xFF101112 : 0xFFEAEBEC);
+        tlo.setColor(paleta == MapaOffline.GRANAT ? 0xFF0C111E : paleta == MapaOffline.CERAMIKA_NOC ? 0xFF2B2825 : paleta == MapaOffline.CERAMIKA ? 0xFFEBE8E4 : ciemny ? 0xFF101112 : 0xFFEAEBEC);
         // szara mapa Esri jest jasnoszara (tło ~#474747) – przyciemniamy ją do czerni ekranu; jasną lekko schładzamy; granat: ciemna i zabarwiona na niebiesko
         float[] mx = paleta == MapaOffline.GRANAT
                 ? new float[] { 1.25f, 0, 0, 0, -78, 0, 1.4f, 0, 0, -80, 0, 0, 1.85f, 0, -92, 0, 0, 0, 1, 0 }
+                : paleta == MapaOffline.CERAMIKA_NOC ? new float[] { 1.62f, 0, 0, 0, -82, 0, 1.6f, 0, 0, -86, 0, 0, 1.58f, 0, -92, 0, 0, 0, 1, 0 }
+                : paleta == MapaOffline.CERAMIKA ? new float[] { 0.99f, 0, 0, 0, 2, 0, 0.985f, 0, 0, -1, 0, 0, 0.97f, 0, -4, 0, 0, 0, 1, 0 }
                 : ciemny
                 ? new float[] { 1.6f, 0, 0, 0, -97, 0, 1.6f, 0, 0, -96, 0, 0, 1.6f, 0, -94, 0, 0, 0, 1, 0 }
                 : new float[] { 0.985f, 0, 0, 0, -1, 0, 0.985f, 0, 0, 0, 0, 0, 0.985f, 0, 3, 0, 0, 0, 1, 0 };
@@ -173,6 +177,7 @@ final class MapaView extends View {
         rysujTrase(c, ox, oy, sx, sy, r);
         c.restore();
         // 3. auto: strzałka zawsze w górę (mapa kręci się pod nią)
+        if (ceramika) { krazek(c, sx, sy, roznica(obrot, kurs)); if (ruch && isShown()) postInvalidateDelayed(33); return; }
         c.save();
         c.translate(sx, sy);
         c.rotate(roznica(obrot, kurs));
@@ -220,10 +225,42 @@ final class MapaView extends View {
             linia.setStrokeWidth(30); linia.setColor((akcent & 0xFFFFFF) | 0x1A000000); c.drawPath(droga, linia);
             linia.setStrokeWidth(20); linia.setColor((akcent & 0xFFFFFF) | 0x2E000000); c.drawPath(droga, linia);
         }
+        if (ceramika) {   // miedziana wstęga: ciemniejsza obwódka z cieniem, miedź, jasny połysk na środku
+            linia.setStrokeWidth(15); linia.setColor(ciemny ? 0xFF7A4520 : 0xFF8A5228);
+            linia.setShadowLayer(5, 0, 3, ciemny ? 0x80000000 : 0x596E3E1A);
+            c.drawPath(droga, linia);
+            linia.clearShadowLayer();
+            linia.setStrokeWidth(11); linia.setColor(akcent);
+            c.drawPath(droga, linia);
+            linia.setStrokeWidth(3); linia.setColor(0x40FFFFFF);
+            c.drawPath(droga, linia);
+            return;
+        }
         linia.setStrokeWidth(13); linia.setColor(ciemny ? 0xE6000000 : 0xF2FFFFFF);
         c.drawPath(droga, linia);
         linia.setStrokeWidth(8); linia.setColor(akcent);
         c.drawPath(droga, linia);
+    }
+
+    /** „Ceramika”: auto jako biały (grafitowy nocą), wypukły krążek z cieniem i miedzianą strzałką. */
+    private void krazek(Canvas c, float sx, float sy, float obr) {
+        c.save();
+        c.translate(sx, sy);
+        strz.setStyle(Paint.Style.FILL);
+        strz.setShader(null);
+        strz.setColor(ciemny ? 0xFF3A3532 : 0xFFFBF9F7);
+        strz.setShadowLayer(12, 0, 5, ciemny ? 0x99000000 : 0x5C3C2814);
+        c.drawCircle(0, 0, 30, strz);
+        strz.clearShadowLayer();
+        strz.setStyle(Paint.Style.STROKE); strz.setStrokeWidth(2); strz.setColor(ciemny ? 0x80D18C55 : 0xFFFFFFFF);
+        c.drawCircle(0, 0, 29, strz);
+        c.rotate(obr);
+        strz.setStyle(Paint.Style.FILL);
+        strz.setShader(new android.graphics.LinearGradient(0, -18, 0, 16, ciemny ? 0xFFE3A46F : 0xFFC98B57, ciemny ? 0xFFB06A35 : 0xFF8F5326, android.graphics.Shader.TileMode.CLAMP));
+        c.scale(1.15f, 1.15f);
+        c.drawPath(strzalka, strz);
+        strz.setShader(null);
+        c.restore();
     }
 
     private Bitmap kafel(int x, int y) {

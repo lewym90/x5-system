@@ -111,7 +111,7 @@ public class WygladyTest {
             for (int i = 0; i < trasa.length; i++) trasa[i] = ja.getDouble(i);
         } else trasa = new double[] { lon, lat, lon + 0.004, lat - 0.0015, lon + 0.008, lat - 0.004 };
 
-        String[] style = { "mapa", "zegary", "nastroj", "szyba", "klasyczny" };
+        String[] style = { "ceramika", "mapa", "zegary", "nastroj", "szyba", "klasyczny" };
         for (int z = 0; z < 2; z++) {   // 0 = bez muzyki (dostęp jest, nic nie gra), 1 = gra muzyka
             Object o = a.odt;
             java.lang.reflect.Field fd = o.getClass().getDeclaredField("dziala"); fd.setAccessible(true); fd.set(o, true);

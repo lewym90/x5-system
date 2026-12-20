@@ -312,6 +312,7 @@ public class Glowna extends Activity {
             default: ekranStart();
         }
         odswiezZegar(); odswiezPogode(); odswiezKalendarz(); odswiezMuzyke(); odswiezNawigacje(); odswiezPozycje();
+        if (m.styl.equals(StartNowy.CERAMIKA)) Ceramika.bezPrzycinania(ekran);   // cienie kart wychodzą poza ich obrys
     }
 
     // ------------------------------------------------------------------ START
@@ -524,6 +525,7 @@ public class Glowna extends Activity {
         if (duza) {
             // okładka na całą wysokość po lewej, po prawej tytuł w całości, pasek i sterowanie
             int ok = hh - 8;
+            if (m.styl.equals(StartNowy.CERAMIKA)) { View c = new View(this); c.setBackground(Ceramika.karta(m.ciemny, 18)); Ui.w(k, c, 0, 4, ok, ok); }   // okładka unosi się jak karta
             Ui.w(k, ivOkladka, 0, 4, ok, ok);
             if (m.styl.equals(StartNowy.ZEGARY)) {   // jak tarcza muzyki na Starcie: okładka w chromie, łuk postępu, stuknięcie = graj / pauza
                 tarczaMuz = new StartZegary.TarczaMuzyki(this, Ui.J400, !m.ciemny);
@@ -794,9 +796,12 @@ public class Glowna extends Activity {
         chipyZrodel = Ui.poziom(this, 10);
         chipyZrodel.setGravity(Gravity.CENTER_VERTICAL);
         Ui.w(ekran, chipyZrodel, 300, 13, 720, 50);
-        kartaMuzyka(40, 90, W - 80, 504, true);
+        kartaMuzyka(40, 90, W - 80, Math.min(504, dolTresci() - 90), true);
         dok(null);
     }
+
+    /** Dół treści ekranu: nad dokiem z odstępem („Ceramika” ma wyższy dok – treść kończy się wyżej). */
+    int dolTresci() { return (m.klasyczny() ? 610 : wyglad.dokGora) - 16; }
 
     // ------------------------------------------------------------------ TELEFON
     private void ekranTelefon() {
@@ -825,7 +830,7 @@ public class Glowna extends Activity {
                 { R.drawable.ic_gear, "Ustawienia radia", "producenta", "#ustawienia-radia" },
                 { R.drawable.ic_back, "Ekran fabryczny", "menu producenta", "#fabryczny" },
         };
-        int kol = 6, sz = (W - 40 - (kol - 1) * 14) / kol, wy = (492 - 14) / 2;
+        int kol = 6, sz = (W - 40 - (kol - 1) * 14) / kol, wy = (Math.min(492, dolTresci() - 94) - 14) / 2;
         for (int i = 0; i < a.length; i++) {
             String cel = (String) a[i][3], nazwa = (String) a[i][1];
             boolean jest = cel.equals("#osmand") ? !osmand().isEmpty() : cel.equals("#carplay") ? zainstalowana("com.carletter.car") || zainstalowana("com.imotor.phoneconnect")
@@ -881,8 +886,9 @@ public class Glowna extends Activity {
             r.setOnClickListener(v -> { sekcja = s; zbuduj(); });
             nav.addView(r, Ui.lp(Ui.MATCH, 60));
         }
-        Ui.w(ekran, nav, 20, 94, 320, 494);
-        FrameLayout panel = Ui.w(ekran, new FrameLayout(this), 356, 94, W - 376, 494);
+        int hU = Math.min(494, dolTresci() - 94);
+        Ui.w(ekran, nav, 20, 94, 320, hU);
+        FrameLayout panel = Ui.w(ekran, new FrameLayout(this), 356, 94, W - 376, hU);
         panel.setBackground(Ui.karta(m));
         LinearLayout p = Ui.pion(this, 0);
         p.setPadding(28, 24, 28, 24);
@@ -954,7 +960,7 @@ public class Glowna extends Activity {
         }
         p.addView(seg, Ui.lp(Ui.MATCH, Ui.WRAP));
 
-        tytulSekcji(p, "Kolor", nowy ? "przyciski i trasa na mapie (w „Zegarach X5” i „Szybie” kolory są stałe)" : "przyciski, trasa na mapie, podświetlenia");
+        tytulSekcji(p, "Kolor", nowy ? "przyciski i trasa na mapie (w „Zegarach X5”, „Szybie” i „Ceramice” kolory są stałe)" : "przyciski, trasa na mapie, podświetlenia");
         LinearLayout kol = Ui.poziom(this, 8);
         int[] probki = { 0xFFE9A066, 0xFFFF9A2E, 0xFF5EC8FF, 0xFFE4E7EB, 0xFF3DD6A3, 0xFFA98BFF };
         for (int i = 0; i < Motyw.KOLORY.length; i++) {

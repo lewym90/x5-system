@@ -121,15 +121,28 @@ final class MapaOffline {
     // ================================================================== rysowanie (styl jak szara mapa Esri „Canvas”)
     private static final int ROZM = 1024;
 
-    static final int JASNA = 0, CIEMNA = 1, GRANAT = 2;
+    static final int JASNA = 0, CIEMNA = 1, GRANAT = 2, CERAMIKA = 3, CERAMIKA_NOC = 4;
     static int paleta(boolean ciemny) { return ciemny ? CIEMNA : JASNA; }
 
     private static final class Styl {
         int tlo, las, trawa, mokradlo, piasek, zabudowa, przemysl, cmentarz, woda, budynek, budynekObrys,
                 obrys, drobna, srednia, glowna, autostrada, obrysGlowna, sciezka, tory, napis, poswiata;
+        /** „Ceramika”: budynki jak bryły (cień, ściana, dach) i drzewa w parkach i lasach. */
+        boolean bryly; int sciana, cien; int[] drzewa;
         /** p: 0 = jasna, 1 = ciemna (szara jak Esri), 2 = granatowa (Start „Mapa w tle” i „Nastrój”), 3 = ciemna brązowa (zapas). */
         Styl(int p) {
-            if (p == GRANAT) {
+            if (p == CERAMIKA || p == CERAMIKA_NOC) {
+                boolean n = p == CERAMIKA_NOC;
+                bryly = true;
+                tlo = n ? 0xFF2B2825 : 0xFFEBE8E4; las = n ? 0xFF2C3428 : 0xFFDCE6D3; trawa = n ? 0xFF2F3529 : 0xFFE0E8D8; mokradlo = n ? 0xFF2D3330 : 0xFFDDE6DE;
+                piasek = n ? 0xFF302C27 : 0xFFEDE6DA; zabudowa = n ? 0xFF2D2A27 : 0xFFE9E5E1; przemysl = n ? 0xFF2F2B28 : 0xFFE6E2DE; cmentarz = n ? 0xFF2D3329 : 0xFFDDE5D5;
+                woda = n ? 0xFF27313A : 0xFFD3DFE7;
+                budynek = n ? 0xFF48433E : 0xFFF7F4F0; budynekObrys = n ? 0x1FFFF0E1 : 0xFFFFFFFF; sciana = n ? 0xFF201D1B : 0xFFD2CBC3; cien = n ? 0x8C000000 : 0x546E5A46;
+                obrys = n ? 0xFF221F1D : 0xFFD9D4CE; drobna = n ? 0xFF45403B : 0xFFFFFFFF; srednia = n ? 0xFF4B4540 : 0xFFFFFFFF; glowna = n ? 0xFF544E48 : 0xFFFFFFFF;
+                autostrada = n ? 0xFF5D5751 : 0xFFFFFFFF; obrysGlowna = n ? 0xFF1C1917 : 0xFFCEC6BE;
+                sciezka = n ? 0xFF3A3632 : 0xFFD6D0C9; tory = n ? 0xFF403B37 : 0xFFC9C2BB; napis = n ? 0xFFB8AFA5 : 0xFF6A625B; poswiata = n ? 0xFF2B2825 : 0xFFF8F6F3;
+                drzewa = n ? new int[] { 0xFF3D5734, 0xFF31472A, 0xFF587A4C } : new int[] { 0xFF93C080, 0xFF72A561, 0xFFB8D8A6 };
+            } else if (p == GRANAT) {
                 tlo = 0xFF0C111E; las = 0xFF0D1820; trawa = 0xFF0E1A22; mokradlo = 0xFF0D1922; piasek = 0xFF13161C;
                 zabudowa = 0xFF101726; przemysl = 0xFF121828; cmentarz = 0xFF0F1A20; woda = 0xFF0A1A33;
                 budynek = 0xFF1A2337; budynekObrys = 0xFF222C43;
@@ -240,11 +253,11 @@ final class MapaOffline {
             l.setStrokeWidth(x.klasa.equals("river") ? 4f : x.klasa.equals("canal") ? 3f : x.klasa.equals("stream") ? 1.6f : 1.1f);
             c.drawPath(x.sciezka(ROZM), l);
         }
-        // 3. budynki
+        // 3. budynki (w „Ceramice” później – jako bryły nad drogami)
         Paint bo = new Paint(Paint.ANTI_ALIAS_FLAG);
         bo.setStyle(Paint.Style.STROKE); bo.setStrokeWidth(0.8f); bo.setColor(s.budynekObrys);
         f.setColor(s.budynek);
-        for (Mvt.Cecha x : cechy) {
+        if (!s.bryly) for (Mvt.Cecha x : cechy) {
             if (x.typ != 3 || !x.warstwa.equals("building")) continue;
             Path p = x.sciezka(ROZM);
             c.drawPath(p, f);
@@ -289,7 +302,68 @@ final class MapaOffline {
                 c.drawPath(x.sciezka(ROZM), l);
             }
         }
+        if (s.bryly) bryly(c, cechy, s);
         return b;
+    }
+
+    /**
+     * „Ceramika”: drzewa w parkach i lasach (kępki kulek z cieniem) i budynki jak bryły – rozmyty cień,
+     * ściana (budynek przesunięty w górę o kilka pikseli) i jasny dach z białą krawędzią. Liczone raz na kafel.
+     */
+    private static void bryly(Canvas c, List<Mvt.Cecha> cechy, Styl s) {
+        Paint f = new Paint(Paint.ANTI_ALIAS_FLAG);
+        // drzewa
+        java.util.Random los = new java.util.Random(cechy.size() * 7919L);
+        android.graphics.Region obszar = new android.graphics.Region(0, 0, ROZM, ROZM);
+        List<float[]> dz = new ArrayList<>();
+        for (Mvt.Cecha x : cechy) {
+            if (x.typ != 3 || dz.size() > 1400) continue;
+            boolean las = x.warstwa.equals("landcover") && x.klasa.equals("wood");
+            boolean park = x.warstwa.equals("park") || (x.warstwa.equals("landcover") && x.klasa.equals("grass")) || (x.warstwa.equals("landuse") && x.klasa.equals("cemetery"));
+            if (!las && !park) continue;
+            Path p = x.sciezka(ROZM);
+            android.graphics.RectF gr = new android.graphics.RectF();
+            p.computeBounds(gr, true);
+            float pole = gr.width() * gr.height();
+            if (pole < 600) continue;
+            android.graphics.Region r = new android.graphics.Region();
+            r.setPath(p, obszar);
+            int n = (int) Math.min(220, pole / (las ? 150 : 650));
+            for (int i = 0, proby = 0; i < n && proby < n * 3; proby++) {
+                float tx = gr.left + los.nextFloat() * gr.width(), ty = gr.top + los.nextFloat() * gr.height();
+                if (tx < 8 || ty < 10 || tx > ROZM - 8 || ty > ROZM - 6) continue;   // brzeg kafla – kępka by się ucięła
+                if (!r.contains((int) tx, (int) ty)) continue;
+                dz.add(new float[] { tx, ty, 3.2f + los.nextFloat() * 2.2f });
+                i++;
+            }
+        }
+        java.util.Collections.sort(dz, (a, z) -> Float.compare(a[1], z[1]));
+        f.setColor(s.cien);
+        for (float[] d : dz) c.drawOval(d[0] + 2 - d[2], d[1] + 3 - d[2] * 0.7f, d[0] + 2 + d[2], d[1] + 3 + d[2] * 0.7f, f);
+        float[][] kul = { { -0.5f, 0.1f, 0.75f }, { 0.5f, 0.15f, 0.75f }, { 0f, -0.45f, 0.75f }, { -0.1f, -0.15f, 0.42f } };
+        int[] kk = { 0, 1, 0, 2 };
+        for (float[] d : dz) for (int i = 0; i < 4; i++) {
+            f.setColor(s.drzewa[kk[i]]);
+            c.drawCircle(d[0] + kul[i][0] * d[2], d[1] + kul[i][1] * d[2] - d[2] * 0.6f, d[2] * kul[i][2], f);
+        }
+        // budynki
+        Path all = new Path();
+        all.setFillType(Path.FillType.WINDING);
+        for (Mvt.Cecha x : cechy) if (x.typ == 3 && x.warstwa.equals("building")) all.addPath(x.sciezka(ROZM));
+        if (all.isEmpty()) return;
+        f.setColor(s.cien);
+        f.setMaskFilter(new android.graphics.BlurMaskFilter(2.4f, android.graphics.BlurMaskFilter.Blur.NORMAL));
+        c.save(); c.translate(3.5f, 4.5f); c.drawPath(all, f); c.restore();
+        f.setMaskFilter(null);
+        f.setColor(s.sciana);
+        for (int t = 1; t <= 4; t++) { c.save(); c.translate(0, -t * 0.8f); c.drawPath(all, f); c.restore(); }
+        c.save(); c.translate(0, -3.6f);
+        f.setColor(s.budynek);
+        c.drawPath(all, f);
+        Paint bo = new Paint(Paint.ANTI_ALIAS_FLAG);
+        bo.setStyle(Paint.Style.STROKE); bo.setStrokeWidth(0.9f); bo.setColor(s.budynekObrys);
+        c.drawPath(all, bo);
+        c.restore();
     }
 
     // ================================================================== nazwy ulic
@@ -326,7 +400,7 @@ final class MapaOffline {
         return l;
     }
 
-    private static final Paint[] PN = new Paint[8];   // pary [napis, obwódka] dla każdej palety
+    private static final Paint[] PN = new Paint[10];   // pary [napis, obwódka] dla każdej palety
 
     /**
      * Rysuje nazwy ulic kafla, którego lewy górny róg leży w (ox, oy). obrot = o ile stopni obrócono płótno (canvas.rotate):

@@ -103,7 +103,7 @@ public class KalendarzTest {
         n.cele.add(new String[] { "Galeria Olimp", "Al. Spółdzielczości Pracy 34", "51.268", "22.548", "recent" });
         n.cele.add(new String[] { "Stare Miasto", "Lublin", "51.248", "22.568", "recent" });
 
-        String[] style = { "klasyczny", "mapa", "zegary", "nastroj", "szyba" };
+        String[] style = { "klasyczny", "mapa", "zegary", "nastroj", "szyba", "ceramika" };
         for (String tr : new String[] { "ciemny", "jasny" }) {
             a.getSharedPreferences("x5", 0).edit().putString("tryb", tr).commit();
             for (String s : style) {
