@@ -17,6 +17,22 @@ import java.util.Locale;
 public class Sluchacz extends NotificationListenerService {
 
     static volatile boolean polaczony = false;
+    private static volatile Sluchacz ja;
+
+    /** Kto dzwoni – z powiadomienia telefonu radia (tytuł), albo null. */
+    static String ktoDzwoni() {
+        Sluchacz s = ja;
+        if (s == null || !polaczony) return null;
+        try {
+            for (StatusBarNotification n : s.getActiveNotifications()) {
+                String p = n.getPackageName();
+                if (!p.equals("com.imotor.dialer") && !p.equals("com.android.server.telecom") && !p.equals("com.android.dialer") && !p.equals("com.imotor.contacts")) continue;
+                String t = tekst(n.getNotification().extras, Notification.EXTRA_TITLE);
+                if (!t.isEmpty()) return t;
+            }
+        } catch (Throwable ignored) { }
+        return null;
+    }
     /** Aplikacje nawigacji, z których czytamy manewry (powiadomienie „w trakcie prowadzenia”). */
     static final String[] NAWIGACJE = { "net.osmand.plus", "net.osmand", "com.here.app.maps", "com.google.android.apps.maps",
             "com.waze", "pl.neptis.yanosik.mobi.android", "app.organicmaps", "com.sygic.aura" };
@@ -46,7 +62,7 @@ public class Sluchacz extends NotificationListenerService {
     }
 
     @Override public void onListenerConnected() {
-        polaczony = true;
+        polaczony = true; ja = this;
         try { for (StatusBarNotification s : getActiveNotifications()) przetworz(s, true); } catch (Throwable ignored) { }
     }
     @Override public void onListenerDisconnected() { polaczony = false; }

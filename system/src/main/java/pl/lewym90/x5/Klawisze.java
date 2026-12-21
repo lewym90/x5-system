@@ -19,6 +19,7 @@ public class Klawisze extends AccessibilityService {
     static volatile String naEkranie = "";
     static volatile long naEkranieOd = 0;
     static volatile boolean dziala = false;
+    static volatile String tekstOkna = "";   // co okno rozmowy radia mówi o sobie (test „Sterowanie radiem”)
     /** Działająca usługa – od 1.12.1 przez nią X5 otwiera ekran ostatnich aplikacji radia (przycisk przy zegarze). */
     static volatile Klawisze ja;
 
@@ -40,6 +41,7 @@ public class Klawisze extends AccessibilityService {
         // klawiatura i okienka systemu nie są „aplikacją na ekranie”
         if (p.equals("com.android.systemui") || p.contains("inputmethod")) return;
         if (p.equals(KameraCofania.PAKIET)) try { KameraCofania.zablokuj(this, "okno kamery na ekranie"); } catch (Throwable ignored) { }
+        if (p.equals("com.imotor.dialer") && e.getText() != null) tekstOkna = e.getText().toString();
         if (p.equals(naEkranie)) return;
         naEkranie = p;
         naEkranieOd = System.currentTimeMillis();
@@ -47,6 +49,10 @@ public class Klawisze extends AccessibilityService {
         if (o != null) o.zapisz("NA EKRANIE: " + p + (e.getClassName() != null ? " / " + e.getClassName() : ""));
         try { Mozliwosci.okno(this, p, e.getClassName() == null ? null : e.getClassName().toString()); } catch (Throwable ignored) { }
         try { EkranGlowny.okno(this, p); } catch (Throwable ignored) { }
+        try { OtwarteAplikacje.okno(this, p); } catch (Throwable ignored) { }
+        // kierowca otworzył aplikację z dźwiękiem – to jego wybór źródła („iPhone wygrywa” chwilę odpuszcza)
+        if (p.equals(Odtwarzacz.P_FM) || p.equals("com.imotor.music") || p.equals("com.imotor.aux") || p.equals("com.imotor.avin")
+                || p.equals(Odtwarzacz.P_SPOTIFY) || p.equals(Odtwarzacz.P_YT)) IphonePierwszy.wybrano(this, p, "okno na ekranie");
     }
 
     @Override public void onInterrupt() { }

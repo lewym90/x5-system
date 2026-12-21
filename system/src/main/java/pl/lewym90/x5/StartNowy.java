@@ -380,7 +380,7 @@ abstract class StartNowy {
             if (muzBrak != null) {
                 muzBrak.setVisibility(View.VISIBLE);
                 tvBrak.setText(s.dostep ? "Nic nie gra" : "Muzyka");
-                tvBrakOpis.setText(s.dostep ? "Stuknij, żeby wybrać iPhone, Radio FM albo DAB+." : "Stuknij i włącz „X5 System” w dostępie do powiadomień.");
+                tvBrakOpis.setText(s.dostep ? "Stuknij, żeby wybrać iPhone albo Radio FM." : "Stuknij i włącz „X5 System” w dostępie do powiadomień.");
                 muzBrak.setOnClickListener(v -> { if (s.dostep) g.pokaz("muzyka"); else dostepPowiadomien(); });
             }
             return s;

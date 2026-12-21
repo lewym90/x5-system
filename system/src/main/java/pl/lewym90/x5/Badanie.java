@@ -128,7 +128,6 @@ final class Badanie {
     static final Usluga[] USLUGI = {
             new Usluga("fm", "com.imotor.fmam", "com.imotor.radiosupport.radio.RadioService", "com.imotor.radio.RadioService", false),
             new Usluga("fm", "com.imotor.fmam", "com.imotor.fmam.service.TaService", null, false),
-            new Usluga("dab", "com.ex.dabplayer.pad", "com.ex.dabplayer.pad.service.CtrlService", null, false),
             new Usluga("auto", "com.clw.vehicleinfos", "com.clw.vehicleinfos.VehicleHelperService", "imotor.intent.action.VEHICLE_SERVICE", true),
             new Usluga("auto", "com.clw.vehicleinfos", "com.clw.vehicleinfos.VehicleService", null, false),
             new Usluga("auto", "com.clw.vehicleinfos", "com.clw.vehicleinfos.AirWindowService", null, false),
@@ -177,7 +176,7 @@ final class Badanie {
     // ================================================================== rozmowa z usługą (surowe polecenia, bez kodu producenta)
     private static ExecutorService wykonawca = Executors.newSingleThreadExecutor();
 
-    private static <T> T wTerminie(java.util.concurrent.Callable<T> z, long ms, T zamiast) {
+    static <T> T wTerminie(java.util.concurrent.Callable<T> z, long ms, T zamiast) {
         Future<T> f;
         synchronized (Badanie.class) { f = wykonawca.submit(z); }
         try { return f.get(ms, TimeUnit.MILLISECONDS); }
@@ -211,6 +210,7 @@ final class Badanie {
                     else if (a instanceof Float) d.writeFloat((Float) a);
                     else if (a instanceof String) d.writeString((String) a);
                     else if (a instanceof IBinder) d.writeStrongBinder((IBinder) a);
+                    else if (a instanceof int[]) d.writeIntArray((int[]) a);
                     else d.writeInt(0);
                 }
                 b.transact(m.kod, d, r, 0);
@@ -338,7 +338,7 @@ final class Badanie {
     }
 
     /** Kopie kodu po kompilacji (oat/arm*, *.odex, *.vdex) – gdy w APK nie ma classes.dex. */
-    private static List<File> oat(String zrodlo) {
+    static List<File> oat(String zrodlo) {
         List<File> w = new ArrayList<>();
         File f = new File(zrodlo);
         String baza = f.getName().replaceAll("\\.(apk|jar)$", "");
@@ -449,7 +449,7 @@ final class Badanie {
         }
     }
 
-    private static byte[] wszystko(InputStream in, int rozmiar) throws java.io.IOException {
+    static byte[] wszystko(InputStream in, int rozmiar) throws java.io.IOException {
         try (InputStream i = in) {
             ByteArrayOutputStream o = new ByteArrayOutputStream(rozmiar > 0 ? rozmiar : 1 << 16);
             byte[] buf = new byte[1 << 16];
@@ -877,6 +877,7 @@ final class Badanie {
     interface Wynik { void tekst(String s); }
 
     /** Rozpoznawanie mowy po polsku (na głównym wątku). */
+    static volatile boolean mowaBezInternetu = true;
     static void sluchajMowy(Context c, Wynik w) {
         try {
             if (rozp != null) rozp.destroy();
@@ -902,7 +903,7 @@ final class Badanie {
                     .putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
                     .putExtra(RecognizerIntent.EXTRA_LANGUAGE, "pl-PL")
                     .putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 4)
-                    .putExtra("android.speech.extra.PREFER_OFFLINE", true);
+                    .putExtra("android.speech.extra.PREFER_OFFLINE", mowaBezInternetu);
             rozp.startListening(i);
         } catch (Throwable t) { log("  MOWA: " + t); w.tekst("NIE – " + t.getClass().getSimpleName()); }
     }

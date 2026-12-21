@@ -169,6 +169,8 @@ final class Diagnostyka {
         try { s.append(KameraCofania.raport(c)); } catch (Throwable t) { s.append("KAMERA COFANIA: błąd ").append(t).append('\n'); }
         try { s.append(PoOdpaleniu.raport(c)); } catch (Throwable t) { s.append("PO ODPALENIU: błąd ").append(t).append('\n'); }
         try { s.append(EkranGlowny.raport(c)); } catch (Throwable t) { s.append("EKRAN GŁÓWNY: błąd ").append(t).append('\n'); }
+        try { s.append(IphonePierwszy.raport(c)); } catch (Throwable t) { s.append("IPHONE: błąd ").append(t).append('\n'); }
+        try { s.append(OtwarteAplikacje.raport(c)); } catch (Throwable t) { s.append("OTWARTE APLIKACJE: błąd ").append(t).append('\n'); }
         s.append(Telefon.raport());
 
         log.dopisz("Wi-Fi i internet…");

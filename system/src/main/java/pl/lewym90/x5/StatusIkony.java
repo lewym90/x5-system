@@ -22,7 +22,7 @@ import java.util.List;
 
 /**
  * Dwie ikonki przy zegarze na każdym ekranie (od 1.11):
- *  • stos aplikacji (od 1.12.1, zamiast Wi-Fi – radio łączy się z hotspotem samo) – otwiera ekran ostatnich aplikacji radia
+ *  • stos aplikacji (od 1.12.1, zamiast Wi-Fi – radio łączy się z hotspotem samo) – otwiera panel „Otwarte aplikacje” (od 1.14 własny, OtwarteAplikacje)
  *    (karty, zamykanie przesunięciem, „Wyczyść wszystko”); radio nie ma takiego przycisku, był tylko na jego pulpicie,
  *  • teczka – jazda służbowa: stuknięcie zaczyna zapis trasy (teczka w kolorze akcentu), drugie stuknięcie pyta o koniec.
  * Ekran wskazuje zegar (kotwicę); ikonki same stają obok jego cyfr – z prawej albo z lewej, poziomo albo jedna pod drugą –
@@ -208,19 +208,10 @@ final class StatusIkony {
     }
 
     // ================================================================== stuknięcia
-    /** Ekran ostatnich aplikacji radia – przez usługę dostępności (jedyna droga: radio nie udostępnia go aplikacjom). */
+    /** Własny panel „Otwarte aplikacje” (od 1.14) – systemowej listy ostatnich aplikacji to radio nie pokazuje (test 1.13.1). */
     private void stos() {
-        Klawisze k = Klawisze.ja;
-        if (k == null || !Klawisze.dziala) {
-            EkranGlowny.zapisz(g, "STOS APLIKACJI: X5 wyłączony w Ułatwieniach dostępu");
-            g.toast("Włącz X5 System w Ułatwieniach dostępu – Ustawienia → Do zrobienia");
-            return;
-        }
-        boolean ok;
-        try { ok = k.performGlobalAction(android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_RECENTS); } catch (Throwable t) { ok = false; }
-        EkranGlowny.zapisz(g, "STOS APLIKACJI: " + (ok ? "radio przyjęło polecenie" : "radio odmówiło"));
-        if (!ok) { g.toast("Radio nie otworzyło listy aplikacji"); return; }
-        g.h.postDelayed(() -> EkranGlowny.zapisz(g, "STOS APLIKACJI: po 1,5 s na ekranie " + EkranGlowny.nazwa(g, Klawisze.naEkranie)), 1500);
+        OtwarteAplikacje.zapisz("panel otwarty, na liście " + OtwarteAplikacje.lista(g).size());
+        g.pokazOtwarte();
     }
 
     private void teczka() {

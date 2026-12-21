@@ -214,6 +214,66 @@ final class Dex {
         return v;
     }
 
+    // ------------------------------------------------------------------ od 1.14: stałe klas i nazwy parametrów
+    /** Stałe (static final) wszystkich klas, których pełna nazwa pasuje do wzorca: „pakiet.Klasa” → (pole → wartość). */
+    Map<String, Map<String, Object>> stale(java.util.regex.Pattern wzor) {
+        Map<String, Map<String, Object>> w = new java.util.TreeMap<>();
+        for (int i = 0; i < nKl; i++) {
+            int kd = oKl + 32 * i;
+            String n = typ(b.getInt(kd));
+            if (n.length() < 3 || !n.startsWith("L")) continue;
+            String kl = n.substring(1, n.length() - 1).replace('/', '.');
+            if (!wzor.matcher(kl).matches()) continue;
+            Map<String, Object> s = staleStatyczne(kd);
+            if (!s.isEmpty()) w.put(kl, new java.util.TreeMap<>(s));
+        }
+        return w;
+    }
+
+    /**
+     * Nazwy parametrów metod (z informacji dla debugera, jeśli producent ich nie usunął) w klasach pasujących do wzorca:
+     * „Klasa.metoda/liczbaParametrów” → nazwy (null tam, gdzie nazwy brak). Dzięki temu wiadomo, w jakiej kolejności
+     * podać np. pasmo i częstotliwość.
+     */
+    Map<String, String[]> nazwyParametrow(java.util.regex.Pattern wzor) {
+        Map<String, String[]> w = new HashMap<>();
+        for (int i = 0; i < nKl; i++) {
+            int kd = oKl + 32 * i;
+            String n = typ(b.getInt(kd));
+            if (n.length() < 3 || !n.startsWith("L")) continue;
+            String kl = n.substring(1, n.length() - 1).replace('/', '.');
+            if (!wzor.matcher(kl).matches()) continue;
+            int dane = b.getInt(kd + 24);
+            if (dane == 0) continue;
+            try {
+                int[] p = { dane };
+                int st = uleb(p), in = uleb(p), dm = uleb(p), vm = uleb(p);
+                for (int f = 0; f < st + in; f++) { uleb(p); uleb(p); }
+                for (int lista = 0; lista < 2; lista++) {
+                    int ile = lista == 0 ? dm : vm, idx = 0;
+                    for (int k = 0; k < ile; k++) {
+                        idx += uleb(p); uleb(p); int kod = uleb(p);
+                        if (kod == 0 || idx < 0 || idx >= nMet) continue;
+                        int dbg = b.getInt(kod + 8);
+                        if (dbg == 0) continue;
+                        int[] q = { dbg };
+                        uleb(q);
+                        int np = uleb(q);
+                        if (np <= 0 || np > 32) continue;
+                        String[] nazwy = new String[np];
+                        boolean jest = false;
+                        for (int j = 0; j < np; j++) { int s = uleb(q) - 1; if (s >= 0 && s < nStr) { nazwy[j] = napis(s); jest = true; } }
+                        if (!jest) continue;
+                        int om = oMet + 8 * idx;
+                        String nm = napis(b.getInt(om + 4));
+                        w.put(kl + "." + nm + "/" + np, nazwy);
+                    }
+                }
+            } catch (Throwable ignored) { }
+        }
+        return w;
+    }
+
     /** „Lcom/imotor/radio/IRadio;” → „IRadio”, „[I” → „int[]”. */
     static String krotkiTyp(String t) {
         if (t == null) return "?";

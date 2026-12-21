@@ -27,7 +27,6 @@ final class Zrodla {
     static final String[][] LISTA = {
             { "iPhone", Odtwarzacz.P_BT, Odtwarzacz.P_BT_APL },
             { "Radio FM", Odtwarzacz.P_FM, Odtwarzacz.P_FM },
-            { "DAB+", Odtwarzacz.P_DAB, Odtwarzacz.P_DAB },
             { "Spotify", Odtwarzacz.P_SPOTIFY, Odtwarzacz.P_SPOTIFY },
             { "YouTube", Odtwarzacz.P_YT, Odtwarzacz.P_YT },
     };
@@ -58,6 +57,7 @@ final class Zrodla {
             if (!g.uruchomCicho(z[2])) g.toast("Brak aplikacji: " + z[0]);
             return;
         }
+        IphonePierwszy.wybrano(g, z[1], "X5: źródło " + z[0]);
         final int nr = ++proba;
         wlaczane = z[1];
         wyniki.put(z[1], "włączam…");

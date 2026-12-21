@@ -214,7 +214,6 @@ public class SkrajneTest {
             zrob(a, "skr-" + s + "-" + tr + "-pusto", false);
         }
         // Test w aucie w każdym wyglądzie (ciemny i jasny): start, źródła muzyki, wygląd
-        DiagDodatki.pominDab = true;
         for (String tr : tryby) for (String s : style) {
             a.getSharedPreferences("x5", 0).edit().putString("tryb", tr).putString("styl_startu", s).commit();
             wywolaj(a, "startTestu", 0);

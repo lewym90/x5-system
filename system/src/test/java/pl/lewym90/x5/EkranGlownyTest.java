@@ -71,13 +71,21 @@ public class EkranGlownyTest {
         assertEquals("muzyka", g.biezacy);
         Motyw.prefs(g).edit().remove(PoOdpaleniu.P_OFF).commit();
 
-        // przycisk otwartych aplikacji przy zegarze: bez usługi dostępności – podpowiedź zamiast ciszy
+        // przycisk przy zegarze (od 1.14): własny panel „Otwarte aplikacje”, także bez usługi dostępności; domek i Wstecz go zamykają
         Klawisze.ja = null; Klawisze.dziala = false;
         java.lang.reflect.Method m = StatusIkony.class.getDeclaredMethod("stos");
         m.setAccessible(true);
         m.invoke(g.status);
-        assertTrue(String.valueOf(org.robolectric.shadows.ShadowToast.getTextOfLatestToast()).contains("Ułatwieniach dostępu"));
-        assertTrue(EkranGlowny.raport(g).contains("STOS APLIKACJI"));
+        assertTrue(g.otwarte != null && g.otwarte.otwarty());
+        g.zbuduj();
+        assertTrue("panel przetrwa przebudowę ekranu", g.otwarte != null && g.otwarte.otwarty());
+        g.onNewIntent(new Intent(g, Glowna.class).setAction(EkranGlowny.AKCJA_DOM));
+        assertFalse(g.otwarte.otwarty());
+        assertEquals("muzyka", g.biezacy);
+        m.invoke(g.status);
+        g.onBackPressed();
+        assertFalse(g.otwarte.otwarty());
+        assertTrue(OtwarteAplikacje.raport(g).contains("panel otwarty"));
 
         EkranGlowny.przywroc(g, "test");
         assertFalse(EkranGlowny.wlaczone(g));

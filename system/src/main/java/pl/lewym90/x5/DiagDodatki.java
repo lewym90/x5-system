@@ -30,9 +30,8 @@ import java.util.List;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 
-/** Dodatkowe testy (wersja 1.1): ekran główny, uruchamianie aplikacji producenta, telefon, DAB, sieć, GPS, nakładki, klawisze w tle. */
+/** Dodatkowe testy (wersja 1.1): ekran główny, uruchamianie aplikacji producenta, telefon, sieć, GPS, nakładki, klawisze w tle (DAB+ usunięty w 1.14). */
 final class DiagDodatki {
-    static boolean pominDab = false;   // tylko w teście na komputerze (symulator nie ma usługi DAB)
 
     static String statyczne(Context c, Diagnostyka.Log log) {
         StringBuilder s = new StringBuilder();
@@ -54,7 +53,6 @@ final class DiagDodatki {
         Object[][] cele = {
                 { "CarPlay (CarLetter)", pm.getLaunchIntentForPackage("com.carletter.car") },
                 { "Radio FM", pm.getLaunchIntentForPackage("com.imotor.fmam") },
-                { "DAB+", pm.getLaunchIntentForPackage("com.ex.dabplayer.pad") },
                 { "BT Telefon", pm.getLaunchIntentForPackage("com.imotor.contacts") },
                 { "Muzyka BT producenta", pm.getLaunchIntentForPackage("com.imotor.btmusic") },
                 { "Korektor (akcja)", new Intent("com.imotor.settings.SOUND_SETTINGS") },
@@ -86,8 +84,6 @@ final class DiagDodatki {
             s.append(x[0]).append(": ").append(w).append('\n');
         }
         s.append("Usługa radia FM (sterowanie stacjami): ").append(usluga(pm, new Intent("com.imotor.radio.ACITON_NEXT_STATION").setPackage("com.imotor.fmam"))).append('\n');
-        s.append("Usługa DAB (sterowanie): ").append(usluga(pm, new Intent("dab.extra.ctrl.action").setPackage("com.ex.dabplayer.pad"))).append('\n');
-        s.append("Usługa DAB (lista stacji, MediaBrowser): ").append(usluga(pm, new Intent("android.media.browse.MediaBrowserService").setPackage("com.ex.dabplayer.pad"))).append('\n');
         s.append("Usługa modułu auta: ").append(usluga(pm, new Intent("imotor.intent.action.VEHICLE_SERVICE").setPackage("com.clw.vehicleinfos"))).append('\n');
 
         log.dopisz("Telefon (Telecom)…");
@@ -143,9 +139,6 @@ final class DiagDodatki {
         s.append("\n=== GPS ===\n");
         s.append(gnssMigawka(c)).append('\n');
 
-        log.dopisz("DAB+ (lista stacji)…");
-        s.append("\n=== DAB+: LISTA STACJI PRZEZ MediaBrowser ===\n");
-        s.append(pominDab ? "(pominięte)" : dab(c)).append('\n');
 
         log.dopisz("Odtwarzacze…");
         if (c instanceof Glowna) s.append("\n=== ŹRÓDŁA MUZYKI (włączanie z X5, od 1.8) ===\n").append(Zrodla.opis((Glowna) c));
@@ -206,38 +199,6 @@ final class DiagDodatki {
             h.post(() -> lm.unregisterGnssStatusCallback(cb));
             s.append("Satelity: ").append(w[0] < 0 ? "brak danych w 8 s" : w[0] + " widocznych, " + w[1] + " użytych");
         } catch (Throwable t) { s.append("błąd: ").append(t); }
-        return s.toString();
-    }
-
-    static String dab(Context c) {
-        StringBuilder s = new StringBuilder();
-        CountDownLatch cd = new CountDownLatch(1);
-        Handler h = new Handler(Looper.getMainLooper());
-        final MediaBrowser[] mb = new MediaBrowser[1];
-        h.post(() -> {
-            try {
-                mb[0] = new MediaBrowser(c, new ComponentName("com.ex.dabplayer.pad", "com.ex.dabplayer.pad.service.DabMediaService"), new MediaBrowser.ConnectionCallback() {
-                    @Override public void onConnected() {
-                        String root = mb[0].getRoot();
-                        s.append("Połączono. Korzeń: ").append(root).append('\n');
-                        mb[0].subscribe(root, new MediaBrowser.SubscriptionCallback() {
-                            @Override public void onChildrenLoaded(String id, List<MediaBrowser.MediaItem> dzieci) {
-                                s.append("Pozycji: ").append(dzieci.size()).append('\n');
-                                int n = 0;
-                                for (MediaBrowser.MediaItem it : dzieci) { if (n++ >= 15) break; s.append("  ").append(it.getDescription().getTitle()).append(it.isBrowsable() ? " [folder]" : "").append(it.isPlayable() ? " [gra]" : "").append('\n'); }
-                                cd.countDown();
-                            }
-                            @Override public void onError(String id) { s.append("Błąd listy\n"); cd.countDown(); }
-                        });
-                    }
-                    @Override public void onConnectionFailed() { s.append("Odmowa połączenia (usługa prywatna albo wymaga uprawnień)\n"); cd.countDown(); }
-                    @Override public void onConnectionSuspended() { s.append("Przerwane\n"); cd.countDown(); }
-                }, null);
-                mb[0].connect();
-            } catch (Throwable t) { s.append("błąd: ").append(t).append('\n'); cd.countDown(); }
-        });
-        try { if (!cd.await(10, TimeUnit.SECONDS)) s.append("Brak odpowiedzi w 10 s\n"); } catch (InterruptedException ignored) { }
-        h.post(() -> { try { if (mb[0] != null) mb[0].disconnect(); } catch (Throwable ignored) { } });
         return s.toString();
     }
 

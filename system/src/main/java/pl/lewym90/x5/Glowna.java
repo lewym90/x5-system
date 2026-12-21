@@ -75,6 +75,8 @@ public class Glowna extends Activity {
     Telefon telefon;                   // ekran Telefon (od 1.8), gdy otwarty
     private StartZegary.TarczaMuzyki tarczaMuz;   // „Zegary X5”: okładka w tarczy na ekranie Muzyka
     boolean kalOtwarty;                // karta ma być otwarta (przetrwa przebudowę ekranu)
+    OtwarteAplikacje otwarte;          // panel „Otwarte aplikacje” (od 1.14) albo null
+    boolean aplOtwarte;                // panel ma być otwarty (przetrwa przebudowę ekranu)
     TestWAucie test;                   // prowadzony test (null = nie trwa)
     Nawigacja nawi;                    // moja nawigacja (strona lewym90.github.io/nawigacja) – warstwa pod ekranem
     private String poNawigacji = "start";   // dokąd wraca przycisk „X5” z nawigacji
@@ -141,6 +143,7 @@ public class Glowna extends Activity {
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b);
         EkranGlowny.pilnujAwarii(this);
+        try { Sterowanie.poStarcie(this); } catch (Throwable ignored) { }   // przerwana próba „Sterowanie radiem” – powrót wartości
         Ui.czcionki(this);
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         pelnyEkran();
@@ -253,6 +256,7 @@ public class Glowna extends Activity {
         if (test != null) return;                           // test trwa – zostaje na swoim kroku
         if (EkranGlowny.autoZgaszone(this)) return;        // to radio przed snem, nie kierowca – ekran zostaje jak był
         if (telefon != null && telefon.otwartaNakladka()) telefon.zamknijNakladke();
+        if (otwarte != null && otwarte.otwarty()) { otwarte.zamknijPanel(); return; }
         if (biezacy.equals("nawigacja")) { wrocZNawigacji(); return; }
         if (biezacy.equals("start") && karta != null) { karta.zamknij(); return; }
         if (!biezacy.equals("start")) pokaz("start");
@@ -260,11 +264,13 @@ public class Glowna extends Activity {
 
     @Override protected void onActivityResult(int kod, int wynik, Intent dane) {
         super.onActivityResult(kod, wynik, dane);
+        if (kod == TestWAucie.KOD_MOWY && test != null) test.mowaZOkna(dane);
         if (kod == EkranGlowny.KOD_ROLI) { EkranGlowny.wynikRoli(this, wynik); if (biezacy.equals("ustawienia")) zbuduj(); }
     }
 
     @Override protected void onDestroy() {
         super.onDestroy();
+        try { Sterowanie.sprzatnij(this); } catch (Throwable ignored) { }
         serwer.stop();
         odt.stop();
         ukryjPowrot();
@@ -295,6 +301,7 @@ public class Glowna extends Activity {
     }
 
     @Override public void onBackPressed() {
+        if (otwarte != null && otwarte.otwarty()) { otwarte.zamknijPanel(); return; }
         if (biezacy.equals("start") && karta != null) { karta.zamknij(); return; }
         if (telefon != null && telefon.otwartaNakladka()) { telefon.zamknijNakladke(); return; }
         if (biezacy.equals("test") && test != null) { test.przerwij(); return; }
@@ -368,7 +375,7 @@ public class Glowna extends Activity {
         if (status != null) status.usun();
         ekran.removeAllViews();
         status = new StatusIkony(this);
-        start = null; karta = null; telefon = null; tarczaMuz = null;
+        start = null; karta = null; telefon = null; tarczaMuz = null; otwarte = null;
         ekran.setVisibility(naw ? View.GONE : View.VISIBLE);
         nawi.pokaz(naw);
         tvZegar = tvData = tvTemp = tvMiasto = tvStatus = tvL2 = tvL3 = tvZegarMaly = null;
@@ -388,8 +395,15 @@ public class Glowna extends Activity {
         odswiezZegar(); odswiezPogode(); odswiezKalendarz(); odswiezMuzyke(); odswiezNawigacje(); odswiezPozycje();
         if (m.styl.equals(StartNowy.CERAMIKA)) Ceramika.bezPrzycinania(ekran);   // cienie kart wychodzą poza ich obrys
         status.dodaj();
+        if (aplOtwarte && !naw) pokazOtwarte();
         if (wierzch == null) wierzch = new Wierzch(this);
         wierzch.doEkranu();
+    }
+
+    /** Panel „Otwarte aplikacje” (przycisk przy zegarze). */
+    void pokazOtwarte() {
+        if (otwarte == null) otwarte = new OtwarteAplikacje(this);
+        otwarte.pokaz();
     }
 
     // ------------------------------------------------------------------ START
@@ -1106,7 +1120,9 @@ public class Glowna extends Activity {
         zad(l, Motyw.prefs(this).getLong(EkranGlowny.P_PRZ_ZROBIONE, 0) > 0, "przyciski radia", "Sprawdź przyciski radia",
                 "naciskasz po kolei przyciski na radiu – X5 zapisze, co każdy robi · ok. 2 min", "Sprawdź", () -> startTestu(TestWAucie.K_RADIO), false);
         zad(l, Motyw.prefs(this).getLong(Badanie.P_ZROBIONE, 0) > 0, "badanie radia", "Sprawdź, co zrobimy sami w radiu",
-                "FM, DAB+, muzyka, AUX, korektor, ekran, mikrofon, telefon, auto · ok. 25 min, X5 tylko patrzy", "Sprawdź", () -> startTestu(TestWAucie.B_START), false);
+                "FM, muzyka, AUX, korektor, ekran, mikrofon, telefon, auto · ok. 25 min, X5 tylko patrzy", "Sprawdź", () -> startTestu(TestWAucie.B_START), false);
+        zad(l, Motyw.prefs(this).getLong(Sterowanie.P_ZROBIONE, 0) > 0, "sterowanie radiem", "Sprawdź sterowanie radiem",
+                "FM, korektor, ekran, aplikacje, telefon, iPhone, mikrofon · ok. 50 min", "Sprawdź", () -> startTestu(TestWAucie.S_START), false);
         boolean lok = zgoda(Manifest.permission.ACCESS_FINE_LOCATION);
         zad(l, lok, "lokalizacja", "Zezwól na lokalizację", "mapa, prędkość, pogoda i fotoradary", "Zezwól",
                 () -> requestPermissions(new String[] { Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION }, 1), false);
@@ -1529,6 +1545,9 @@ public class Glowna extends Activity {
                 () -> { try { startActivity(new Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)); } catch (Throwable e) { toast("Nie udało się otworzyć"); } });
 
         tytulSekcji(p, "Muzyka", "");
+        boolean ip = IphonePierwszy.wlaczone(this);
+        wiersz(p, "iPhone wygrywa", ip ? "puścisz utwór na iPhonie – radio od razu gra iPhone'a, nawet gdy grało radio FM" : "wyłączone – po puszczeniu na iPhonie trzeba stuknąć „graj” w X5",
+                ip ? OK : INFO, ip ? "Wyłącz" : "Włącz", () -> { IphonePierwszy.ustaw(this, !ip); zbuduj(); });
         boolean zrApl = Motyw.prefs(this).getBoolean("zr_aplikacja", true);
         wiersz(p, "Gdy źródło muzyki nie włączy się samo", zrApl ? "otwieram na 3 s aplikację producenta i wracam" : "nic nie otwieram", zrApl ? OK : INFO,
                 zrApl ? "Wyłącz" : "Włącz", () -> { Motyw.prefs(this).edit().putBoolean("zr_aplikacja", !zrApl).apply(); zbuduj(); });
@@ -1568,8 +1587,11 @@ public class Glowna extends Activity {
                 : "czy X5 może sam startować po odpaleniu auta, wsteczny, światła · ok. 10 min", Motyw.prefs(this).getLong("moz_zrobione", 0) > 0 ? OK : INFO,
                 "Sprawdź", () -> startTestu(TestWAucie.M_START));
         boolean bad = Motyw.prefs(this).getLong(Badanie.P_ZROBIONE, 0) > 0;
-        wiersz(p, "Co zrobimy sami – sprawdź radio", bad ? "sprawdzone – możesz powtórzyć" : "FM, DAB+, muzyka, AUX, korektor, ekran, mikrofon, telefon, auto · ok. 25 min, tylko odczyt",
+        wiersz(p, "Co zrobimy sami – sprawdź radio", bad ? "sprawdzone – możesz powtórzyć" : "FM, muzyka, AUX, korektor, ekran, mikrofon, telefon, auto · ok. 25 min, tylko odczyt",
                 bad ? OK : INFO, "Sprawdź", () -> startTestu(TestWAucie.B_START));
+        boolean ster = Motyw.prefs(this).getLong(Sterowanie.P_ZROBIONE, 0) > 0;
+        wiersz(p, "Sterowanie radiem – sprawdź", ster ? "sprawdzone – możesz powtórzyć" : "FM, korektor, ekran, aplikacje, telefon, iPhone, mikrofon · ok. 50 min, zmiana na chwilę i powrót",
+                ster ? OK : INFO, "Sprawdź", () -> startTestu(TestWAucie.S_START));
         if (SerwerX5.polaczony(this)) {
             LinearLayout r2 = Ui.poziom(this, 14);
             r2.setGravity(Gravity.CENTER_VERTICAL);
@@ -1819,7 +1841,7 @@ public class Glowna extends Activity {
         if (!odt.jest()) {
             muzykaTresc.setVisibility(View.INVISIBLE); muzykaBrak.setVisibility(View.VISIBLE);
             tvBrakTytul.setText("Nic nie gra");
-            tvBrakOpis.setText(chipyZrodel != null ? "Wybierz źródło u góry albo włącz muzykę na iPhonie." : "Stuknij, żeby wybrać: iPhone, Radio FM, DAB+.");
+            tvBrakOpis.setText(chipyZrodel != null ? "Wybierz źródło u góry albo włącz muzykę na iPhonie." : "Stuknij, żeby wybrać: iPhone albo Radio FM.");
             muzykaBrak.setOnClickListener(null);
             muzykaBrak.setClickable(false);
             return;

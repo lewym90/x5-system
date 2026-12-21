@@ -19,7 +19,8 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * Śledzi, co gra w radiu (iPhone przez Bluetooth, Radio FM, DAB+, YouTube…) i pozwala tym sterować.
+ * Śledzi, co gra w radiu (iPhone przez Bluetooth, Radio FM, YouTube…) i pozwala tym sterować.
+ * DAB+ od 1.14 ignorowany całkowicie (właściciel nie ma anteny – „szkoda zaśmiecać aplikacji”).
  * Obserwuje WSZYSTKIE odtwarzacze naraz – gdy włączysz radio FM, karta przełącza się sama na to, co zaczęło grać ostatnie.
  */
 final class Odtwarzacz {
@@ -69,7 +70,7 @@ final class Odtwarzacz {
             try { lista = msm.getActiveSessions(new ComponentName(c, Sluchacz.class)); } catch (Throwable t) { lista = null; }
         }
         List<MediaController> nowe = new ArrayList<>();
-        if (lista != null) for (MediaController m : lista) if (!m.getPackageName().equals(c.getPackageName())) nowe.add(m);
+        if (lista != null) for (MediaController m : lista) if (!m.getPackageName().equals(c.getPackageName()) && !m.getPackageName().equals(P_DAB)) nowe.add(m);
         // odpinamy tych, których już nie ma
         for (MediaController s : wszystkie) {
             boolean jest = false;
@@ -82,9 +83,14 @@ final class Odtwarzacz {
             for (MediaController s : wszystkie) if (s.getSessionToken().equals(n.getSessionToken())) stary = s;
             if (stary != null) { wynik.add(stary); continue; }
             final MediaController k = n;
+            final boolean iphone = P_BT.equals(k.getPackageName());
             MediaController.Callback cb = new MediaController.Callback() {
-                @Override public void onMetadataChanged(MediaMetadata md) { wybierz(); }
+                @Override public void onMetadataChanged(MediaMetadata md) {
+                    if (iphone && md != null) { CharSequence t = md.getText(MediaMetadata.METADATA_KEY_TITLE); IphonePierwszy.utwor(c, k, t == null ? "" : t.toString().trim()); }
+                    wybierz();
+                }
                 @Override public void onPlaybackStateChanged(PlaybackState st) {
+                    if (iphone && st != null) IphonePierwszy.stan(c, k, st.getState());
                     if (st != null && graStan(st.getState())) { if (!zaczeloGrac.containsKey(k.getSessionToken())) zaczeloGrac.put(k.getSessionToken(), SystemClock.elapsedRealtime()); }
                     else zaczeloGrac.remove(k.getSessionToken());
                     wybierz();
@@ -126,13 +132,12 @@ final class Odtwarzacz {
         return kontroler.getMetadata() != null || graStan(s) || s == PlaybackState.STATE_PAUSED;
     }
     String pakiet() { return kontroler == null ? "" : kontroler.getPackageName(); }
-    boolean radio() { String p = pakiet(); return p.equals(P_FM) || p.equals(P_DAB); }
+    boolean radio() { return pakiet().equals(P_FM); }
 
     /** Nazwa źródła do pokazania nad tytułem, albo null (wtedy nazwa aplikacji). */
     static String zrodlo(String pkg) {
         if (pkg.equals(P_BT) || pkg.equals(P_BT_APL)) return "iPhone · Bluetooth";
         if (pkg.equals(P_FM)) return "Radio FM";
-        if (pkg.equals(P_DAB)) return "DAB+";
         if (pkg.equals(P_SPOTIFY)) return "Spotify";
         if (pkg.equals(P_YT)) return "YouTube";
         if (pkg.equals("com.spotify.music")) return "Spotify";
@@ -214,18 +219,26 @@ final class Odtwarzacz {
     }
 
     // ---- sterowanie
-    void graj() { if (kontroler != null) kontroler.getTransportControls().play(); }
-    void pauza() { if (kontroler != null) kontroler.getTransportControls().pause(); }
+    void graj() { if (kontroler != null) { steruje(); kontroler.getTransportControls().play(); } }
+    void pauza() { if (kontroler != null) { steruje(); kontroler.getTransportControls().pause(); } }
+
+    /** Własne sterowanie X5 – dla „iPhone wygrywa”: iPhone = nasze sterowanie, inne źródło = wybór kierowcy. */
+    private void steruje() {
+        String p = pakiet();
+        if (p.equals(P_BT)) IphonePierwszy.x5Steruje(); else IphonePierwszy.wybrano(c, p, "X5: graj/pauza");
+    }
     void przelacz() { if (gra()) pauza(); else graj(); }
 
     /** Radio FM nie zawsze obsługuje „następny” przez odtwarzacz – wtedy wysyłamy polecenie do usługi radia (jak jego przycisk). */
     void nastepny() {
         if (kontroler == null) return;
+        if (pakiet().equals(P_BT)) IphonePierwszy.x5Steruje();
         if (pakiet().equals(P_FM) && (akcje() & PlaybackState.ACTION_SKIP_TO_NEXT) == 0) { radio("com.imotor.radio.ACITON_NEXT_STATION"); return; }
         kontroler.getTransportControls().skipToNext();
     }
     void poprzedni() {
         if (kontroler == null) return;
+        if (pakiet().equals(P_BT)) IphonePierwszy.x5Steruje();
         if (pakiet().equals(P_FM) && (akcje() & PlaybackState.ACTION_SKIP_TO_PREVIOUS) == 0) { radio("com.imotor.radio.ACTION_PREV_STATION"); return; }
         kontroler.getTransportControls().skipToPrevious();
     }

@@ -146,7 +146,6 @@ public class EkranyTest {
         pi.applicationInfo.packageName = "net.osmand"; pi.applicationInfo.nonLocalizedLabel = "OsmAnd";
         org.robolectric.Shadows.shadowOf(a.getPackageManager()).installPackage(pi);
         // test w aucie – każdy krok
-        DiagDodatki.pominDab = true;
         wywolaj(a, "startTestu", 0);
         ShadowLooper.idleMainLooper();
         zapisz(a, "test-00-start");
