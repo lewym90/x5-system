@@ -80,7 +80,7 @@ public class Jazda extends Service implements LocationListener {
 
     /** Usługa ma sens, gdy coś z niej korzysta: Serwer X5, fotoradary, jazda służbowa, SMS-y albo test możliwości radia. */
     static boolean potrzebna(Context c) {
-        return SerwerX5.polaczony(c) || Fotoradary.wlaczone(c) || Kilometrowka.trwa(c) || Mozliwosci.trwa(c) || KameraCofania.blokada(c)
+        return SerwerX5.polaczony(c) || Fotoradary.wlaczone(c) || Kilometrowka.trwa(c) || Mozliwosci.trwa(c) || KameraCofania.blokada(c) || PoOdpaleniu.wlaczone(c)
                 || c.checkSelfPermission(Manifest.permission.RECEIVE_SMS) == PackageManager.PERMISSION_GRANTED;
     }
 
@@ -108,12 +108,12 @@ public class Jazda extends Service implements LocationListener {
         // od 1.11.1: sygnały budzenia radia (zawsze) i test możliwości radia (tylko w czasie testu)
         rejestrator = new Mozliwosci.Rejestrator(this);
         rejestrator.start();
-        // od 1.11.2: bez kamery cofania – zamykamy pusty ekran kamery przy wstecznym
-        straznik = new KameraCofania.Straznik(this);
-        straznik.start();
+        // od 1.11.2/1.12: sygnały radia – zapłon, zgaszenie, sen, obudzenie (X5 po odpaleniu) i wsteczny (blokada kamery)
+        sygnaly = new SygnalyRadia(this);
+        sygnaly.start();
     }
 
-    private KameraCofania.Straznik straznik;
+    private SygnalyRadia sygnaly;
 
     private Mozliwosci.Rejestrator rejestrator;
 
@@ -139,7 +139,7 @@ public class Jazda extends Service implements LocationListener {
         try { unregisterReceiver(sms); } catch (Throwable ignored) { }
         try { if (wylaczenie != null) unregisterReceiver(wylaczenie); } catch (Throwable ignored) { }
         if (rejestrator != null) rejestrator.stop();
-        if (straznik != null) straznik.stop();
+        if (sygnaly != null) sygnaly.stop();
         super.onDestroy();
     }
 

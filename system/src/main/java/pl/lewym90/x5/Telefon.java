@@ -536,10 +536,10 @@ final class Telefon {
         View teraz = przyciskNakladki("Dzwoń teraz", R.drawable.ic_phone, true);
         List<View> b = new ArrayList<>();
         b.add(anuluj); b.add(teraz);
-        dzwonPo = () -> { zamknijNakladke(); polacz(nazwa, nr); };
+        Runnable po = () -> { zamknijNakladke(); polacz(nazwa, nr); };
         anuluj.setOnClickListener(v -> zamknijNakladke());
         teraz.setOnClickListener(v -> { Runnable r = dzwonPo; if (r != null) r.run(); });
-        nakladka("Dzwonię do: " + nazwa, (typ == null || typ.isEmpty() ? "" : typ + ", ") + nr, b, dzwonPo);
+        nakladka("Dzwonię do: " + nazwa, (typ == null || typ.isEmpty() ? "" : typ + ", ") + nr, b, po);
     }
 
     private View przyciskNakladki(String t, int ik, boolean glowny) {
@@ -556,6 +556,8 @@ final class Telefon {
     /** Okno nad ekranem (wybór numeru, „Dzwonię do…”); po = co zrobić po 2 s (null = czekaj na wybór). */
     private void nakladka(String tyt, String opis, List<View> przyciski, Runnable po) {
         zamknijNakladke();
+        // dopiero PO zamknięciu poprzedniego okna (do 1.11.2 zerowało to „Dzwoń teraz” i odliczanie – nic nie dzwoniło)
+        dzwonPo = po;
         FrameLayout e = g.ekran;
         nakladka = new FrameLayout(g);
         nakladka.setTranslationZ(300);
@@ -612,9 +614,49 @@ final class Telefon {
             g.toast("Zezwól X5 System na dzwonienie i stuknij jeszcze raz");
             return;
         }
-        g.dopiszDiag("TELEFON: dzwonię (" + (nr.length() > 3 ? "…" + nr.substring(nr.length() - 3) : nr) + ")");
+        polaczZ(g, nr);
+    }
+
+    // ------------------------------------------------------------------ dzwonienie przez iPhone'a (od 1.12: sprawdzamy, czy poszło)
+    static final List<String> DZIENNIK = new ArrayList<>();
+
+    static void dziennik(Glowna g, String s) {
+        String l = new SimpleDateFormat("d.MM HH:mm:ss", Locale.ROOT).format(new Date()) + "  " + s;
+        synchronized (DZIENNIK) { DZIENNIK.add(l); if (DZIENNIK.size() > 30) DZIENNIK.remove(0); }
+        g.dopiszDiag("TELEFON: " + s);
+    }
+
+    static String koncowka(String nr) { return nr.length() > 3 ? "…" + nr.substring(nr.length() - 3) : nr; }
+
+    /** Systemem połączeń Androida (konto HFP iPhone'a); po 5 s sprawdzamy, czy trwa połączenie – jak nie, wprost przez Bluetooth (HFP). */
+    static void polaczZ(Glowna g, String nr) {
+        dziennik(g, "dzwonię (" + koncowka(nr) + ") przez system połączeń");
         try { g.startActivity(new Intent(Intent.ACTION_CALL, Uri.fromParts("tel", nr, null)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); }
-        catch (Throwable t) { g.toast("Nie udało się zadzwonić – czy iPhone jest połączony?"); g.dopiszDiag("TELEFON: błąd połączenia – " + t); }
+        catch (Throwable t) { dziennik(g, "system połączeń odmówił – " + t.getClass().getSimpleName() + ": " + t.getMessage()); }
+        g.h.postDelayed(() -> {
+            Boolean rozmowa = wRozmowie(g);
+            if (Boolean.TRUE.equals(rozmowa)) { dziennik(g, "połączenie trwa – system połączeń zadziałał"); return; }
+            if (rozmowa == null) { dziennik(g, "nie wiem, czy dzwoni – brak zgody na stan telefonu"); return; }
+            dziennik(g, "po 5 s nie dzwoni – próbuję wprost przez Bluetooth (HFP)");
+            Hfp.dzwon(g, nr, w -> g.h.post(() -> {
+                dziennik(g, "Bluetooth (HFP): " + w);
+                if (!w.startsWith("OK")) g.toast("Radio nie zadzwoniło – zadzwoń z iPhone'a albo przez „Telefon radia”");
+            }));
+        }, 5000);
+    }
+
+    /** null = nie wiadomo (brak zgody). */
+    static Boolean wRozmowie(Glowna g) {
+        try {
+            TelecomManager tm = (TelecomManager) g.getSystemService(android.content.Context.TELECOM_SERVICE);
+            return tm != null && tm.isInCall();
+        } catch (SecurityException e) { return null; } catch (Throwable t) { return false; }
+    }
+
+    static String raport() {
+        StringBuilder s = new StringBuilder("\n=== DZWONIENIE (od 1.12) ===\n");
+        synchronized (DZIENNIK) { if (DZIENNIK.isEmpty()) s.append("od startu X5 nie dzwoniłeś\n"); for (String l : DZIENNIK) s.append("  ").append(l).append('\n'); }
+        return s.toString();
     }
 
     // ------------------------------------------------------------------ stany

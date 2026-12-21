@@ -7,8 +7,8 @@ android {
         applicationId 'pl.lewym90.x5system'
         minSdk 24
         targetSdk 34
-        versionCode 22
-        versionName '1.11.2'
+        versionCode 23
+        versionName '1.12'
     }
     buildFeatures { buildConfig true }
     signingConfigs {

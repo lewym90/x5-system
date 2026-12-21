@@ -206,6 +206,12 @@ public class Glowna extends Activity {
         Klawisze.przechwyt = this::obsluzKlawisz;
         // test możliwości radia trwa (np. radio zasnęło albo uruchomiło się od nowa w trakcie) – wracamy do niego
         Mozliwosci.x5Widoczny(this);
+        PoOdpaleniu.x5Widoczny(this);
+        // po długim postoju X5 zaczyna od Startu (chyba że trwa test albo moja nawigacja prowadzi)
+        if (PoOdpaleniu.doStartu) {
+            PoOdpaleniu.doStartu = false;
+            if (test == null && !biezacy.equals("start") && !(biezacy.equals("nawigacja") && nawi.prowadzi)) { biezacy = "start"; kalOtwarty = false; zbuduj(); }
+        }
         if (test == null && Mozliwosci.trwa(this)) { test = new TestWAucie(this, Mozliwosci.krok(this)); biezacy = "test"; }
         if (test != null) test.wrocono();
         if (biezacy.equals("test") || biezacy.equals("ustawienia")) zbuduj();
@@ -1466,6 +1472,15 @@ public class Glowna extends Activity {
                 Aktualizacja.pobiera ? null : Aktualizacja.nowa != null ? "Zainstaluj" : "Sprawdź",
                 () -> { if (Aktualizacja.nowa != null) Aktualizacja.instaluj(this); else { Aktualizacja.sprawdz(this, true); toast("Sprawdzam na GitHubie…"); } });
 
+        tytulSekcji(p, "Po odpaleniu auta", "X5 nie budzi radia – reaguje tylko na start, który radio robi samo");
+        boolean po = PoOdpaleniu.wlaczone(this);
+        wiersz(p, "X5 sam na ekranie", po ? "włączone – po odpaleniu radio od razu pokazuje X5 System" : "wyłączone – po odpaleniu radio pokazuje swój ekran",
+                po ? OK : INFO, po ? "Wyłącz" : "Włącz", () -> { PoOdpaleniu.ustaw(this, !po); if (!po) Jazda.start(this); zbuduj(); });
+        String alarm = PoOdpaleniu.alarm(this);
+        wiersz(p, "Akumulator – sen radia", alarm.isEmpty() ? PoOdpaleniu.opisSnu(this) : "radio nie zasnęło po zgaszeniu – " + alarm,
+                alarm.isEmpty() ? (PoOdpaleniu.postoje(this).isEmpty() ? INFO : OK) : UWAGA, null, null);
+        uwaga(p, "Po zgaszeniu radio czuwa chwilę i zasypia – X5 tego nie blokuje i nie budzi go na postoju. Każdy postój jest zapisany w raporcie diagnostyki.");
+
         tytulSekcji(p, "Zgody", "bez nich część rzeczy nie działa");
         boolean lok = zgoda(Manifest.permission.ACCESS_FINE_LOCATION);
         wiersz(p, "Lokalizacja", lok ? "włączona – mapa, prędkość, pogoda, fotoradary" : "wyłączona – mapa i fotoradary nie działają", lok ? OK : UWAGA,
@@ -2056,9 +2071,7 @@ public class Glowna extends Activity {
             toast("Zezwól X5 System na dzwonienie i stuknij jeszcze raz");
             return;
         }
-        dopiszDiag("TELEFON: dzwonię (" + (nr.length() > 3 ? "…" + nr.substring(nr.length() - 3) : nr) + ")");
-        try { startActivity(new Intent(Intent.ACTION_CALL, Uri.fromParts("tel", nr, null)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); }
-        catch (Throwable t) { toast("Nie udało się zadzwonić – czy iPhone jest połączony?"); }
+        Telefon.polaczZ(this, nr);
     }
 
     /** Plan z kopii w radiu (po starcie bez internetu). */

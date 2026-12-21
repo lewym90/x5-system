@@ -12,5 +12,7 @@ public class Start extends BroadcastReceiver {
                 .putInt("start_ile", Motyw.prefs(c).getInt("start_ile", 0) + 1).apply();
         Mozliwosci.sygnal(c, String.valueOf(i.getAction()));
         Jazda.start(c);
+        // od 1.12: po pełnym starcie radia (albo gdy radio wyśle sygnał zapłonu do aplikacji) – X5 na ekran
+        PoOdpaleniu.zaplon(c, "start radia (" + Mozliwosci.krotko(String.valueOf(i.getAction())) + ")");
     }
 }

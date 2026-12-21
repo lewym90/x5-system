@@ -380,4 +380,33 @@ public class NoweTest {
         p.edit().putString("styl_startu", "klasyczny").putString("tryb", "auto").remove(KameraCofania.P_BLOKADA).commit();
         c.pause().stop().destroy();
     }
+
+    /** 1.12: Ustawienia → System – „Po odpaleniu auta” i akumulator, we wszystkich wyglądach (zrzuty n112-*). */
+    @Test public void odpalenie112() throws Exception {
+        SkrajneTest.RAPORT.clear();
+        ActivityController<Glowna> c = Robolectric.buildActivity(Glowna.class).create();
+        Glowna a = StyleEkranowTest.przygotuj(c, false);
+        android.content.SharedPreferences p = a.getSharedPreferences("x5", 0);
+        String zwykly = "21.12 09:29 · postój 13 godz. 12 min · zasnęło po 35,2 s · spało 13 godz. 11 min\n";
+        String alarm = "22.12 18:02 · postój 2 godz. 0 min · nie spało · UWAGA: czuwało 2 godz. 0 min\n";
+        File wf = new File("/tmp/x5-nowe.txt");
+        String[] style = StartNowy.STYLE, tryby = { "ciemny", "jasny" };
+        if (wf.exists()) { String[] ln = new String(java.nio.file.Files.readAllBytes(wf.toPath()), "UTF-8").split("\n"); if (ln.length > 0 && !ln[0].trim().isEmpty()) style = ln[0].trim().split(","); if (ln.length > 1 && !ln[1].trim().isEmpty()) tryby = ln[1].trim().split(","); }
+        for (String tr : tryby) for (String s : style) {
+            p.edit().putString("tryb", tr).putString("styl_startu", s).putString(PoOdpaleniu.P_HIST, zwykly).putBoolean(PoOdpaleniu.P_WL, true).commit();
+            String pf = "n112-" + s + "-" + tr + "-";
+            ustaw(a, "sekcja", "system");
+            wywolaj(a, "pokaz", "ustawienia");
+            ShadowLooper.idleMainLooper(100, TimeUnit.MILLISECONDS);
+            SkrajneTest.zrob(a, pf + "system", false);
+            p.edit().putString(PoOdpaleniu.P_HIST, alarm).putBoolean(PoOdpaleniu.P_WL, false).commit();
+            wywolaj(a, "zbuduj");
+            ShadowLooper.idleMainLooper(100, TimeUnit.MILLISECONDS);
+            SkrajneTest.zrob(a, pf + "system-alarm", false);
+        }
+        new File("build/ekrany").mkdirs();
+        try (java.io.FileWriter f = new java.io.FileWriter("build/ekrany/nowe112.txt")) { for (String x : SkrajneTest.RAPORT) f.write(x); }
+        p.edit().putString("styl_startu", "klasyczny").putString("tryb", "auto").remove(PoOdpaleniu.P_HIST).remove(PoOdpaleniu.P_WL).commit();
+        c.pause().stop().destroy();
+    }
 }

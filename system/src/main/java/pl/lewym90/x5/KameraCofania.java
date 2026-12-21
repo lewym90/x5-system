@@ -1,12 +1,8 @@
 package pl.lewym90.x5;
 
-import android.content.BroadcastReceiver;
 import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
-import android.content.IntentFilter;
-import android.database.ContentObserver;
-import android.os.Build;
 import android.os.Handler;
 import android.os.Looper;
 import android.provider.Settings;
@@ -134,52 +130,12 @@ final class KameraCofania {
         return s.toString();
     }
 
-    /** Pilnuje wstecznego w usłudze Jazda (działa też, gdy X5 nie jest na ekranie). */
-    static final class Straznik {
-        private final Context c;
-        private BroadcastReceiver odbiornik;
-        private ContentObserver obserwator;
-
-        Straznik(Context c) { this.c = c; }
-
-        void start() {
-            IntentFilter f = new IntentFilter(AKCJA_RADIA);
-            f.addAction("imotor.intent.action.WAKEUP_FINISHED");
-            odbiornik = new BroadcastReceiver() {
-                @Override public void onReceive(Context cx, Intent i) {
-                    String a = i.getAction();
-                    if (AKCJA_RADIA.equals(a)) {
-                        String st = null;
-                        try { st = i.getStringExtra("status"); } catch (Throwable ignored) { }
-                        if ("reverse.enter".equals(st)) zablokuj(cx, "wsteczny (sygnał radia)");
-                        else if ("car.on".equals(st) || "wakeup".equals(st)) poStarcie();
-                    } else poStarcie();
-                }
-            };
-            try {
-                if (Build.VERSION.SDK_INT >= 33) c.registerReceiver(odbiornik, f, Context.RECEIVER_EXPORTED); else c.registerReceiver(odbiornik, f);
-            } catch (Throwable t) { zapisz(c, "Nie da się słuchać sygnału wstecznego: " + t); }
-            obserwator = new ContentObserver(H) {
-                @Override public void onChange(boolean sam) { if (wsteczny(c)) zablokuj(c, "wsteczny (ustawienie radia)"); }
-            };
-            try { c.getContentResolver().registerContentObserver(Settings.System.getUriFor(USTAWIENIE_WSTECZNY), false, obserwator); }
-            catch (Throwable t) { zapisz(c, "Nie da się obserwować ustawienia wstecznego: " + t); }
-            H.postDelayed(() -> zablokuj(c, "start X5"), 8000);
-        }
-
-        /** Po starcie radia (zapłon, obudzenie) – raz na 10 s, 4 s po sygnale. */
-        private void poStarcie() {
-            long t = System.currentTimeMillis();
-            if (t - startPlan < 10_000) return;
-            startPlan = t;
-            H.postDelayed(() -> zablokuj(c, "start radia"), 4000);
-        }
-
-        void stop() {
-            try { if (odbiornik != null) c.unregisterReceiver(odbiornik); } catch (Throwable ignored) { }
-            try { if (obserwator != null) c.getContentResolver().unregisterContentObserver(obserwator); } catch (Throwable ignored) { }
-            odbiornik = null;
-            obserwator = null;
-        }
+    /** Po starcie radia (zapłon, obudzenie) – raz na 10 s, 4 s po sygnale (z SygnalyRadia). */
+    static void poStarcie(Context c) {
+        long t = System.currentTimeMillis();
+        if (t - startPlan < 10_000) return;
+        startPlan = t;
+        final Context a = c.getApplicationContext();
+        H.postDelayed(() -> zablokuj(a, "start radia"), 4000);
     }
 }

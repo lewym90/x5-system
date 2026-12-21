@@ -167,6 +167,8 @@ final class Diagnostyka {
         } catch (Throwable t) { s.append("błąd: ").append(t).append('\n'); }
 
         try { s.append(KameraCofania.raport(c)); } catch (Throwable t) { s.append("KAMERA COFANIA: błąd ").append(t).append('\n'); }
+        try { s.append(PoOdpaleniu.raport(c)); } catch (Throwable t) { s.append("PO ODPALENIU: błąd ").append(t).append('\n'); }
+        s.append(Telefon.raport());
 
         log.dopisz("Wi-Fi i internet…");
         s.append("\n=== WI-FI I INTERNET (od 1.11) ===\n");
