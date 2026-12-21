@@ -34,10 +34,12 @@ final class TestWAucie {
     // od 1.11.1: „Sprawdź możliwości radia” – osobny test (Ustawienia → Diagnostyka albo Do zrobienia); stan w ustawieniach X5,
     // więc po zaśnięciu albo restarcie radia test wraca w to samo miejsce
     static final int M_START = 10, M_AUTO = 11, M_GASZE = 12, M_TLO = 13, M_GASZE2 = 14, M_WSTECZ = 15, M_SWIATLA = 16, M_KONIEC = 17;
+    // od 1.12.1: „Sprawdź przyciski radia” (Ustawienia → System albo Do zrobienia) – jeden ekran, niczego nie zmienia
+    static final int K_RADIO = 18;
     private static final String[] NAZWY = { "Start", "Zgody", "Sprawdzam radio", "Kalendarz", "Źródła muzyki", "Telefon",
             "Nawigacja", "Wygląd", "Raport", "Kierownica",
             "Możliwości – start", "Sprawdzam radio", "Zgaś i odpal (X5 na ekranie)", "Powrót z tła", "Zgaś i odpal (X5 schowany)",
-            "Wsteczny bieg", "Światła, drzwi, kierunkowskaz", "Raport" };
+            "Wsteczny bieg", "Światła, drzwi, kierunkowskaz", "Raport", "Przyciski radia" };
     private static final String K2 = "2. Zgaś i odpal (X5 na ekranie)", K3 = "3. X5 wraca sam z tła", K4 = "4. Zgaś i odpal (X5 schowany)";
     private static final String[][] WSTECZ = {
             { "Wsteczny wrzucony", "Wciśnij hamulec i wrzuć „wsteczny” bieg.", "Wrzuciłem" },
@@ -57,6 +59,7 @@ final class TestWAucie {
     private final boolean tylkoKierownica;
     private final boolean tylkoNawigacja;     // „Sprawdź nawigację” z Ustawień: tylko krok nawigacji i raport
     private final boolean mozliwosci;         // „Sprawdź możliwości radia”
+    private final boolean tylkoRadio;         // „Sprawdź przyciski radia”
     private int krok;
     private int etap = 0;                      // w krokach z aplikacją: 0 przed, 1 czekamy, 2 po powrocie
     private final Map<String, String> odp = new LinkedHashMap<>();
@@ -75,7 +78,13 @@ final class TestWAucie {
         this.krok = krok;
         this.tylkoKierownica = krok == K_KIEROWNICA;
         this.tylkoNawigacja = krok == K_NAWI;
-        this.mozliwosci = krok >= M_START;
+        this.mozliwosci = krok >= M_START && krok <= M_KONIEC;
+        this.tylkoRadio = krok == K_RADIO;
+        if (tylkoRadio) {
+            synchronized (EkranGlowny.PRZYCISKI) { EkranGlowny.PRZYCISKI.clear(); }
+            EkranGlowny.sprawdzam = true;
+            EkranGlowny.zapisz(g, "── Sprawdzam przyciski radia ──");
+        }
         if (mozliwosci && krok > M_START && krok < M_KONIEC && Mozliwosci.trwa(g)) {   // powrót po zaśnięciu / restarcie radia
             etap = Motyw.prefs(g).getInt(Mozliwosci.P_ETAP, 0);
             try {
@@ -87,11 +96,21 @@ final class TestWAucie {
     }
 
     // ------------------------------------------------------------------ zdarzenia z Glowna
-    boolean chceKlawisze() { return krok == K_KIEROWNICA && klawNr < PRZYCISKI.length; }
+    boolean chceKlawisze() { return (krok == K_KIEROWNICA && klawNr < PRZYCISKI.length) || krok == K_RADIO; }
 
     boolean klawisz(KeyEvent e, boolean zUslugi) {
         int k = e.getKeyCode();
         boolean glosnosc = k == KeyEvent.KEYCODE_VOLUME_UP || k == KeyEvent.KEYCODE_VOLUME_DOWN || k == KeyEvent.KEYCODE_VOLUME_MUTE;
+        if (krok == K_RADIO) {
+            // zapisuje każdy przycisk; głośność działa dalej jak zawsze, reszta nie przełącza niczego w czasie sprawdzania
+            if (e.getAction() == KeyEvent.ACTION_DOWN && e.getRepeatCount() == 0) {
+                EkranGlowny.przycisk("przycisk: " + nazwaKlawisza(k));
+                EkranGlowny.zapisz(g, "PRZYCISK RADIA: " + KeyEvent.keyCodeToString(k) + " (kod " + k + ", scan " + e.getScanCode() + ", "
+                        + (zUslugi ? "usługa dostępności" : "okno") + ")");
+                g.h.post(g::zbuduj);
+            }
+            return !glosnosc;
+        }
         if (e.getAction() == KeyEvent.ACTION_DOWN && e.getRepeatCount() == 0 && klawNr < PRZYCISKI.length) {
             final int nr = klawNr;
             klawKody[nr] = k;
@@ -112,6 +131,43 @@ final class TestWAucie {
         return !glosnosc;
     }
 
+    /** Glowna.onPause: w „Przyciskach radia” przycisk otworzył coś radia – X5 wraca po 4 s i zapisuje, co to było. */
+    void schowano() {
+        if (krok != K_RADIO) return;
+        g.h.postDelayed(() -> {
+            if (g.naWierzchu() || g.test != this) return;
+            String na = Klawisze.naEkranie;
+            boolean wiem = Klawisze.dziala && !na.isEmpty() && !na.equals(g.getPackageName());
+            EkranGlowny.przycisk(wiem ? krotko(na) + " na ekranie – X5 wrócił" : "X5 zniknął z ekranu – X5 wrócił");
+            EkranGlowny.zapisz(g, "PRZYCISKI RADIA: " + (wiem ? "na ekranie " + EkranGlowny.nazwa(g, na) : "X5 schowany (nie wiem, co radio otworzyło)") + " – X5 wraca");
+            g.wrocNaWierzch();
+        }, 4000);
+    }
+
+    private String krotko(String pkg) {
+        String n = EkranGlowny.nazwa(g, pkg);
+        int i = n.indexOf(" (");
+        return i > 0 ? n.substring(0, i) : n;
+    }
+
+    private static String nazwaKlawisza(int k) {
+        String n;
+        switch (k) {
+            case KeyEvent.KEYCODE_BACK: n = "Wstecz"; break;
+            case KeyEvent.KEYCODE_VOLUME_UP: n = "głośniej"; break;
+            case KeyEvent.KEYCODE_VOLUME_DOWN: n = "ciszej"; break;
+            case KeyEvent.KEYCODE_VOLUME_MUTE: n = "wycisz"; break;
+            case KeyEvent.KEYCODE_MEDIA_NEXT: n = "następny"; break;
+            case KeyEvent.KEYCODE_MEDIA_PREVIOUS: n = "poprzedni"; break;
+            case KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE: n = "graj / pauza"; break;
+            case KeyEvent.KEYCODE_CALL: n = "zadzwoń"; break;
+            case KeyEvent.KEYCODE_ENDCALL: n = "rozłącz"; break;
+            case KeyEvent.KEYCODE_MENU: n = "menu"; break;
+            default: n = KeyEvent.keyCodeToString(k).replace("KEYCODE_", "");
+        }
+        return n + " · kod " + k;
+    }
+
     void wrocono() {
         if (!mozliwosci) return;
         if (krok == M_TLO && etap == 1) tloWrocil();
@@ -122,7 +178,8 @@ final class TestWAucie {
         if (mozliwosci) { tikMozliwosci(); return; }
         String st = krok == K_KAL ? g.adresKalendarza().isEmpty() + "|" + (g.wpisy == null ? -1 : g.wpisy.size()) + "|" + g.bladKalendarza
                 : krok == K_ZRODLA ? g.zrodla.stan() + "|" + coWidac()
-                : krok == K_TEL ? (Telefon.kontakty == null ? -1 : Telefon.kontakty.size()) + "|" + (Telefon.ostatnie == null ? -1 : Telefon.ostatnie.size()) : "";
+                : krok == K_TEL ? (Telefon.kontakty == null ? -1 : Telefon.kontakty.size()) + "|" + (Telefon.ostatnie == null ? -1 : Telefon.ostatnie.size())
+                : krok == K_RADIO ? ostatniPrzycisk() : "";
         if (!st.equals(stan)) { boolean pierwszy = stan.isEmpty(); stan = st; if (!pierwszy) { g.zbuduj(); return; } }
         if (tvCzas == null) return;
         if (krok == K_AUTO) tvCzas.setText("Minęło " + (System.currentTimeMillis() - autoStart) / 1000 + " s  (zwykle około 60 s)");
@@ -131,7 +188,13 @@ final class TestWAucie {
 
     void zgodyTelefonu() { g.h.post(g::zbuduj); }
 
+    private static String ostatniPrzycisk() {
+        List<String> l = EkranGlowny.przyciski();
+        return l.size() + "|" + (l.isEmpty() ? "" : l.get(l.size() - 1));
+    }
+
     void przerwij() {
+        if (tylkoRadio) { koniecPrzyciskow(false, null); return; }
         if (mozliwosci) {
             if (krok > M_START && krok < M_KONIEC) {
                 Mozliwosci.zapisz(g, "TEST PRZERWANY na kroku: " + NAZWY[krok]);
@@ -194,12 +257,12 @@ final class TestWAucie {
         Ui.w(ekran, przerwij, 20, 14, 170, 54);
         int nr = krok;
         if (mozliwosci) { nr = krok - M_START; wszystkie = M_KONIEC - M_START; }
-        TextView nag = Ui.tekst(g, tylkoKierownica ? "PRZYCISKI NA KIEROWNICY" : tylkoNawigacja ? "SPRAWDZAM MOJĄ NAWIGACJĘ"
+        TextView nag = Ui.tekst(g, tylkoKierownica ? "PRZYCISKI NA KIEROWNICY" : tylkoRadio ? "PRZYCISKI RADIA" : tylkoNawigacja ? "SPRAWDZAM MOJĄ NAWIGACJĘ"
                 : mozliwosci ? (krok == M_START ? "MOŻLIWOŚCI RADIA" : "MOŻLIWOŚCI RADIA  ·  KROK " + nr + " Z " + wszystkie)
                 : krok == K_START ? "TEST W AUCIE" : "TEST W AUCIE  ·  KROK " + krok + " Z " + wszystkie, 19, m.txt, Ui.J400);
         nag.setLetterSpacing(0.25f);
         Ui.w(ekran, nag, 214, 30, 800, 28);
-        if (!tylkoKierownica && !tylkoNawigacja) {
+        if (!tylkoKierownica && !tylkoNawigacja && !tylkoRadio) {
             Ui.w(ekran, Ui.kreska(g, m.ciemny ? 0x24FFFFFF : 0x1A000000), 20, 84, 1240, 4);
             Ui.w(ekran, Ui.kreska(g, m.akcent), 20, 84, Math.round(1240f * nr / wszystkie), 4);
         }
@@ -232,6 +295,7 @@ final class TestWAucie {
             case M_GASZE2: krokMGasze(true); break;
             case M_WSTECZ: krokAkcje("Wsteczny bieg", WSTECZ, M_SWIATLA, "5. "); break;
             case M_SWIATLA: krokAkcje("Światła, drzwi, kierunkowskaz", SWIATLA, M_KONIEC, "6. "); break;
+            case K_RADIO: krokPrzyciskiRadia(); break;
             default: krokKoniec();
         }
     }
@@ -509,6 +573,51 @@ final class TestWAucie {
             if (tylkoKierownica) przycisk(dol, "Gotowe", true, () -> g.koniecTestu("samochod"));
             else przycisk(dol, "Dalej", true, () -> dalej(K_KAL));
         }
+    }
+
+    // ------------------------------------------------------------------ przyciski radia (od 1.12.1)
+    private void krokPrzyciskiRadia() {
+        Motyw m = g.m;
+        tytul("Przyciski radia");
+        LinearLayout kolumny = Ui.poziom(g, 40), lewa = Ui.pion(g, 0), prawa = Ui.pion(g, 6);
+        kolumny.setGravity(Gravity.TOP);
+        kolumny.addView(lewa, Ui.lpW(0, Ui.WRAP, 1));
+        kolumny.addView(prawa, Ui.lpW(0, Ui.WRAP, 1));
+        instrukcja(lewa,
+                "Naciśnij jeden przycisk na radiu (nie na kierownicy).",
+                "Po prawej zobaczysz, co zrobił.",
+                "Radio otworzyło coś swojego? X5 wróci sam za 4 s.",
+                "Tak każdy przycisk po kolei, „domek” na końcu.");
+        prawa.addView(Ui.tekst(g, "Co X5 zobaczył", 21, m.sub, Ui.J500), Ui.lpM(Ui.MATCH, Ui.WRAP, 0, 22, 0, 4));
+        List<String> l = EkranGlowny.przyciski();
+        if (l.isEmpty()) {
+            TextView t = Ui.tekst(g, "Na razie nic – naciśnij przycisk na radiu.", 21, m.dim, Ui.J400);
+            t.setSingleLine(false); t.setEllipsize(null);
+            prawa.addView(t, Ui.lp(Ui.MATCH, Ui.WRAP));
+        }
+        for (int i = Math.max(0, l.size() - 6); i < l.size(); i++) {
+            TextView t = Ui.tekst(g, l.get(i), 21, i == l.size() - 1 ? m.txt : m.sub, i == l.size() - 1 ? Ui.J500 : Ui.J400);
+            t.setSingleLine(false); t.setEllipsize(null); t.setMaxLines(2);
+            prawa.addView(t, Ui.lp(Ui.MATCH, Ui.WRAP));
+        }
+        tresc.addView(kolumny, Ui.lpM(Ui.MATCH, Ui.WRAP, 0, 0, 0, 0));
+        if (l.isEmpty()) przycisk(dol, "Radio nie ma przycisków", false, () -> koniecPrzyciskow(true, "radio nie ma przycisków (kierowca)"));
+        else przycisk(dol, "Jeszcze raz", false, () -> { synchronized (EkranGlowny.PRZYCISKI) { EkranGlowny.PRZYCISKI.clear(); } g.zbuduj(); });
+        przycisk(dol, "Gotowe", true, () -> koniecPrzyciskow(true, null));
+    }
+
+    private void koniecPrzyciskow(boolean gotowe, String uwaga) {
+        EkranGlowny.sprawdzam = false;
+        List<String> l = EkranGlowny.przyciski();
+        StringBuilder w = new StringBuilder();
+        if (uwaga != null) w.append(uwaga).append('\n');
+        for (String s : l) w.append(s).append('\n');
+        SharedPreferences.Editor e = Motyw.prefs(g).edit();
+        if (w.length() > 0) e.putString(EkranGlowny.P_PRZ, w.toString());
+        if (gotowe && w.length() > 0) e.putLong(EkranGlowny.P_PRZ_ZROBIONE, System.currentTimeMillis());
+        e.apply();
+        EkranGlowny.zapisz(g, "── Przyciski radia: " + (gotowe ? "gotowe" : "przerwane") + ", wpisów " + l.size() + " ──");
+        g.koniecTestu("system");
     }
 
     private void zapiszKlawisze() {
@@ -878,8 +987,11 @@ final class TestWAucie {
     /** Ekran główny radia na wierzch (X5 się chowa) – tak, jak po odpaleniu auta bez X5. */
     private void pokazEkranRadia() {
         Mozliwosci.zapisz(g, "X5 chowa się – na ekran idzie ekran główny radia");
-        try { g.startActivity(new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); }
-        catch (Throwable t) { Mozliwosci.zapisz(g, "Ekran główny radia: " + t); g.moveTaskToBack(true); }
+        // od 1.12.1 po nazwie: domek może już prowadzić do X5 (X5 jako ekran główny)
+        if (!EkranGlowny.otworzEkranRadia(g)) {
+            try { g.startActivity(new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); }
+            catch (Throwable t) { Mozliwosci.zapisz(g, "Ekran główny radia: " + t); g.moveTaskToBack(true); }
+        }
         g.zbuduj();
     }
 

@@ -48,6 +48,23 @@
             </intent-filter>
         </activity>
 
+        <!-- od 1.12.1: ekran główny radia (domek → X5). Wyłączony, dopóki kierowca nie włączy go w Ustawieniach → System;
+             przezroczysty, od razu przekazuje do X5 i znika -->
+        <activity
+            android:name=".Dom"
+            android:exported="true"
+            android:enabled="false"
+            android:excludeFromRecents="true"
+            android:noHistory="true"
+            android:taskAffinity="pl.lewym90.x5system.dom"
+            android:theme="@android:style/Theme.Translucent.NoTitleBar">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.HOME" />
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
+        </activity>
+
         <service
             android:name=".Sluchacz"
             android:exported="true"

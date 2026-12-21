@@ -19,9 +19,11 @@ public class Klawisze extends AccessibilityService {
     static volatile String naEkranie = "";
     static volatile long naEkranieOd = 0;
     static volatile boolean dziala = false;
+    /** Działająca usługa – od 1.12.1 przez nią X5 otwiera ekran ostatnich aplikacji radia (przycisk przy zegarze). */
+    static volatile Klawisze ja;
 
-    @Override protected void onServiceConnected() { dziala = true; }
-    @Override public boolean onUnbind(android.content.Intent i) { dziala = false; return super.onUnbind(i); }
+    @Override protected void onServiceConnected() { dziala = true; ja = this; }
+    @Override public boolean onUnbind(android.content.Intent i) { dziala = false; ja = null; return super.onUnbind(i); }
 
     @Override protected boolean onKeyEvent(KeyEvent e) {
         Odbiorca o = odbiorca;
@@ -44,6 +46,7 @@ public class Klawisze extends AccessibilityService {
         Odbiorca o = odbiorca;
         if (o != null) o.zapisz("NA EKRANIE: " + p + (e.getClassName() != null ? " / " + e.getClassName() : ""));
         try { Mozliwosci.okno(this, p, e.getClassName() == null ? null : e.getClassName().toString()); } catch (Throwable ignored) { }
+        try { EkranGlowny.okno(this, p); } catch (Throwable ignored) { }
     }
 
     @Override public void onInterrupt() { }

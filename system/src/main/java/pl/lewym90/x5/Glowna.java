@@ -140,6 +140,7 @@ public class Glowna extends Activity {
     // ================================================================== cykl życia
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b);
+        EkranGlowny.pilnujAwarii(this);
         Ui.czcionki(this);
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         pelnyEkran();
@@ -207,6 +208,7 @@ public class Glowna extends Activity {
         // test możliwości radia trwa (np. radio zasnęło albo uruchomiło się od nowa w trakcie) – wracamy do niego
         Mozliwosci.x5Widoczny(this);
         PoOdpaleniu.x5Widoczny(this);
+        EkranGlowny.x5Widoczny(this);
         // po długim postoju X5 zaczyna od Startu (chyba że trwa test albo moja nawigacja prowadzi)
         if (PoOdpaleniu.doStartu) {
             PoOdpaleniu.doStartu = false;
@@ -234,6 +236,7 @@ public class Glowna extends Activity {
         nawi.powiedzCzyPod();
         Klawisze.przechwyt = null;
         if (zewnetrzna && !isFinishing()) pokazPowrot();
+        if (test != null) test.schowano();
         h.removeCallbacks(tik);
         // gdy moja nawigacja prowadzi, GPS zostaje włączony także w tle (usługa „nawigacja prowadzi” trzyma pełną częstotliwość)
         if (lm != null && !nawi.prowadzi) try { lm.removeUpdates(lokalizacja); } catch (Throwable ignored) { }
@@ -242,6 +245,22 @@ public class Glowna extends Activity {
     @Override protected void onNewIntent(Intent i) {
         super.onNewIntent(i);
         if (i != null && "nawigacja".equals(i.getStringExtra("ekran"))) pokaz("nawigacja");
+        if (i != null && EkranGlowny.AKCJA_DOM.equals(i.getAction())) przyciskDom();
+    }
+
+    /** Domek radia (od 1.12.1, gdy X5 jest ekranem głównym): jak na telefonie – na Start. */
+    private void przyciskDom() {
+        if (test != null) return;                           // test trwa – zostaje na swoim kroku
+        if (EkranGlowny.autoZgaszone(this)) return;        // to radio przed snem, nie kierowca – ekran zostaje jak był
+        if (telefon != null && telefon.otwartaNakladka()) telefon.zamknijNakladke();
+        if (biezacy.equals("nawigacja")) { wrocZNawigacji(); return; }
+        if (biezacy.equals("start") && karta != null) { karta.zamknij(); return; }
+        if (!biezacy.equals("start")) pokaz("start");
+    }
+
+    @Override protected void onActivityResult(int kod, int wynik, Intent dane) {
+        super.onActivityResult(kod, wynik, dane);
+        if (kod == EkranGlowny.KOD_ROLI) { EkranGlowny.wynikRoli(this, wynik); if (biezacy.equals("ustawienia")) zbuduj(); }
     }
 
     @Override protected void onDestroy() {
@@ -1081,6 +1100,10 @@ public class Glowna extends Activity {
         List<Zadanie> l = new ArrayList<>();
         if (Aktualizacja.nowa != null) zad(l, false, "", "Zainstaluj nową wersję " + Aktualizacja.nowa, Aktualizacja.opis.isEmpty() ? "jedno stuknięcie, potem X5 System sam się otworzy" : Aktualizacja.opis,
                 "Zainstaluj", () -> Aktualizacja.instaluj(this), false);
+        zad(l, EkranGlowny.wlaczone(this), "ekran główny", "Ustaw X5 jako ekran główny radia", "domek na radiu i powrót radia prowadzą do X5 · Android zapyta o zgodę",
+                "Włącz", () -> { EkranGlowny.wlacz(this); zbuduj(); }, false);
+        zad(l, Motyw.prefs(this).getLong(EkranGlowny.P_PRZ_ZROBIONE, 0) > 0, "przyciski radia", "Sprawdź przyciski radia",
+                "naciskasz po kolei przyciski na radiu – X5 zapisze, co każdy robi · ok. 2 min", "Sprawdź", () -> startTestu(TestWAucie.K_RADIO), false);
         boolean lok = zgoda(Manifest.permission.ACCESS_FINE_LOCATION);
         zad(l, lok, "lokalizacja", "Zezwól na lokalizację", "mapa, prędkość, pogoda i fotoradary", "Zezwól",
                 () -> requestPermissions(new String[] { Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION }, 1), false);
@@ -1116,8 +1139,8 @@ public class Glowna extends Activity {
         boolean tlo = android.os.Build.VERSION.SDK_INT < 29 || zgoda(Manifest.permission.ACCESS_BACKGROUND_LOCATION);
         if (lok) zad(l, tlo, "lokalizacja zawsze", "Zezwól na lokalizację „zawsze”", "fotoradary i kilometrówka także, gdy na ekranie jest inna aplikacja",
                 "Zezwól", () -> requestPermissions(new String[] { Manifest.permission.ACCESS_BACKGROUND_LOCATION }, 8), false);
-        zad(l, Klawisze.dziala, "przyciski kierownicy", "Włącz X5 System w Ułatwieniach dostępu (opcjonalnie)", "wtedy ▼ na kierownicy nie przełącza radia na jego Muzykę",
-                "Otwórz", () -> { try { startActivity(new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)); } catch (Throwable e) { toast("Nie udało się otworzyć"); } }, true);
+        zad(l, Klawisze.dziala, "Ułatwienia dostępu", "Włącz X5 System w Ułatwieniach dostępu", "przycisk otwartych aplikacji przy zegarze, powrót X5 nad ekran radia, ▼ na kierownicy",
+                "Otwórz", () -> { try { startActivity(new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)); } catch (Throwable e) { toast("Nie udało się otworzyć"); } }, false);
         zad(l, Motyw.prefs(this).getLong("moz_zrobione", 0) > 0, "test możliwości radia", "Sprawdź w aucie możliwości radia", "ok. 10 min, dwa razy zgasisz i odpalisz auto – potem X5 będzie mógł sam startować",
                 "Sprawdź", () -> startTestu(TestWAucie.M_START), false);
         zad(l, !Motyw.prefs(this).getString("kil_nr", "").isEmpty(), "dane auta", "Wpisz dane auta do kilometrówki (opcjonalnie)",
@@ -1471,6 +1494,18 @@ public class Glowna extends Activity {
         wiersz(p, "Aktualizacja", akt, Aktualizacja.nowa != null || Aktualizacja.blad != null ? UWAGA : OK,
                 Aktualizacja.pobiera ? null : Aktualizacja.nowa != null ? "Zainstaluj" : "Sprawdź",
                 () -> { if (Aktualizacja.nowa != null) Aktualizacja.instaluj(this); else { Aktualizacja.sprawdz(this, true); toast("Sprawdzam na GitHubie…"); } });
+
+        tytulSekcji(p, "Ekran główny radia", "domek na radiu prowadzi do X5 – ekran radia zostaje pod ręką niżej");
+        boolean eg = EkranGlowny.wlaczone(this), egOk = eg && EkranGlowny.x5Domyslny(this);
+        wiersz(p, "X5 jako ekran główny", EkranGlowny.opis(this), egOk ? OK : eg ? UWAGA : INFO, eg ? "Przywróć ekran radia" : "Włącz",
+                () -> { if (eg) { EkranGlowny.przywroc(this, "kierowca w Ustawieniach"); toast("Domek prowadzi znów do ekranu radia"); }
+                        else EkranGlowny.wlacz(this);
+                        zbuduj(); });
+        if (eg && !egOk) wiersz(p, "Zgoda Androida", "Android zapyta: „X5 System jako ekran główny?” – wybierz X5 System", UWAGA, "Zatwierdź",
+                () -> EkranGlowny.zatwierdz(this));
+        boolean prz = Motyw.prefs(this).getLong(EkranGlowny.P_PRZ_ZROBIONE, 0) > 0;
+        wiersz(p, "Przyciski radia", prz ? "sprawdzone – wynik w raporcie, możesz powtórzyć" : "naciskasz po kolei przyciski radia, X5 zapisuje, co każdy robi",
+                prz ? OK : INFO, "Sprawdź", () -> startTestu(TestWAucie.K_RADIO));
 
         tytulSekcji(p, "Po odpaleniu auta", "X5 nie budzi radia – reaguje tylko na start, który radio robi samo");
         boolean po = PoOdpaleniu.wlaczone(this);
@@ -2630,13 +2665,8 @@ public class Glowna extends Activity {
     }
 
     private void ekranFabryczny() {
-        for (String pkg : new String[] { "com.imotor.launcher3", "com.android.launcher3" }) {
-            try {
-                Intent i = new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME).setPackage(pkg).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-                if (getPackageManager().resolveActivity(i, 0) != null) { startActivity(i); return; }
-            } catch (Throwable ignored) { }
-        }
-        toast("Nie znalazłem ekranu fabrycznego");
+        // po nazwie (nie przez domek – ten prowadzi do X5, gdy X5 jest ekranem głównym); X5 nie wraca nad niego sam
+        if (!EkranGlowny.otworzEkranRadia(this)) toast("Nie znalazłem ekranu fabrycznego");
     }
 
     void toast(String s) { Toast.makeText(this, s, Toast.LENGTH_SHORT).show(); }

@@ -409,4 +409,52 @@ public class NoweTest {
         p.edit().putString("styl_startu", "klasyczny").putString("tryb", "auto").remove(PoOdpaleniu.P_HIST).remove(PoOdpaleniu.P_WL).commit();
         c.pause().stop().destroy();
     }
+
+    @Test public void ekranGlowny1121() throws Exception {
+        SkrajneTest.RAPORT.clear();
+        ActivityController<Glowna> c = Robolectric.buildActivity(Glowna.class).create();
+        Glowna a = StyleEkranowTest.przygotuj(c, false);
+        android.content.SharedPreferences p = a.getSharedPreferences("x5", 0);
+        File wf = new File("/tmp/x5-nowe.txt");
+        String[] style = StartNowy.STYLE, tryby = { "ciemny", "jasny" };
+        if (wf.exists()) { String[] ln = new String(java.nio.file.Files.readAllBytes(wf.toPath()), "UTF-8").split("\n"); if (ln.length > 0 && !ln[0].trim().isEmpty()) style = ln[0].trim().split(","); if (ln.length > 1 && !ln[1].trim().isEmpty()) tryby = ln[1].trim().split(","); }
+        for (String tr : tryby) for (String s : style) {
+            p.edit().putString("tryb", tr).putString("styl_startu", s).putBoolean(EkranGlowny.P_WL, false).remove(EkranGlowny.P_PRZ_ZROBIONE).commit();
+            String pf = "n1121-" + s + "-" + tr + "-";
+            ustaw(a, "sekcja", "dozrobienia");
+            wywolaj(a, "pokaz", "ustawienia");
+            ShadowLooper.idleMainLooper(100, TimeUnit.MILLISECONDS);
+            SkrajneTest.zrob(a, pf + "dozrobienia", false);
+            ustaw(a, "sekcja", "system");
+            wywolaj(a, "zbuduj");
+            ShadowLooper.idleMainLooper(100, TimeUnit.MILLISECONDS);
+            SkrajneTest.zrob(a, pf + "system", false);
+            // włączone, Android jeszcze nie zatwierdził
+            p.edit().putBoolean(EkranGlowny.P_WL, true).commit();
+            wywolaj(a, "zbuduj");
+            ShadowLooper.idleMainLooper(100, TimeUnit.MILLISECONDS);
+            SkrajneTest.zrob(a, pf + "system-wlaczone", false);
+            // sprawdzanie przycisków: pusto i z wpisami
+            wywolaj(a, "startTestu", TestWAucie.K_RADIO);
+            ShadowLooper.idleMainLooper(100, TimeUnit.MILLISECONDS);
+            SkrajneTest.zrob(a, pf + "przyciski", false);
+            EkranGlowny.przycisk("przycisk: Wstecz · kod 4");
+            EkranGlowny.przycisk("przycisk: NAVI · kod 291");
+            EkranGlowny.przycisk("Nawigować na ekranie – X5 wrócił");
+            EkranGlowny.przycisk("przycisk: głośniej · kod 24");
+            EkranGlowny.przycisk("radio na ekranie – X5 wrócił");
+            EkranGlowny.przycisk("przycisk: MEDIA_MODE · kod 292");
+            EkranGlowny.przycisk("Domek → X5 System ✓");
+            wywolaj(a, "zbuduj");
+            ShadowLooper.idleMainLooper(100, TimeUnit.MILLISECONDS);
+            SkrajneTest.zrob(a, pf + "przyciski-wpisy", false);
+            Object t = a.getClass().getDeclaredField("test").get(a);
+            wywolaj(t, "przerwij");
+            ShadowLooper.idleMainLooper(100, TimeUnit.MILLISECONDS);
+        }
+        new File("build/ekrany").mkdirs();
+        try (java.io.FileWriter f = new java.io.FileWriter("build/ekrany/nowe1121.txt")) { for (String x : SkrajneTest.RAPORT) f.write(x); }
+        p.edit().putString("styl_startu", "klasyczny").putString("tryb", "auto").remove(EkranGlowny.P_WL).remove(EkranGlowny.P_PRZ).remove(EkranGlowny.P_PRZ_ZROBIONE).commit();
+        c.pause().stop().destroy();
+    }
 }

@@ -22,7 +22,8 @@ import java.util.List;
 
 /**
  * Dwie ikonki przy zegarze na każdym ekranie (od 1.11):
- *  • Wi-Fi – czy radio ma internet; stuknięcie otwiera okienko Wi-Fi Androida (łączenie z hotspotem iPhone'a),
+ *  • stos aplikacji (od 1.12.1, zamiast Wi-Fi – radio łączy się z hotspotem samo) – otwiera ekran ostatnich aplikacji radia
+ *    (karty, zamykanie przesunięciem, „Wyczyść wszystko”); radio nie ma takiego przycisku, był tylko na jego pulpicie,
  *  • teczka – jazda służbowa: stuknięcie zaczyna zapis trasy (teczka w kolorze akcentu), drugie stuknięcie pyta o koniec.
  * Ekran wskazuje zegar (kotwicę); ikonki same stają obok jego cyfr – z prawej albo z lewej, poziomo albo jedna pod drugą –
  * i w kolorze zegara, więc pasują do każdego wyglądu. Przesuwają się, gdy zmienia się szerokość godziny.
@@ -37,8 +38,8 @@ final class StatusIkony {
     private final Glowna g;
     private final List<Kotwica> kotwice = new ArrayList<>();
     private LinearLayout grupa;
-    private FrameLayout wifi, teczka;
-    private ImageView ivWifi, ivTeczka;
+    private FrameLayout stos, teczka;
+    private ImageView ivStos, ivTeczka;
     private int rozm = 42;
     private Kotwica aktywna;
     private int kolor = 0xFFFFFFFF;
@@ -70,18 +71,18 @@ final class StatusIkony {
         if (kotwice.isEmpty() || e == null) return;
         grupa = Ui.poziom(g, 10);
         grupa.setGravity(Gravity.CENTER);
-        wifi = new FrameLayout(g);
-        ivWifi = new ImageView(g);
-        wifi.addView(ivWifi, new FrameLayout.LayoutParams(24, 24, Gravity.CENTER));
-        wifi.setOnClickListener(v -> otworzWifi());
+        stos = new FrameLayout(g);
+        ivStos = new ImageView(g);
+        stos.addView(ivStos, new FrameLayout.LayoutParams(24, 24, Gravity.CENTER));
+        stos.setOnClickListener(v -> stos());
         teczka = new FrameLayout(g);
         ivTeczka = new ImageView(g);
         teczka.addView(ivTeczka, new FrameLayout.LayoutParams(24, 24, Gravity.CENTER));
         teczka.setOnClickListener(v -> teczka());
-        StartNowy.nacisk(wifi);
+        StartNowy.nacisk(stos);
         StartNowy.nacisk(teczka);
         // większe pole dotyku niż widać (radio w jeździe)
-        grupa.addView(wifi, new LinearLayout.LayoutParams(rozm, rozm));
+        grupa.addView(stos, new LinearLayout.LayoutParams(rozm, rozm));
         grupa.addView(teczka, new LinearLayout.LayoutParams(rozm, rozm));
         grupa.setVisibility(View.INVISIBLE);
         nakladka = new FrameLayout(g) {
@@ -186,12 +187,11 @@ final class StatusIkony {
         if (grupa == null) return;
         Motyw m = g.m;
         boolean cer = m.styl.equals(StartNowy.CERAMIKA);
-        int net = internet(g);
-        ivWifi.setImageResource(net == 0 ? R.drawable.ic_wifi_off : R.drawable.ic_wifi);
-        ivWifi.setColorFilter(kolor);
-        ivWifi.setAlpha(net == 2 ? 1f : 0.72f);
-        wifi.setBackground(cer ? Ceramika.owal(m.ciemny) : tlo(false));
-        wifi.setContentDescription(net == 2 ? "Internet: jest" : net == 1 ? "Wi-Fi bez internetu" : "Brak internetu");
+        ivStos.setImageResource(R.drawable.ic_stos);
+        ivStos.setColorFilter(kolor);
+        ivStos.setAlpha(1f);
+        stos.setBackground(cer ? Ceramika.owal(m.ciemny) : tlo(false));
+        stos.setContentDescription("Otwarte aplikacje");
         boolean trwa = Kilometrowka.trwa(g);
         ivTeczka.setImageResource(R.drawable.ic_teczka);
         ivTeczka.setColorFilter(trwa ? m.naAkc : kolor);
@@ -208,12 +208,19 @@ final class StatusIkony {
     }
 
     // ================================================================== stuknięcia
-    private void otworzWifi() {
-        try {
-            if (android.os.Build.VERSION.SDK_INT >= 29) { g.startActivity(new Intent(Settings.Panel.ACTION_WIFI)); return; }
-        } catch (Throwable ignored) { }
-        try { g.zewnetrzna = true; g.startActivity(new Intent(Settings.ACTION_WIFI_SETTINGS)); }
-        catch (Throwable e) { g.zewnetrzna = false; g.toast("Nie udało się otworzyć ustawień Wi-Fi"); }
+    /** Ekran ostatnich aplikacji radia – przez usługę dostępności (jedyna droga: radio nie udostępnia go aplikacjom). */
+    private void stos() {
+        Klawisze k = Klawisze.ja;
+        if (k == null || !Klawisze.dziala) {
+            EkranGlowny.zapisz(g, "STOS APLIKACJI: X5 wyłączony w Ułatwieniach dostępu");
+            g.toast("Włącz X5 System w Ułatwieniach dostępu – Ustawienia → Do zrobienia");
+            return;
+        }
+        boolean ok;
+        try { ok = k.performGlobalAction(android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_RECENTS); } catch (Throwable t) { ok = false; }
+        EkranGlowny.zapisz(g, "STOS APLIKACJI: " + (ok ? "radio przyjęło polecenie" : "radio odmówiło"));
+        if (!ok) { g.toast("Radio nie otworzyło listy aplikacji"); return; }
+        g.h.postDelayed(() -> EkranGlowny.zapisz(g, "STOS APLIKACJI: po 1,5 s na ekranie " + EkranGlowny.nazwa(g, Klawisze.naEkranie)), 1500);
     }
 
     private void teczka() {
