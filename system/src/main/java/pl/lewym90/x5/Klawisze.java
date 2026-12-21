@@ -37,6 +37,7 @@ public class Klawisze extends AccessibilityService {
         String p = e.getPackageName().toString();
         // klawiatura i okienka systemu nie są „aplikacją na ekranie”
         if (p.equals("com.android.systemui") || p.contains("inputmethod")) return;
+        if (p.equals(KameraCofania.PAKIET)) try { KameraCofania.zablokuj(this, "okno kamery na ekranie"); } catch (Throwable ignored) { }
         if (p.equals(naEkranie)) return;
         naEkranie = p;
         naEkranieOd = System.currentTimeMillis();

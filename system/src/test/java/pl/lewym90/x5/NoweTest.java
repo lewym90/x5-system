@@ -348,4 +348,36 @@ public class NoweTest {
         ShadowLooper.idleMainLooper(100, TimeUnit.MILLISECONDS);
         SkrajneTest.zrob(a, nazwa, false);
     }
+
+    /** 1.11.2: Ustawienia → Samochód z blokadą pustego ekranu kamery cofania, we wszystkich wyglądach (zrzuty n1112-*). */
+    @Test public void kamera1112() throws Exception {
+        SkrajneTest.RAPORT.clear();
+        ActivityController<Glowna> c = Robolectric.buildActivity(Glowna.class).create();
+        Glowna a = StyleEkranowTest.przygotuj(c, false);
+        android.content.pm.PackageInfo pi = new android.content.pm.PackageInfo(); pi.packageName = KameraCofania.PAKIET;
+        pi.applicationInfo = new android.content.pm.ApplicationInfo(); pi.applicationInfo.packageName = KameraCofania.PAKIET;
+        org.robolectric.Shadows.shadowOf(a.getPackageManager()).installPackage(pi);
+        android.content.SharedPreferences p = a.getSharedPreferences("x5", 0);
+        p.edit().putString(KameraCofania.P_WYNIK, "21.12 09:31:01 · wsteczny (sygnał radia) → usługa kamery zatrzymana").commit();
+        File wf = new File("/tmp/x5-nowe.txt");
+        String[] style = StartNowy.STYLE, tryby = { "ciemny", "jasny" };
+        if (wf.exists()) { String[] ln = new String(java.nio.file.Files.readAllBytes(wf.toPath()), "UTF-8").split("\n"); if (ln.length > 0 && !ln[0].trim().isEmpty()) style = ln[0].trim().split(","); if (ln.length > 1 && !ln[1].trim().isEmpty()) tryby = ln[1].trim().split(","); }
+        for (String tr : tryby) for (String s : style) {
+            p.edit().putString("tryb", tr).putString("styl_startu", s).putBoolean(KameraCofania.P_BLOKADA, true).commit();
+            String pf = "n1112-" + s + "-" + tr + "-";
+            ustaw(a, "sekcja", "samochod");
+            wywolaj(a, "pokaz", "ustawienia");
+            ShadowLooper.idleMainLooper(100, TimeUnit.MILLISECONDS);
+            SkrajneTest.zrob(a, pf + "samochod", false);
+            if (StyleEkranowTest.przewinUstawienia(a)) SkrajneTest.zrob(a, pf + "samochod-dol", false);
+            p.edit().putBoolean(KameraCofania.P_BLOKADA, false).commit();
+            wywolaj(a, "zbuduj");
+            ShadowLooper.idleMainLooper(100, TimeUnit.MILLISECONDS);
+            if (StyleEkranowTest.przewinUstawienia(a)) SkrajneTest.zrob(a, pf + "samochod-dol-wylaczona", false);
+        }
+        new File("build/ekrany").mkdirs();
+        try (java.io.FileWriter f = new java.io.FileWriter("build/ekrany/nowe1112.txt")) { for (String x : SkrajneTest.RAPORT) f.write(x); }
+        p.edit().putString("styl_startu", "klasyczny").putString("tryb", "auto").remove(KameraCofania.P_BLOKADA).commit();
+        c.pause().stop().destroy();
+    }
 }

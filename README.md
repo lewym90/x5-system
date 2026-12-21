@@ -1,8 +1,8 @@
 # X5 System
 
-## ⬇️ [POBIERZ X5 SYSTEM 1.11.1 (stuknij tutaj)](https://github.com/lewym90/x5-system/raw/main/pobierz/x5-system.apk)
+## ⬇️ [POBIERZ X5 SYSTEM 1.11.2 (stuknij tutaj)](https://github.com/lewym90/x5-system/raw/main/pobierz/x5-system.apk)
 
-**Aktualna wersja: 1.11.1** (20.12.2026). Numer wersji widać w X5 System: Ustawienia → System. Od 1.10 kolejne wersje instalują się jednym stuknięciem w pigułkę „Nowa wersja” na ekranie.
+**Aktualna wersja: 1.11.2** (21.12.2026). Numer wersji widać w X5 System: Ustawienia → System. Od 1.10 kolejne wersje instalują się jednym stuknięciem w pigułkę „Nowa wersja” na ekranie.
 
 **Mapa Polski bez internetu:** [wydanie „mapa-polska”](https://github.com/lewym90/x5-system/releases/tag/mapa-polska) – pobierasz ją w X5 System: Ustawienia → Mapa → Mapa Polski w radiu → Pobierz (ok. 0,9 GB, najlepiej przez Wi-Fi). GitHub odświeża ją co miesiąc.
 
@@ -25,6 +25,8 @@ Działa jak zwykła aplikacja (nie zastępuje ekranu fabrycznego). Radio, telefo
 **Wersja 1.4.3:** mapa Polski bez internetu na kafelku mapy na Starcie – pozycja i okolica widać bez zasięgu (ulice z nazwami, budynki, lasy, woda, tory). Poza Polską mapa dalej z internetu.
 
 **Wersja 1.5:** głos nawigacji już nie wyłącza radia ani muzyki z iPhone'a – na czas komunikatu muzyka się ścisza, a jeśli mimo to stanie, X5 System sam włącza ją z powrotem (Ustawienia → Nawigacja → „Głos nawigacji a muzyka”: ściszaj / zatrzymaj i wznów / mów na muzykę, przycisk „Posłuchaj”). Nawigacja płynniejsza: na radiu jakość „Radio” (ok. 5 razy więcej klatek w pomiarze). Mapa na Starcie obraca się w kierunku jazdy – droga przed autem zawsze u góry, płynny obrót i przesuw, nazwy ulic zawsze czytelne; kompas usunięty. Ustawienia przewijają się palcem.
+
+**Wersja 1.11.2:** bez podłączonej kamery cofania radio po wrzuceniu wstecznego zasłaniało cały ekran napisem o braku urządzenia i nie dało się z niego wyjść do zmiany biegu. X5 zamyka teraz ten pusty ekran: zatrzymuje usługę kamery radia (com.imotor.backcar.RVCService) zaraz po sygnale wstecznego, gdy jej okno pokaże się na ekranie, po starcie radia i po starcie X5. Blokada jest domyślnie włączona; wyłączysz ją w Ustawieniach → Samochód → „Kamera cofania” (np. gdy podłączysz kamerę – radio uruchomi swoją usługę najpóźniej przy następnym odpaleniu). Raport diagnostyki ma sekcję „KAMERA COFANIA – BLOKADA”.
 
 **Wersja 1.11.1:** „Sprawdź możliwości radia” – osobny test krok po kroku (Ustawienia → Do zrobienia albo Diagnostyka), około 10 minut w aucie. Sprawdza, co radio potrafi, zanim X5 zacznie się sam pokazywać po odpaleniu: (1) bez dotykania – czy da się zmienić ekran główny, zgodę na pokazywanie się z tła, czy radio usypia, internet, internet przez Bluetooth (PAN), czy moduł auta (CAN) odpowiada, jasność, zegar a GPS, kamera cofania; (2) zgaś i odpal z X5 na ekranie – czy radio się wyłącza, czy zasypia, jakie sygnały wysyła przy starcie i po ilu sekundach są Bluetooth, GPS, Wi-Fi i internet; (3) czy X5 umie sam wrócić na ekran z tła; (4) zgaś i odpal z ekranem radia – X5 po starcie radia sam próbuje się pokazać (6 prób w ciągu 40 s); (5) wsteczny bieg i (6) światła, drzwi, kierunkowskaz – co radio wtedy zauważa (komunikaty, ustawienia, właściwości systemu, okna). Nagrywa usługa w tle, także w czasie snu radia; po zaśnięciu albo restarcie radia test wraca w to samo miejsce. Na końcu kod do raportu dla Claude (z podsumowaniem na górze). Niczego w radiu nie zmienia. Usługa w tle słucha też sygnałów budzenia radia (pod przyszłe „X5 po odpaleniu”), a zwykły raport diagnostyki ma sekcję „Możliwości radia”.
 

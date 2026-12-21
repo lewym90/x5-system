@@ -253,7 +253,11 @@ public class Glowna extends Activity {
         zakonczNasluch();
     }
 
-    @Override public void onWindowFocusChanged(boolean f) { super.onWindowFocusChanged(f); if (f) pelnyEkran(); }
+    @Override public void onWindowFocusChanged(boolean f) {
+        super.onWindowFocusChanged(f);
+        if (f) pelnyEkran();
+        try { KameraCofania.fokusX5(this, f); } catch (Throwable ignored) { }
+    }
 
     @Override public void onRequestPermissionsResult(int kod, String[] u, int[] w) {
         if (kod == 1) startLokalizacji();
@@ -804,6 +808,16 @@ public class Glowna extends Activity {
         ObdBt.Wynik obd = ObdBt.sprawdz(this);
         wiersz(p, "Czy radio połączy się z przejściówką", obd.wiersz, obd.werdykt == ObdBt.TAK ? OK : INFO, "Sprawdź ponownie", this::zbuduj);
         uwaga(p, "Sprawdzaj z iPhone'em połączonym z radiem. Wynik jest też w Diagnostyce → raport.");
+
+        if (KameraCofania.jest(this)) {
+            tytulSekcji(p, "Kamera cofania", "bez kamery radio przy wstecznym zasłania ekran napisem o braku urządzenia");
+            boolean bl = KameraCofania.blokada(this);
+            wiersz(p, "Zamykaj pusty ekran kamery", KameraCofania.opis(this), bl ? OK : INFO, bl ? "Wyłącz" : "Włącz",
+                    () -> { KameraCofania.ustaw(this, !bl); toast(bl ? "Kamera cofania znów działa – najpóźniej po następnym odpaleniu" : "Pusty ekran kamery będzie zamykany"); zbuduj(); });
+            String ost = KameraCofania.ostatnio(this);
+            if (bl && !ost.isEmpty()) uwaga(p, "Ostatnio: " + ost + ".");
+            uwaga(p, "Podłączysz kiedyś kamerę? Stuknij tu „Wyłącz” – radio znów pokaże obraz przy wstecznym.");
+        }
 
         tytulSekcji(p, "Ekrany auta z radia", "z aplikacji producenta radia");
         String[][] a = {
