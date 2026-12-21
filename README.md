@@ -1,8 +1,8 @@
 # X5 System
 
-## ⬇️ [POBIERZ X5 SYSTEM 1.13 (stuknij tutaj)](https://github.com/lewym90/x5-system/raw/main/pobierz/x5-system.apk)
+## ⬇️ [POBIERZ X5 SYSTEM 1.13.1 (stuknij tutaj)](https://github.com/lewym90/x5-system/raw/main/pobierz/x5-system.apk)
 
-**Aktualna wersja: 1.13** (21.12.2026). Numer wersji widać w X5 System: Ustawienia → System. Od 1.10 kolejne wersje instalują się jednym stuknięciem w pigułkę „Nowa wersja” na ekranie.
+**Aktualna wersja: 1.13.1** (21.12.2026). Numer wersji widać w X5 System: Ustawienia → System. Od 1.10 kolejne wersje instalują się jednym stuknięciem w pigułkę „Nowa wersja” na ekranie.
 
 **Mapa Polski bez internetu:** [wydanie „mapa-polska”](https://github.com/lewym90/x5-system/releases/tag/mapa-polska) – pobierasz ją w X5 System: Ustawienia → Mapa → Mapa Polski w radiu → Pobierz (ok. 0,9 GB, najlepiej przez Wi-Fi). GitHub odświeża ją co miesiąc.
 
@@ -25,6 +25,8 @@ Działa jak zwykła aplikacja (nie zastępuje ekranu fabrycznego). Radio, telefo
 **Wersja 1.4.3:** mapa Polski bez internetu na kafelku mapy na Starcie – pozycja i okolica widać bez zasięgu (ulice z nazwami, budynki, lasy, woda, tory). Poza Polską mapa dalej z internetu.
 
 **Wersja 1.5:** głos nawigacji już nie wyłącza radia ani muzyki z iPhone'a – na czas komunikatu muzyka się ścisza, a jeśli mimo to stanie, X5 System sam włącza ją z powrotem (Ustawienia → Nawigacja → „Głos nawigacji a muzyka”: ściszaj / zatrzymaj i wznów / mów na muzykę, przycisk „Posłuchaj”). Nawigacja płynniejsza: na radiu jakość „Radio” (ok. 5 razy więcej klatek w pomiarze). Mapa na Starcie obraca się w kierunku jazdy – droga przed autem zawsze u góry, płynny obrót i przesuw, nazwy ulic zawsze czytelne; kompas usunięty. Ustawienia przewijają się palcem.
+
+**Wersja 1.13.1:** raport z „Co zrobimy sami” zawiera też wyniki ekranu głównego, przycisków radia, startu po odpaleniu, kamery i dzwonienia – jeden plik z całego wyjazdu.
 
 **Wersja 1.13:** „Co zrobimy sami” (Ustawienia → Do zrobienia albo Diagnostyka) – badanie radia pod własne aplikacje zamiast fabrycznych, krok po kroku, ok. 25 min na postoju. Najpierw X5 sam czyta kod aplikacji radia (bez ich uruchamiania) i zadaje usługom producenta wyłącznie pytania – jaka stacja, jaka częstotliwość itd. Potem robisz w fabrycznych aplikacjach to, co zwykle (radio FM, DAB+, AUX, AV IN, korektor, jasność), a X5 patrzy, co się zmienia; do tego muzyka z iPhone'a (biblioteka, okładki), mikrofon (nagranie i rozpoznawanie mowy po polsku), odbieranie i rozłączanie połączeń przyciskami X5 oraz auto (drzwi, światła, hamulec). Bez ryzyka dla pracy radia: X5 nie wysyła usługom radia poleceń, nie zmienia ustawień, dźwięku ani jasności i nie zagląda do układu, przez który radio rozmawia z autem. Wynik to raport na końcu.
 

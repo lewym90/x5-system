@@ -113,4 +113,24 @@ public class BadanieTest {
         IBinder nic = null;
         assertNull(Badanie.deskryptor(nic));
     }
+
+    @Test public void raportNaKoniec() throws Exception {
+        org.robolectric.android.controller.ActivityController<Glowna> c = org.robolectric.Robolectric.buildActivity(Glowna.class).create();
+        Glowna a = StyleEkranowTest.przygotuj(c, false);
+        a.startTestu(TestWAucie.B_START);
+        Object t = a.test;
+        EkranyTest.ustaw(t, "bAutoStart", true);
+        Badanie.start(a);
+        EkranyTest.ustaw(t, "krok", TestWAucie.B_POJAZD);
+        EkranyTest.wywolaj(t, "dalej", TestWAucie.B_KONIEC);
+        org.robolectric.shadows.ShadowLooper.idleMainLooper(200, java.util.concurrent.TimeUnit.MILLISECONDS);
+        String r = (String) EkranyTest.pole(EkranyTest.pole(a, "serwer"), "raport");
+        assertTrue(r.contains("CO ZROBIMY SAMI – BADANIE RADIA"));
+        assertTrue(r.contains("X5 JAKO EKRAN GŁÓWNY"));
+        assertTrue(r.contains("PO ODPALENIU I SEN RADIA"));
+        assertTrue(a.getSharedPreferences("x5", 0).getLong(Badanie.P_ZROBIONE, 0) > 0);
+        assertFalse(Badanie.trwa);
+        a.koniecTestu("diagnostyka");
+        c.pause().stop().destroy();
+    }
 }

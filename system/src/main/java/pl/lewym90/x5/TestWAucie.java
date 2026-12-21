@@ -1051,7 +1051,13 @@ final class TestWAucie {
         Badanie.log("\n=== ODPOWIEDZI ===\n" + odpowiedzi());
         Badanie.koniec(g);
         if (!przerwane) Motyw.prefs(g).edit().putLong(Badanie.P_ZROBIONE, System.currentTimeMillis()).apply();
-        g.raportDiag = Badanie.raport();
+        // jeden plik na wszystko z dzisiejszego wyjazdu: badanie + ekran główny, przyciski radia, start po odpaleniu, kamera, dzwonienie
+        StringBuilder r = new StringBuilder(Badanie.raport());
+        try { r.append(EkranGlowny.raport(g)); } catch (Throwable t) { r.append("EKRAN GŁÓWNY: ").append(t).append('\n'); }
+        try { r.append(PoOdpaleniu.raport(g)); } catch (Throwable t) { r.append("PO ODPALENIU: ").append(t).append('\n'); }
+        try { r.append(KameraCofania.raport(g)); } catch (Throwable t) { r.append("KAMERA: ").append(t).append('\n'); }
+        try { r.append(Telefon.raport()); } catch (Throwable t) { r.append("DZWONIENIE: ").append(t).append('\n'); }
+        g.raportDiag = r.toString();
         g.zlozRaport("=== CO ZROBIMY SAMI – ODPOWIEDZI ===\n" + odpowiedzi());
         if (przerwane) g.koniecTestu("diagnostyka"); else g.zbuduj();
     }
