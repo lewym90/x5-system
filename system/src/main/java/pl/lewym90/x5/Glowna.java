@@ -287,6 +287,7 @@ public class Glowna extends Activity {
     @Override public void onRequestPermissionsResult(int kod, String[] u, int[] w) {
         if (kod == 1) startLokalizacji();
         if (kod == 2 && test != null) test.zgodyTelefonu();
+        if ((kod == 11 || kod == 12) && test != null) test.zgodyTelefonu();
         if (kod == 4 || kod == 2) { Telefon.wczytano = 0; Telefon.kontakty = null; }
         if ((kod == 4 || kod == 5) && biezacy.equals("telefon")) zbuduj();
         if (kod == 6 || kod == 8) Jazda.start(this);
@@ -1104,6 +1105,8 @@ public class Glowna extends Activity {
                 "Włącz", () -> { EkranGlowny.wlacz(this); zbuduj(); }, false);
         zad(l, Motyw.prefs(this).getLong(EkranGlowny.P_PRZ_ZROBIONE, 0) > 0, "przyciski radia", "Sprawdź przyciski radia",
                 "naciskasz po kolei przyciski na radiu – X5 zapisze, co każdy robi · ok. 2 min", "Sprawdź", () -> startTestu(TestWAucie.K_RADIO), false);
+        zad(l, Motyw.prefs(this).getLong(Badanie.P_ZROBIONE, 0) > 0, "badanie radia", "Sprawdź, co zrobimy sami w radiu",
+                "FM, DAB+, muzyka, AUX, korektor, ekran, mikrofon, telefon, auto · ok. 25 min, X5 tylko patrzy", "Sprawdź", () -> startTestu(TestWAucie.B_START), false);
         boolean lok = zgoda(Manifest.permission.ACCESS_FINE_LOCATION);
         zad(l, lok, "lokalizacja", "Zezwól na lokalizację", "mapa, prędkość, pogoda i fotoradary", "Zezwól",
                 () -> requestPermissions(new String[] { Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION }, 1), false);
@@ -1564,6 +1567,9 @@ public class Glowna extends Activity {
         wiersz(p, "Sprawdź możliwości radia", Motyw.prefs(this).getLong("moz_zrobione", 0) > 0 ? "sprawdzone – możesz powtórzyć (np. po zmianie w radiu)"
                 : "czy X5 może sam startować po odpaleniu auta, wsteczny, światła · ok. 10 min", Motyw.prefs(this).getLong("moz_zrobione", 0) > 0 ? OK : INFO,
                 "Sprawdź", () -> startTestu(TestWAucie.M_START));
+        boolean bad = Motyw.prefs(this).getLong(Badanie.P_ZROBIONE, 0) > 0;
+        wiersz(p, "Co zrobimy sami – sprawdź radio", bad ? "sprawdzone – możesz powtórzyć" : "FM, DAB+, muzyka, AUX, korektor, ekran, mikrofon, telefon, auto · ok. 25 min, tylko odczyt",
+                bad ? OK : INFO, "Sprawdź", () -> startTestu(TestWAucie.B_START));
         if (SerwerX5.polaczony(this)) {
             LinearLayout r2 = Ui.poziom(this, 14);
             r2.setGravity(Gravity.CENTER_VERTICAL);

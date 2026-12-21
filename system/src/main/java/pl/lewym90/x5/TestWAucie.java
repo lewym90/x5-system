@@ -19,6 +19,7 @@ import android.widget.LinearLayout;
 import android.widget.TextView;
 
 import java.util.LinkedHashMap;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 
@@ -36,10 +37,16 @@ final class TestWAucie {
     static final int M_START = 10, M_AUTO = 11, M_GASZE = 12, M_TLO = 13, M_GASZE2 = 14, M_WSTECZ = 15, M_SWIATLA = 16, M_KONIEC = 17;
     // od 1.12.1: „Sprawdź przyciski radia” (Ustawienia → System albo Do zrobienia) – jeden ekran, niczego nie zmienia
     static final int K_RADIO = 18;
+    // od 1.13: „Co zrobimy sami” – badanie radia pod własne aplikacje (Ustawienia → Diagnostyka albo Do zrobienia);
+    // tylko odczyt i obserwacja – X5 niczego w radiu nie zmienia
+    static final int B_START = 20, B_AUTO = 21, B_FM = 22, B_DAB = 23, B_BT = 24, B_ZRODLA = 25, B_EQ = 26, B_EKRAN = 27,
+            B_MIKRO = 28, B_TEL = 29, B_POJAZD = 30, B_KONIEC = 31;
     private static final String[] NAZWY = { "Start", "Zgody", "Sprawdzam radio", "Kalendarz", "Źródła muzyki", "Telefon",
             "Nawigacja", "Wygląd", "Raport", "Kierownica",
             "Możliwości – start", "Sprawdzam radio", "Zgaś i odpal (X5 na ekranie)", "Powrót z tła", "Zgaś i odpal (X5 schowany)",
-            "Wsteczny bieg", "Światła, drzwi, kierunkowskaz", "Raport", "Przyciski radia" };
+            "Wsteczny bieg", "Światła, drzwi, kierunkowskaz", "Raport", "Przyciski radia", "–",
+            "Co zrobimy sami – start", "Czytam radio", "Radio FM", "DAB+", "Muzyka z iPhone'a", "AUX i AV IN", "Korektor", "Jasność ekranu",
+            "Mikrofon", "Telefon", "Auto", "Raport" };
     private static final String K2 = "2. Zgaś i odpal (X5 na ekranie)", K3 = "3. X5 wraca sam z tła", K4 = "4. Zgaś i odpal (X5 schowany)";
     private static final String[][] WSTECZ = {
             { "Wsteczny wrzucony", "Wciśnij hamulec i wrzuć „wsteczny” bieg.", "Wrzuciłem" },
@@ -60,6 +67,7 @@ final class TestWAucie {
     private final boolean tylkoNawigacja;     // „Sprawdź nawigację” z Ustawień: tylko krok nawigacji i raport
     private final boolean mozliwosci;         // „Sprawdź możliwości radia”
     private final boolean tylkoRadio;         // „Sprawdź przyciski radia”
+    private final boolean badanie;            // „Co zrobimy sami”
     private int krok;
     private int etap = 0;                      // w krokach z aplikacją: 0 przed, 1 czekamy, 2 po powrocie
     private final Map<String, String> odp = new LinkedHashMap<>();
@@ -80,6 +88,7 @@ final class TestWAucie {
         this.tylkoNawigacja = krok == K_NAWI;
         this.mozliwosci = krok >= M_START && krok <= M_KONIEC;
         this.tylkoRadio = krok == K_RADIO;
+        this.badanie = krok >= B_START && krok <= B_KONIEC;
         if (tylkoRadio) {
             synchronized (EkranGlowny.PRZYCISKI) { EkranGlowny.PRZYCISKI.clear(); }
             EkranGlowny.sprawdzam = true;
@@ -169,6 +178,7 @@ final class TestWAucie {
     }
 
     void wrocono() {
+        if (badanie) { bWrocono(); return; }
         if (!mozliwosci) return;
         if (krok == M_TLO && etap == 1) tloWrocil();
         if ((krok == M_GASZE || krok == M_GASZE2) && etap == 1 && Mozliwosci.wstalo(g) > 0) { etap = 2; etap2Od = System.currentTimeMillis(); zapiszStan(); }
@@ -176,6 +186,7 @@ final class TestWAucie {
 
     void tik() {
         if (mozliwosci) { tikMozliwosci(); return; }
+        if (badanie) { bTik(); return; }
         String st = krok == K_KAL ? g.adresKalendarza().isEmpty() + "|" + (g.wpisy == null ? -1 : g.wpisy.size()) + "|" + g.bladKalendarza
                 : krok == K_ZRODLA ? g.zrodla.stan() + "|" + coWidac()
                 : krok == K_TEL ? (Telefon.kontakty == null ? -1 : Telefon.kontakty.size()) + "|" + (Telefon.ostatnie == null ? -1 : Telefon.ostatnie.size())
@@ -195,6 +206,7 @@ final class TestWAucie {
 
     void przerwij() {
         if (tylkoRadio) { koniecPrzyciskow(false, null); return; }
+        if (badanie) { bKoniec(true); return; }
         if (mozliwosci) {
             if (krok > M_START && krok < M_KONIEC) {
                 Mozliwosci.zapisz(g, "TEST PRZERWANY na kroku: " + NAZWY[krok]);
@@ -217,6 +229,7 @@ final class TestWAucie {
 
     private void dalej(int nastepny) {
         krok = nastepny; etap = 0; stan = "";
+        if (badanie) { bDalej(); return; }
         g.dopiszDiag("── KROK: " + NAZWY[krok] + " ──");
         if (mozliwosci) {
             Mozliwosci.zapisz(g, "── KROK: " + NAZWY[krok] + " ──");
@@ -257,7 +270,9 @@ final class TestWAucie {
         Ui.w(ekran, przerwij, 20, 14, 170, 54);
         int nr = krok;
         if (mozliwosci) { nr = krok - M_START; wszystkie = M_KONIEC - M_START; }
-        TextView nag = Ui.tekst(g, tylkoKierownica ? "PRZYCISKI NA KIEROWNICY" : tylkoRadio ? "PRZYCISKI RADIA" : tylkoNawigacja ? "SPRAWDZAM MOJĄ NAWIGACJĘ"
+        if (badanie) { nr = krok - B_START; wszystkie = B_KONIEC - B_START; }
+        TextView nag = Ui.tekst(g, tylkoKierownica ? "PRZYCISKI NA KIEROWNICY" : tylkoRadio ? "PRZYCISKI RADIA"
+                : badanie ? (krok == B_START ? "CO ZROBIMY SAMI" : "CO ZROBIMY SAMI  ·  KROK " + nr + " Z " + wszystkie) : tylkoNawigacja ? "SPRAWDZAM MOJĄ NAWIGACJĘ"
                 : mozliwosci ? (krok == M_START ? "MOŻLIWOŚCI RADIA" : "MOŻLIWOŚCI RADIA  ·  KROK " + nr + " Z " + wszystkie)
                 : krok == K_START ? "TEST W AUCIE" : "TEST W AUCIE  ·  KROK " + krok + " Z " + wszystkie, 19, m.txt, Ui.J400);
         nag.setLetterSpacing(0.25f);
@@ -296,6 +311,13 @@ final class TestWAucie {
             case M_WSTECZ: krokAkcje("Wsteczny bieg", WSTECZ, M_SWIATLA, "5. "); break;
             case M_SWIATLA: krokAkcje("Światła, drzwi, kierunkowskaz", SWIATLA, M_KONIEC, "6. "); break;
             case K_RADIO: krokPrzyciskiRadia(); break;
+            case B_START: bStart(); break;
+            case B_AUTO: bAuto(); break;
+            case B_FM: case B_DAB: case B_ZRODLA: case B_EQ: case B_EKRAN: case B_POJAZD: bWizyta(); break;
+            case B_BT: bBt(); break;
+            case B_MIKRO: bMikro(); break;
+            case B_TEL: bTel(); break;
+            case B_KONIEC: krokKoniec(); break;
             default: krokKoniec();
         }
     }
@@ -939,6 +961,458 @@ final class TestWAucie {
         r.addView(k, Ui.lpW(0, Ui.WRAP, 1));
         tresc.addView(r, Ui.lpM(Ui.MATCH, Ui.WRAP, 0, 4, 0, 0));
         przycisk(dol, "Zakończ", true, () -> g.koniecTestu("diagnostyka"));
+    }
+
+    // ================================================================== CO ZROBIMY SAMI (od 1.13) – tylko odczyt i obserwacja
+    private static final class Wiz {
+        String tytul, przycisk, pakiet, grupa, klucz, pytanie; String[] linie, opcje; int sek; Runnable otworz; boolean reczne;
+        Wiz(String tytul, String przycisk, String pakiet, String grupa, int sek, String... linie) {
+            this.tytul = tytul; this.przycisk = przycisk; this.pakiet = pakiet; this.grupa = grupa; this.sek = sek; this.linie = linie;
+        }
+        Wiz pyt(String klucz, String pytanie, String... opcje) { this.klucz = klucz; this.pytanie = pytanie; this.opcje = opcje; return this; }
+    }
+
+    private int bWiz = 0;
+    private long bT0 = 0, bOtwarto = 0;
+    private Map<String, String> bPrzed;
+    private final List<String> bWynik = new java.util.ArrayList<>();
+    private String bInfo = null, bInfo2 = null, bStanTik = "";
+    private int bZmian = 0, bZdarzen = 0;
+    private boolean bLiczy = false;
+    private volatile boolean bAutoStart = false, bAutoGotowe = false;
+    private long bAutoOd = 0;
+
+    /** Wizyty kroku (FM ma trzy, AUX/AV IN dwie); null = koniec kroku. */
+    private Wiz bWizyty(int k, int nr) {
+        switch (k) {
+            case B_FM:
+                if (nr == 0) return new Wiz("Radio FM – włącz stację", "Otwórz radio", "com.imotor.fmam", "fm", 40,
+                        "Stuknij „Otwórz radio”.", "Włącz w radiu stację, którą znasz.", "Wróć do X5 „domkiem” – albo X5 wróci sam za 40 s.")
+                        .pyt("FM – X5 widzi stację", "Czy niżej widać częstotliwość albo nazwę stacji, która gra?", "Tak", "Nie", "Nie wiem");
+                if (nr == 1) return new Wiz("Radio FM – zmień stację", "Otwórz radio", "com.imotor.fmam", "fm", 40,
+                        "Stuknij „Otwórz radio”.", "Przełącz na inną stację.", "Wróć do X5 „domkiem” – albo X5 wróci sam za 40 s.")
+                        .pyt("FM – X5 widzi zmianę stacji", "Czy niżej widać nową stację?", "Tak", "Nie", "Nie wiem");
+                if (nr == 2) return new Wiz("Radio FM – pasmo", "Otwórz radio", "com.imotor.fmam", "fm", 45,
+                        "Stuknij „Otwórz radio”.", "Przełącz pasmo na AM, potem z powrotem na tę samą stację FM.", "Wróć do X5 „domkiem” – albo X5 wróci sam za 45 s.")
+                        .pyt("FM – pasmo AM i z powrotem", "Udało się przełączyć na AM i z powrotem?", "Tak", "Nie", "Radio nie ma AM");
+                return null;
+            case B_DAB:
+                if (nr == 0) return new Wiz("DAB+", "Otwórz DAB+", "com.ex.dabplayer.pad", "dab", 50,
+                        "Stuknij „Otwórz DAB+”.", "Poczekaj, aż zagra jakaś stacja (do 30 s).", "Wróć do X5 „domkiem” – albo X5 wróci sam za 50 s.")
+                        .pyt("DAB+ gra", "Czy DAB+ grał?", "Tak", "Nie", "Nie działa / brak anteny");
+                return null;
+            case B_ZRODLA:
+                if (nr == 0) return new Wiz("AUX", "Otwórz AUX", "com.imotor.aux", "zrodla", 20,
+                        "Stuknij „Otwórz AUX”.", "Nic nie podłączaj – poczekaj 5 s.", "Wróć do X5 „domkiem” – albo X5 wróci sam za 20 s.");
+                if (nr == 1) return new Wiz("AV IN", "Otwórz AV IN", "com.imotor.avin", "zrodla", 20,
+                        "Stuknij „Otwórz AV IN”.", "Nic nie podłączaj – poczekaj 5 s.", "Wróć do X5 „domkiem” – albo X5 wróci sam za 20 s.")
+                        .pyt("Muzyka wróciła po AUX", "Stuknij „Muzyka z iPhone'a”. Gra znowu?", "Tak", "Nie");
+                return null;
+            case B_EQ:
+                if (nr == 0) { Wiz w = new Wiz("Korektor", "Otwórz korektor", null, null, 45,
+                        "Stuknij „Otwórz korektor”.", "Przesuń jeden suwak (np. bas) o 2 kreski w górę, potem z powrotem.", "Wróć do X5 „domkiem” – albo X5 wróci sam za 45 s.");
+                    w.otworz = () -> { g.zewnetrzna = true; g.korektor(); }; return w; }
+                return null;
+            case B_EKRAN:
+                if (nr == 0) { Wiz w = new Wiz("Jasność ekranu", "Otwórz ustawienia ekranu", null, "inne", 40,
+                        "Stuknij „Otwórz ustawienia ekranu”.", "Przesuń „Jasność” trochę w dół, potem z powrotem.", "Wróć do X5 „domkiem” – albo X5 wróci sam za 40 s.")
+                        .pyt("Jasność – suwak Androida działa", "Czy ekran ściemniał przy przesuwaniu?", "Tak", "Nie", "Nie znalazłem suwaka");
+                    w.otworz = () -> { try { g.zewnetrzna = true; g.startActivity(new Intent(Settings.ACTION_DISPLAY_SETTINGS)); } catch (Throwable t) { g.zewnetrzna = false; g.toast("Nie udało się otworzyć"); } };
+                    return w; }
+                return null;
+            case B_POJAZD:
+                if (nr == 0) { Wiz w = new Wiz("Auto – drzwi, światła, hamulec", "Zaczynam", null, "auto", 0,
+                        "Stuknij „Zaczynam”.", "Otwórz i zamknij drzwi kierowcy.", "Włącz i wyłącz światła mijania.", "Wciśnij i puść hamulec, potem stuknij „Gotowe”.");
+                    w.reczne = true; return w; }
+                return null;
+            default: return null;
+        }
+    }
+
+    private void bDalej() {
+        bWiz = 0; bPrzed = null; bWynik.clear(); bInfo = null; bInfo2 = null; bLiczy = false; czekamDo = 0; bOtwarto = 0;
+        telStop();
+        g.dopiszDiag("── KROK: " + NAZWY[krok] + " ──");
+        Badanie.log("\n--- KROK: " + NAZWY[krok] + " ---");
+        if (krok == B_KONIEC) { bKoniec(false); return; }
+        g.zbuduj();
+    }
+
+    private void bNastepna(boolean pomin) {
+        Wiz w = bWizyty(krok, bWiz);
+        if (pomin && w != null) { odp.put(w.tytul, "pominięte"); Badanie.log("  POMINIĘTE: " + w.tytul); }
+        bWiz++; bPrzed = null; bWynik.clear(); bInfo = null; bInfo2 = null; bLiczy = false; czekamDo = 0; bOtwarto = 0; etap = 0;
+        if (bWizyty(krok, bWiz) == null) dalej(krok + 1); else g.zbuduj();
+    }
+
+    private void bKoniec(boolean przerwane) {
+        telStop();
+        if (przerwane) { odp.put("Przerwano na kroku", NAZWY[krok]); Badanie.log("\nPRZERWANO na kroku: " + NAZWY[krok]); }
+        Badanie.log("\n=== ODPOWIEDZI ===\n" + odpowiedzi());
+        Badanie.koniec(g);
+        if (!przerwane) Motyw.prefs(g).edit().putLong(Badanie.P_ZROBIONE, System.currentTimeMillis()).apply();
+        g.raportDiag = Badanie.raport();
+        g.zlozRaport("=== CO ZROBIMY SAMI – ODPOWIEDZI ===\n" + odpowiedzi());
+        if (przerwane) g.koniecTestu("diagnostyka"); else g.zbuduj();
+    }
+
+    private void bStart() {
+        tytul("Co zrobimy sami – sprawdzamy radio");
+        instrukcja(
+                "Stań w bezpiecznym miejscu. Silnik pracuje, iPhone połączony z radiem.",
+                "Po kolei: radio FM, DAB+, muzyka z iPhone'a, AUX, korektor, ekran, mikrofon, telefon i auto.",
+                "W radiu robisz to, co zwykle – X5 tylko patrzy i czyta, niczego nie zmienia.",
+                "Stuknij „Zaczynam”.");
+        uwaga("Ok. 20–25 minut. Każdy krok możesz pominąć. Wynik to raport na końcu.");
+        przycisk(dol, "Zaczynam", true, () -> { Badanie.start(g); Jazda.start(g); dalej(B_AUTO); });
+    }
+
+    private void bAuto() {
+        if (!bAutoStart) {
+            bAutoStart = true; bAutoOd = System.currentTimeMillis();
+            final android.content.Context a = g.getApplicationContext();
+            new Thread(() -> { Badanie.automatycznie(a); bAutoGotowe = true; }, "badanie").start();
+        }
+        if (!bAutoGotowe) {
+            tytul("Czekaj – X5 czyta aplikacje radia");
+            opis("Zwykle 1–3 minuty. W radiu niczego nie dotykaj.", 24);
+            for (String l : Badanie.postep()) {
+                TextView t = Ui.auto(Ui.tekst(g, l, 19, g.m.dim, Ui.J400), 13);
+                tresc.addView(t, Ui.lpM(Ui.MATCH, Ui.WRAP, 0, 6, 0, 0));
+            }
+            tvCzas = Ui.tekst(g, "", 26, g.m.akcent, Ui.J400);
+            tresc.addView(tvCzas, Ui.lpM(Ui.WRAP, Ui.WRAP, 0, 18, 0, 0));
+            bTik();
+            return;
+        }
+        tytul("Przeczytane");
+        instrukcja(
+                "Aplikacje radia przeczytane: " + Badanie.liczbaPakietow + ".",
+                "Usługi znalezione w ich kodzie: " + Badanie.liczbaAidl + ".",
+                "Usługi producenta, które odpowiadają: " + Badanie.odpowiadaUslug + " z " + Badanie.liczbaUslug + ".");
+        uwaga("Szczegóły są w raporcie. Teraz kroki, w których coś robisz w radiu.");
+        przycisk(dol, "Dalej", true, () -> dalej(B_FM));
+    }
+
+    private void bWizyta() {
+        Wiz w = bWizyty(krok, bWiz);
+        if (w == null) { dalej(krok + 1); return; }
+        if (etap == 0) {
+            tytul(w.tytul);
+            instrukcja(w.linie);
+            przycisk(dol, "Pomiń", false, () -> bNastepna(true));
+            przycisk(dol, w.przycisk, true, () -> bOtworz(w));
+            return;
+        }
+        if (etap == 1) {
+            if (bLiczy) { czekaj("X5 zapisuje stan radia – zaraz otworzy aplikację."); return; }
+            tytul(w.tytul);
+            instrukcja(w.linie);
+            if (w.reczne) { przycisk(dol, "Gotowe", true, () -> bPo(w)); return; }
+            tvCzas = Ui.tekst(g, "", 26, g.m.akcent, Ui.J400);
+            tresc.addView(tvCzas, Ui.lpM(Ui.WRAP, Ui.WRAP, 0, 18, 0, 0));
+            przycisk(dol, "Już wróciłem", true, () -> bPo(w));
+            return;
+        }
+        if (etap == 2) { czekaj("X5 sprawdza, co się zmieniło."); return; }
+        tytul(w.tytul);
+        String s = bZmian == 0 && bZdarzen == 0 ? "X5 nie zauważył żadnej zmiany." : "X5 zauważył zmian: " + bZmian + ", komunikatów: " + bZdarzen + ". Najważniejsze:";
+        opis(s, 22);
+        int n = 0;
+        for (String l : bWynik) {
+            if (n++ >= 5) break;
+            TextView t = Ui.auto(Ui.tekst(g, l, 19, g.m.txt, Ui.J400), 12);
+            tresc.addView(t, Ui.lpM(Ui.MATCH, Ui.WRAP, 0, 6, 0, 0));
+        }
+        if (bInfo != null) { TextView t = Ui.auto(Ui.tekst(g, bInfo, 19, g.m.sub, Ui.J400), 12); tresc.addView(t, Ui.lpM(Ui.MATCH, Ui.WRAP, 0, 10, 0, 0)); }
+        if (w.klucz != null) pytanie(w.klucz, w.pytanie, w.opcje);
+        if (krok == B_ZRODLA && bWiz == 1) przycisk(dol, "Muzyka z iPhone'a", false, () -> { g.zrodla.wlacz(Zrodla.LISTA[0]); Badanie.log("  X5 włącza z powrotem muzykę z iPhone'a"); });
+        przycisk(dol, "Dalej", true, () -> bNastepna(false));
+    }
+
+    private void bOtworz(Wiz w) {
+        etap = 1; bLiczy = true; bT0 = System.currentTimeMillis(); bOtwarto = 0;
+        Badanie.log("\n  ▶ " + w.tytul);
+        g.zbuduj();
+        final android.content.Context a = g.getApplicationContext();
+        final int k = krok, nr = bWiz;
+        new Thread(() -> {
+            Map<String, String> m = Badanie.migawka(a, w.grupa);
+            g.h.post(() -> {
+                if (g.test != this || krok != k || bWiz != nr) return;
+                bPrzed = m; bLiczy = false;
+                if (w.reczne) { g.zbuduj(); return; }
+                boolean ok = true;
+                if (w.otworz != null) w.otworz.run(); else ok = g.uruchomCicho(w.pakiet);
+                if (!ok) { bInfo = "Nie udało się otworzyć " + w.pakiet; Badanie.log("  " + bInfo); etap = 3; g.zbuduj(); return; }
+                bOtwarto = System.currentTimeMillis();
+                czekamDo = bOtwarto + w.sek * 1000L;
+                g.zbuduj();
+                g.h.postDelayed(() -> { if (g.test == this && krok == k && bWiz == nr && etap == 1 && !g.naWierzchu()) g.wrocNaWierzch(); }, w.sek * 1000L);
+            });
+        }, "badanie-przed").start();
+    }
+
+    private void bWrocono() {
+        if (krok == B_TEL) return;
+        Wiz w = bWizyty(krok, bWiz);
+        if (w != null && etap == 1 && !bLiczy && bOtwarto > 0 && System.currentTimeMillis() - bOtwarto > 1500) bPo(w);
+    }
+
+    private void bPo(Wiz w) {
+        etap = 2; bOtwarto = 0; czekamDo = 0;
+        g.zbuduj();
+        final android.content.Context a = g.getApplicationContext();
+        final int k = krok, nr = bWiz;
+        final Map<String, String> przed = bPrzed == null ? new java.util.TreeMap<>() : bPrzed;
+        final long t0 = bT0;
+        new Thread(() -> {
+            Map<String, String> po = Badanie.migawka(a, w.grupa);
+            List<String> r = Badanie.roznice(przed, po);
+            List<Mozliwosci.Zdarzenie> z = Mozliwosci.zdarzeniaOd(t0);
+            String info = null;
+            if (k == B_DAB) {
+                String l = Badanie.przegladaj(a, new android.content.ComponentName("com.ex.dabplayer.pad", "com.ex.dabplayer.pad.service.DabMediaService"), 20_000);
+                info = "Lista stacji DAB+: " + l.replace("\n", " · ");
+            }
+            Badanie.log("  ZMIANY (" + r.size() + "):");
+            for (String x : r) Badanie.log("    " + x);
+            Badanie.log("  ZDARZENIA (" + z.size() + "):");
+            for (Mozliwosci.Zdarzenie x : z) Badanie.log("    " + new java.text.SimpleDateFormat("HH:mm:ss", java.util.Locale.ROOT).format(new java.util.Date(x.t)) + "  " + x.opis);
+            List<String> ekran = new java.util.ArrayList<>();
+            for (int faza = 0; faza < 4; faza++) for (String x : r) {
+                int f = x.startsWith("sesja/") ? 1 : x.startsWith("dźwięk/") ? 2 : x.startsWith("ust/") ? 3 : 0;
+                if (f == faza) ekran.add(Badanie.naEkran(x));
+            }
+            for (Mozliwosci.Zdarzenie x : z) if (x.opis.startsWith("KOMUNIKAT") || x.opis.startsWith("USŁUGA")) ekran.add(Mozliwosci.naEkran(x.opis));
+            final String inf = info;
+            g.h.post(() -> {
+                if (g.test != this || krok != k || bWiz != nr) return;
+                bWynik.clear(); bWynik.addAll(ekran); bZmian = r.size(); bZdarzen = z.size(); bInfo = inf;
+                etap = 3; g.zbuduj();
+            });
+        }, "badanie-po").start();
+    }
+
+    private void bBt() {
+        if (etap == 0) {
+            tytul("Muzyka z iPhone'a");
+            instrukcja("Włącz muzykę na iPhonie – ma grać przez radio.", "Stuknij „Sprawdź”.");
+            przycisk(dol, "Pomiń", false, () -> { odp.put("Muzyka z iPhone'a", "pominięte"); dalej(B_ZRODLA); });
+            przycisk(dol, "Sprawdź", true, () -> {
+                etap = 1; g.zbuduj();
+                final android.content.Context a = g.getApplicationContext();
+                new Thread(() -> {
+                    String l = Badanie.przegladaj(a, new android.content.ComponentName("com.android.bluetooth", "com.android.bluetooth.avrcpcontroller.BluetoothMediaBrowserService"), 15_000);
+                    Map<String, String> s = Badanie.sesje(a);
+                    StringBuilder m = new StringBuilder();
+                    for (Map.Entry<String, String> e : s.entrySet()) if (e.getKey().startsWith("sesja/com.android.bluetooth")) { m.append(e.getKey().substring(28)).append(" = ").append(e.getValue()).append('\n'); }
+                    Badanie.log("  ODTWARZACZ iPhone'a:\n    " + m.toString().trim().replace("\n", "\n    "));
+                    final String info = l, met = m.toString();
+                    g.h.post(() -> { if (g.test != this || krok != B_BT) return; bInfo = info; bInfo2 = met; etap = 2; g.zbuduj(); });
+                }, "badanie-bt").start();
+            });
+            return;
+        }
+        if (etap == 1) { czekaj("X5 przegląda Twoją muzykę na iPhonie (do 15 s)."); return; }
+        tytul("Muzyka z iPhone'a");
+        int n = 0;
+        for (String l : (bInfo == null ? "" : bInfo).split("\n")) {
+            if (l.trim().isEmpty() || n++ >= 4) continue;
+            tresc.addView(Ui.auto(Ui.tekst(g, l.trim(), 19, g.m.txt, Ui.J400), 12), Ui.lpM(Ui.MATCH, Ui.WRAP, 0, 6, 0, 0));
+        }
+        boolean okl = bInfo2 != null && bInfo2.contains("(obraz");
+        opis("Okładka z iPhone'a: " + (okl ? "jest" : "brak") + (bInfo2 != null && bInfo2.contains("TITLE") ? ", tytuł: jest" : ""), 20);
+        pytanie("Muzyka z iPhone'a grała", "Czy grała muzyka z iPhone'a?", "Tak", "Nie");
+        przycisk(dol, "Dalej", true, () -> dalej(B_ZRODLA));
+    }
+
+    private void bMikro() {
+        if (g.checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
+            tytul("Mikrofon");
+            instrukcja("Stuknij „Zezwól”.", "Android zapyta o mikrofon – wybierz „Zezwól”.");
+            przycisk(dol, "Pomiń", false, () -> { odp.put("Mikrofon", "pominięty"); dalej(B_TEL); });
+            przycisk(dol, "Zezwól", true, () -> g.requestPermissions(new String[] { Manifest.permission.RECORD_AUDIO }, 11));
+            return;
+        }
+        switch (etap) {
+            case 0:
+                tytul("Mikrofon – nagranie");
+                instrukcja("Stuknij „Nagraj”.", "Powiedz głośno: „raz, dwa, trzy, cztery”.", "X5 od razu odtworzy nagranie – posłuchaj.");
+                przycisk(dol, "Pomiń", false, () -> { odp.put("Mikrofon", "pominięty"); dalej(B_TEL); });
+                przycisk(dol, "Nagraj", true, () -> {
+                    etap = 1; g.zbuduj();
+                    final android.content.Context a = g.getApplicationContext();
+                    new Thread(() -> {
+                        String w = Badanie.nagraj(a, 4000);
+                        g.h.post(() -> { if (g.test != this || krok != B_MIKRO) return; bInfo = w; Badanie.odtworz(); etap = 2; g.zbuduj(); });
+                    }, "badanie-mikro").start();
+                });
+                return;
+            case 1:
+                tytul("Mów teraz: „raz, dwa, trzy, cztery”");
+                tvCzas = Ui.tekst(g, "", 30, g.m.akcent, Ui.J400);
+                tresc.addView(tvCzas, Ui.lpM(Ui.MATCH, Ui.WRAP, 0, 30, 0, 0));
+                bTik();
+                return;
+            case 2:
+                tytul("Mikrofon – nagranie");
+                opis(bInfo == null ? "" : bInfo, 21);
+                pytanie("Mikrofon – słychać nagranie", "Słychać było nagranie?", "Tak", "Cicho", "Nie");
+                przycisk(dol, "Odtwórz jeszcze raz", false, Badanie::odtworz);
+                przycisk(dol, "Dalej", true, () -> { etap = 3; g.zbuduj(); });
+                return;
+            case 3:
+                tytul("Mikrofon – rozpoznawanie mowy");
+                instrukcja("Stuknij „Słuchaj”.", "Powiedz: „Jedziemy do domu”.");
+                przycisk(dol, "Pomiń", false, () -> { odp.put("Mowa", "pominięta"); dalej(B_TEL); });
+                przycisk(dol, "Słuchaj", true, () -> {
+                    etap = 4; g.zbuduj();
+                    Badanie.sluchajMowy(g, t -> g.h.post(() -> { if (g.test != this || krok != B_MIKRO) return; bInfo2 = t; etap = 5; g.zbuduj(); }));
+                });
+                return;
+            case 4:
+                tytul("Mów teraz: „Jedziemy do domu”");
+                tvCzas = Ui.tekst(g, "", 30, g.m.akcent, Ui.J400);
+                tresc.addView(tvCzas, Ui.lpM(Ui.MATCH, Ui.WRAP, 0, 30, 0, 0));
+                bTik();
+                return;
+            default:
+                tytul("X5 usłyszał:");
+                TextView t = Ui.auto(Ui.tekst(g, "„" + (bInfo2 == null ? "" : bInfo2) + "”", 34, g.m.txt, Ui.J500), 16);
+                tresc.addView(t, Ui.lpM(Ui.MATCH, Ui.WRAP, 0, 14, 0, 0));
+                pytanie("Mowa – X5 zrozumiał", "Czy X5 dobrze zrozumiał?", "Tak", "Częściowo", "Nie");
+                pytanie("Mowa – PODOFO się wtrącił", "Czy asystent radia (PODOFO) się odezwał?", "Tak", "Nie");
+                przycisk(dol, "Jeszcze raz", false, () -> { etap = 3; g.zbuduj(); });
+                przycisk(dol, "Dalej", true, () -> { Badanie.koniecMowy(); dalej(B_TEL); });
+        }
+    }
+
+    // ------------------------------------------------------------------ telefon: odbieranie i rozłączanie przez X5
+    private android.view.View telOkno;
+    private boolean telDzwoni = false, telRozmowa = false;
+    private long telDo = 0;
+    private final Runnable telTik = new Runnable() {
+        @Override public void run() {
+            if (g.test != TestWAucie.this || krok != B_TEL) { telStop(); return; }
+            int st = Badanie.stanTelefonu(g);
+            long t = System.currentTimeMillis();
+            if (st > 0 && !telDzwoni) {
+                telDzwoni = true;
+                if (st == 1) telRozmowa = true;
+                Badanie.log("  DZWONI – na ekranie: " + EkranGlowny.nazwa(g, Klawisze.naEkranie));
+                telPokaz(telRozmowa);
+            } else if (st == 1 && telDzwoni && !telRozmowa) {
+                telRozmowa = true;
+                Badanie.log("  ROZMOWA trwa – na ekranie: " + EkranGlowny.nazwa(g, Klawisze.naEkranie));
+                telPokaz(true);
+            } else if (st == 0 && telDzwoni) {
+                Badanie.log("  KONIEC połączenia");
+                telStop(); etap = 2; g.wrocNaWierzch(); g.zbuduj(); return;
+            }
+            if (t > telDo) { Badanie.log("  nikt nie zadzwonił w 3 min"); telStop(); etap = 2; g.zbuduj(); return; }
+            g.h.postDelayed(this, 300);
+        }
+    };
+
+    private void telPokaz(boolean rozmowa) {
+        telUsun();
+        if (!Settings.canDrawOverlays(g)) { Badanie.log("  brak zgody na nakładkę – przycisków X5 nie będzie"); return; }
+        try {
+            android.content.Context a = g.getApplicationContext();
+            android.view.WindowManager wm = (android.view.WindowManager) a.getSystemService(android.content.Context.WINDOW_SERVICE);
+            LinearLayout r = Ui.poziom(a, 24);
+            r.setPadding(24, 18, 24, 18);
+            r.setBackground(Ui.pelne(0xF0141618, 26, 0x40FFFFFF, 2));
+            if (!rozmowa) {
+                r.addView(telPrzycisk(a, "Odbierz (X5)", 0xFF2FA66A, () -> { Badanie.log("  stuknięto Odbierz → " + Badanie.odbierz(g)); }), Ui.lp(300, 96));
+                r.addView(telPrzycisk(a, "Odrzuć (X5)", 0xFFD9453A, () -> { Badanie.log("  stuknięto Odrzuć → " + Badanie.rozlaczRozmowe(g)); }), Ui.lp(300, 96));
+            } else r.addView(telPrzycisk(a, "Rozłącz (X5)", 0xFFD9453A, () -> { Badanie.log("  stuknięto Rozłącz → " + Badanie.rozlaczRozmowe(g)); }), Ui.lp(360, 96));
+            android.view.WindowManager.LayoutParams lp = new android.view.WindowManager.LayoutParams(
+                    android.view.WindowManager.LayoutParams.WRAP_CONTENT, android.view.WindowManager.LayoutParams.WRAP_CONTENT,
+                    android.view.WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY, android.view.WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE,
+                    android.graphics.PixelFormat.TRANSLUCENT);
+            lp.gravity = Gravity.TOP | Gravity.CENTER_HORIZONTAL;
+            lp.y = 24;
+            wm.addView(r, lp);
+            telOkno = r;
+            Badanie.log("  przyciski X5 na ekranie (" + (rozmowa ? "Rozłącz" : "Odbierz / Odrzuć") + ")");
+        } catch (Throwable t) { Badanie.log("  nakładka: " + t); }
+    }
+
+    private TextView telPrzycisk(android.content.Context a, String t, int kolor, Runnable r) {
+        TextView v = Ui.tekst(a, t, 28, 0xFFFFFFFF, Ui.J600);
+        v.setGravity(Gravity.CENTER);
+        v.setBackground(Ui.pelne(kolor, 22, 0, 0));
+        v.setOnClickListener(x -> r.run());
+        return v;
+    }
+
+    private void telUsun() {
+        if (telOkno == null) return;
+        try { ((android.view.WindowManager) g.getApplicationContext().getSystemService(android.content.Context.WINDOW_SERVICE)).removeView(telOkno); } catch (Throwable ignored) { }
+        telOkno = null;
+    }
+
+    private void telStop() { g.h.removeCallbacks(telTik); telUsun(); }
+
+    private void bTel() {
+        boolean zgody = g.checkSelfPermission(Manifest.permission.ANSWER_PHONE_CALLS) == PackageManager.PERMISSION_GRANTED
+                && g.checkSelfPermission(Manifest.permission.READ_PHONE_STATE) == PackageManager.PERMISSION_GRANTED;
+        if (!zgody) {
+            tytul("Telefon – odbieranie przez X5");
+            instrukcja("Stuknij „Zezwól”.", "Android zapyta o połączenia telefoniczne – wybierz „Zezwól”.");
+            przycisk(dol, "Pomiń", false, () -> { odp.put("Telefon", "pominięty"); dalej(B_POJAZD); });
+            przycisk(dol, "Zezwól", true, () -> g.requestPermissions(new String[] { Manifest.permission.ANSWER_PHONE_CALLS, Manifest.permission.READ_PHONE_STATE }, 12));
+            return;
+        }
+        if (etap == 0) {
+            tytul("Telefon – odbieranie przez X5");
+            instrukcja("Poproś kogoś, żeby do Ciebie zadzwonił, i stuknij „Czekam na telefon”.",
+                    "Gdy zadzwoni – NIE odbieraj na iPhonie. U góry radia pojawią się przyciski X5.",
+                    "Stuknij „Odbierz (X5)”, powiedz kilka słów, potem „Rozłącz (X5)”.");
+            uwaga("Nie masz kogo poprosić? Stuknij „Pomiń”.");
+            przycisk(dol, "Pomiń", false, () -> { odp.put("Telefon", "pominięty"); dalej(B_POJAZD); });
+            przycisk(dol, "Czekam na telefon", true, () -> {
+                etap = 1; telDzwoni = false; telRozmowa = false; telDo = System.currentTimeMillis() + 180_000;
+                Badanie.log("  czekam na telefon (do 3 min)");
+                g.h.removeCallbacks(telTik); g.h.post(telTik); g.zbuduj();
+            });
+            return;
+        }
+        if (etap == 1) {
+            tytul("Czekam na telefon…");
+            opis("Gdy zadzwoni, u góry radia pojawią się przyciski X5. Nie odbieraj na iPhonie.", 24);
+            tvCzas = Ui.tekst(g, "", 26, g.m.akcent, Ui.J400);
+            tresc.addView(tvCzas, Ui.lpM(Ui.WRAP, Ui.WRAP, 0, 18, 0, 0));
+            przycisk(dol, "Pomiń", false, () -> { telStop(); odp.put("Telefon", "pominięty"); dalej(B_POJAZD); });
+            bTik();
+            return;
+        }
+        tytul("Telefon – jak poszło?");
+        opis(telDzwoni ? "X5 widział dzwonienie" + (telRozmowa ? " i rozmowę." : ", rozmowy nie.") : "X5 nie widział dzwonienia.", 22);
+        pytanie("Telefon – przyciski X5 działały", "Czy przyciski X5 działały?", "Oba", "Tylko Odbierz", "Tylko Rozłącz", "Żaden");
+        pytanie("Telefon – przyciski X5 widoczne", "Czy było je widać nad ekranem rozmowy?", "Tak", "Nie");
+        przycisk(dol, "Dalej", true, () -> dalej(B_POJAZD));
+    }
+
+    private void bTik() {
+        long t = System.currentTimeMillis();
+        if (krok == B_AUTO) {
+            List<String> p = Badanie.postep();
+            String st = bAutoGotowe + "|" + (p.isEmpty() ? "" : p.get(p.size() - 1));
+            if (!st.equals(bStanTik)) { boolean pierwszy = bStanTik.isEmpty(); bStanTik = st; if (!pierwszy) { g.zbuduj(); return; } }
+            if (tvCzas != null) tvCzas.setText("Minęło " + (t - bAutoOd) / 1000 + " s");
+            return;
+        }
+        if (tvCzas == null) return;
+        if (krok == B_MIKRO) {
+            int n = Math.min(24, Badanie.poziom / 600);
+            StringBuilder s = new StringBuilder("Poziom  ");
+            for (int i = 0; i < 24; i++) s.append(i < n ? '█' : '·');
+            tvCzas.setText(s);
+        } else if (krok == B_TEL && etap == 1) tvCzas.setText("Czekam jeszcze " + Math.max(0, (telDo - t + 999) / 1000) + " s");
+        else if (czekamDo > 0) tvCzas.setText("X5 wróci tu za " + Math.max(0, (czekamDo - t + 999) / 1000) + " s");
     }
 
     // ================================================================== SPRAWDŹ MOŻLIWOŚCI RADIA (od 1.11.1)

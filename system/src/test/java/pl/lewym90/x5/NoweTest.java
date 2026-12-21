@@ -457,4 +457,89 @@ public class NoweTest {
         p.edit().putString("styl_startu", "klasyczny").putString("tryb", "auto").remove(EkranGlowny.P_WL).remove(EkranGlowny.P_PRZ).remove(EkranGlowny.P_PRZ_ZROBIONE).commit();
         c.pause().stop().destroy();
     }
+
+    /** 1.13: „Co zrobimy sami” – wszystkie kroki badania radia we wszystkich wyglądach (zrzuty n113-*). */
+    @Test public void badanie113() throws Exception {
+        SkrajneTest.RAPORT.clear();
+        ActivityController<Glowna> c = Robolectric.buildActivity(Glowna.class).create();
+        Glowna a = StyleEkranowTest.przygotuj(c, false);
+        android.content.SharedPreferences p = a.getSharedPreferences("x5", 0);
+        org.robolectric.shadows.ShadowApplication sa = org.robolectric.Shadows.shadowOf(a.getApplication());
+        for (String l : new String[] { "Czytam aplikacje radia 12 z 41: com.imotor.fmam", "Czytam aplikacje radia 13 z 41: com.imotor.help",
+                "Czytam aplikacje radia 14 z 41: com.imotor.imtsmartadapter", "Czytam aplikacje radia 15 z 41: com.imotor.launcher3" }) Badanie.postep(l);
+        Badanie.liczbaPakietow = 41; Badanie.liczbaAidl = 37; Badanie.odpowiadaUslug = 5; Badanie.liczbaUslug = 12;
+        java.util.List<String> wynik = java.util.Arrays.asList(
+                "fmam/RadioService.getCurrentFreq: 8940 → 10120", "fmam/RadioService.getRdsPs: RMF FM → Radio Lublin",
+                "com.imotor.fmam/extra.freq: 89.4 → 101.2", "dźwięk/gra: false → true", "radio_last_freq: 8940 → 10120 (bardzo długa wartość, żeby sprawdzić, czy się zmieści w jednej linii)",
+                "STATION_CHANGED (imotor)  freq=10120", "jeszcze jedna");
+        File wf = new File("/tmp/x5-nowe.txt");
+        String[] style = StartNowy.STYLE, tryby = { "ciemny", "jasny" };
+        if (wf.exists()) { String[] ln = new String(java.nio.file.Files.readAllBytes(wf.toPath()), "UTF-8").split("\n"); if (ln.length > 0 && !ln[0].trim().isEmpty()) style = ln[0].trim().split(","); if (ln.length > 1 && !ln[1].trim().isEmpty()) tryby = ln[1].trim().split(","); }
+        for (String tr : tryby) for (String s : style) {
+            p.edit().putString("tryb", tr).putString("styl_startu", s).commit();
+            String pf = "n113-" + s + "-" + tr + "-";
+            sa.denyPermissions(android.Manifest.permission.RECORD_AUDIO, android.Manifest.permission.ANSWER_PHONE_CALLS);
+            wywolaj(a, "startTestu", TestWAucie.B_START);
+            ShadowLooper.idleMainLooper(100, TimeUnit.MILLISECONDS);
+            SkrajneTest.zrob(a, pf + "00-start", false);
+            Object t = a.getClass().getDeclaredField("test").get(a);
+            ustaw(t, "bAutoStart", true); ustaw(t, "bAutoOd", System.currentTimeMillis() - 47_000);
+            ustaw(t, "krok", TestWAucie.B_AUTO); ustaw(t, "etap", 0); ustaw(t, "bAutoGotowe", false);
+            ekran(a, pf + "01-czyta");
+            ustaw(t, "bAutoGotowe", true);
+            ekran(a, pf + "01-przeczytane");
+            ustaw(t, "krok", TestWAucie.B_FM); ustaw(t, "bWiz", 0); ustaw(t, "etap", 0);
+            ekran(a, pf + "02-fm");
+            ustaw(t, "etap", 1); ustaw(t, "czekamDo", System.currentTimeMillis() + 31_000);
+            ekran(a, pf + "02-fm-czekam");
+            ustaw(t, "etap", 3); ustaw(t, "czekamDo", 0L); ustaw(t, "bZmian", 6); ustaw(t, "bZdarzen", 3);
+            java.util.List<String> bw = (java.util.List<String>) EkranyTest.pole(t, "bWynik"); bw.clear(); bw.addAll(wynik);
+            ekran(a, pf + "02-fm-wynik");
+            ustaw(t, "bWiz", 2); bw.clear(); ustaw(t, "bZmian", 0); ustaw(t, "bZdarzen", 0);
+            ekran(a, pf + "02-fm3-wynik-pusto");
+            ustaw(t, "krok", TestWAucie.B_DAB); ustaw(t, "bWiz", 0); bw.addAll(wynik.subList(0, 3)); ustaw(t, "bZmian", 3);
+            ustaw(t, "bInfo", "Lista stacji DAB+: połączono, korzeń „DAB+” · „DAB+”: 23 pozycji – Polskie Radio Jedynka [graj]; RMF FM [graj]; Radio ZET [graj]");
+            ekran(a, pf + "03-dab-wynik");
+            ustaw(t, "bInfo", null);
+            ustaw(t, "krok", TestWAucie.B_BT); ustaw(t, "etap", 0);
+            ekran(a, pf + "04-bt");
+            ustaw(t, "etap", 2);
+            ustaw(t, "bInfo", "połączono, korzeń „__ROOT__”\n„__ROOT__”: 3 pozycji – Teraz gra [folder]; Biblioteka [folder]; Szukaj [folder]\n  „Teraz gra”: 12 pozycji – Pasmo Ruchu [graj]; Długa prosta [graj]");
+            ustaw(t, "bInfo2", "TITLE = Długa prosta\nART = (obraz 300×300)\n");
+            ekran(a, pf + "04-bt-wynik");
+            ustaw(t, "bInfo", null); ustaw(t, "bInfo2", null);
+            ustaw(t, "krok", TestWAucie.B_ZRODLA); ustaw(t, "bWiz", 1); ustaw(t, "etap", 3); ustaw(t, "bZmian", 3);
+            ekran(a, pf + "05-avin-wynik");
+            ustaw(t, "krok", TestWAucie.B_EQ); ustaw(t, "bWiz", 0); ustaw(t, "etap", 0);
+            ekran(a, pf + "06-korektor");
+            ustaw(t, "krok", TestWAucie.B_EKRAN); ustaw(t, "etap", 3);
+            ekran(a, pf + "07-ekran-wynik");
+            ustaw(t, "krok", TestWAucie.B_MIKRO); ustaw(t, "etap", 0);
+            ekran(a, pf + "08-mikro-zgoda");
+            sa.grantPermissions(android.Manifest.permission.RECORD_AUDIO, android.Manifest.permission.ANSWER_PHONE_CALLS, android.Manifest.permission.READ_PHONE_STATE);
+            ekran(a, pf + "08-mikro");
+            ustaw(t, "etap", 1); Badanie.poziom = 9000;
+            ekran(a, pf + "08-mikro-nagrywa");
+            ustaw(t, "etap", 2); ustaw(t, "bInfo", "nagrane 4,0 s, szczyt -6 dB, średnio 1840, innych nagrywających: 1");
+            ekran(a, pf + "08-mikro-wynik");
+            ustaw(t, "etap", 5); ustaw(t, "bInfo2", "jedziemy do domu");
+            ekran(a, pf + "08-mowa-wynik");
+            ustaw(t, "krok", TestWAucie.B_TEL); ustaw(t, "etap", 0);
+            ekran(a, pf + "09-tel");
+            ustaw(t, "etap", 1); ustaw(t, "telDo", System.currentTimeMillis() + 150_000);
+            ekran(a, pf + "09-tel-czekam");
+            ustaw(t, "etap", 2); ustaw(t, "telDzwoni", true); ustaw(t, "telRozmowa", true);
+            ekran(a, pf + "09-tel-wynik");
+            ustaw(t, "krok", TestWAucie.B_POJAZD); ustaw(t, "bWiz", 0); ustaw(t, "etap", 1); ustaw(t, "bLiczy", false);
+            ekran(a, pf + "10-auto");
+            ustaw(t, "krok", TestWAucie.B_KONIEC); ustaw(t, "etap", 0);
+            ekran(a, pf + "11-koniec");
+            wywolaj(a, "koniecTestu", "diagnostyka");
+            ShadowLooper.idleMainLooper(100, TimeUnit.MILLISECONDS);
+        }
+        new File("build/ekrany").mkdirs();
+        try (java.io.FileWriter f = new java.io.FileWriter("build/ekrany/nowe113.txt")) { for (String x : SkrajneTest.RAPORT) f.write(x); }
+        p.edit().putString("styl_startu", "klasyczny").putString("tryb", "auto").commit();
+        c.pause().stop().destroy();
+    }
 }
