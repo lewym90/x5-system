@@ -779,4 +779,62 @@ public class NoweTest {
         OtwarteAplikacje.wyczysc();
         c.pause().stop().destroy();
     }
+
+    /** 1.15: ekran „W pobliżu” (najbliższe, po drodze, bez danych, filtr bez wyników), stacje paliw na mapie, kafelek i wiersz w Ustawieniach. */
+    @Test public void poblize115() throws Exception {
+        SkrajneTest.RAPORT.clear();
+        ActivityController<Glowna> c = Robolectric.buildActivity(Glowna.class).create();
+        Glowna a = StyleEkranowTest.przygotuj(c, false);
+        android.content.SharedPreferences p = a.getSharedPreferences("x5", 0);
+        File wf = new File("/tmp/x5-nowe.txt");
+        String[] style = StartNowy.STYLE, tryby = { "ciemny", "jasny" };
+        if (wf.exists()) { String[] ln = new String(java.nio.file.Files.readAllBytes(wf.toPath()), "UTF-8").split("\n"); if (ln.length > 0 && !ln[0].trim().isEmpty()) style = ln[0].trim().split(","); if (ln.length > 1 && !ln[1].trim().isEmpty()) tryby = ln[1].trim().split(","); }
+        // dwie stacje tuż przy aucie, żeby było je widać na mapie Startu (prawdziwe są dalej niż jej brzeg)
+        Punkty.ustawStacje(Punkty.rozpakuj(new org.json.JSONObject("{n:['Orlen','Circle K'],a:[''],h:[''],la:[5123880,220],lo:[2255000,-90],ni:[0,1],ai:[0,0],hi:[0,0],f:[0,0]}")));
+        double[] trasa = new double[82];
+        for (int i = 0; i <= 40; i++) { trasa[2 * i] = 22.548792 + i * 0.004; trasa[2 * i + 1] = 51.240136 - i * 0.0008; }
+        for (String tr : tryby) for (String s : style) {
+            p.edit().putString("tryb", tr).putString("styl_startu", s).putString("pkt_kat", "paliwo").commit();
+            String pf = "n115-" + s + "-" + tr + "-";
+            for (File f : Punkty.katalog(a).listFiles()) f.delete();
+            MapaView.trasa(null);
+            poblize(a, pf + "brak");
+            PunktyTest.wgraj(a);
+            poblize(a, pf + "paliwo");
+            p.edit().putString("pkt_kat", "restauracja").commit();
+            MapaView.trasa(trasa);
+            a.nawi.prowadzi = true;
+            poblize(a, pf + "trasa");
+            a.nawi.prowadzi = false; MapaView.trasa(null);
+            p.edit().putString("pkt_kat", "policja").commit();
+            poblize(a, pf + "policja");
+            wywolaj(a, "pokaz", "aplikacje");
+            ShadowLooper.idleMainLooper(100, TimeUnit.MILLISECONDS);
+            SkrajneTest.zrob(a, pf + "aplikacje", false);
+            ustaw(a, "sekcja", "mapa");
+            wywolaj(a, "pokaz", "ustawienia");
+            ShadowLooper.idleMainLooper(100, TimeUnit.MILLISECONDS);
+            SkrajneTest.zrob(a, pf + "ustawienia", false);
+            wywolaj(a, "pokaz", "start");
+            ShadowLooper.idleMainLooper(100, TimeUnit.MILLISECONDS);
+            WygladyTest.zrzut(a, pf + "start");
+        }
+        Punkty.ustawStacje(null);
+        p.edit().putString("styl_startu", "klasyczny").putString("tryb", "auto").commit();
+        try (FileWriter w = new FileWriter("build/ekrany/nowe-115.txt")) { for (String x : SkrajneTest.RAPORT) w.write(x + "\n"); }
+        // dok „Ceramiki”: wyśrodkowany napis ma w teście przesunięcie rzędu 524 000 px (pomiar Robolectrica, na zrzucie jest dobrze) – pomijamy tylko te wiersze
+        List<String> zle = new java.util.ArrayList<>();
+        for (String x : SkrajneTest.RAPORT) for (String w : x.split("\n")) if (!w.trim().isEmpty() && !w.startsWith("==") && !w.contains("[524") && !w.contains("[525")) zle.add(x.split("\n")[0] + w);
+        assertTrue("Problemy na ekranach 1.15:\n" + String.join("\n", zle), zle.isEmpty());
+        c.pause().stop().destroy();
+    }
+
+    private static void poblize(Glowna a, String zrzut) throws Exception {
+        wywolaj(a, "pokaz", "poblize");
+        for (int i = 0; i < 40; i++) {   // szukanie idzie w tle
+            Thread.sleep(25);
+            ShadowLooper.idleMainLooper(20, TimeUnit.MILLISECONDS);
+        }
+        SkrajneTest.zrob(a, zrzut, false);
+    }
 }

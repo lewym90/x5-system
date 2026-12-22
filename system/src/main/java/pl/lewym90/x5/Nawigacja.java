@@ -364,6 +364,29 @@ final class Nawigacja {
         if (gotowa && web != null) r.run(); else poGotowosci.add(r);
     }
 
+    /** Miejsce z „W pobliżu”: w prowadzeniu postój po drodze (cel zostaje), bez prowadzenia zwykły cel. */
+    void zajedz(double lat, double lon, String nazwa, String opis, Wynik w) {
+        utworz();
+        Runnable r = () -> {
+            wynikDomu = w;
+            web.evaluateJavascript("window.__x5&&(__x5.zajedz||__x5.jedz)?(__x5.zajedz||__x5.jedz)(" + String.format(Locale.ROOT, "%.7f,%.7f", lat, lon) + "," + JSONObject.quote(nazwa) + "," + JSONObject.quote(opis)
+                    + ").then(r=>X5.wynik('dom',String(r)),e=>X5.wynik('dom','blad')):X5.wynik('dom','stara')", null);
+        };
+        if (gotowa && web != null) r.run(); else poGotowosci.add(r);
+    }
+
+    /** Zdanie dowolnymi słowami do nawigacji („omiń korki”, „zjadłbym coś po drodze”). Odpowiedź do powiedzenia: "" = nic, null = nie zrozumiała. */
+    private final java.util.Map<String, Wynik> polecenia = new java.util.HashMap<>();
+    private int nrPolecenia = 0;
+    void polecenie(String tekst, Wynik w) {
+        utworz();
+        final String id = "p" + (++nrPolecenia);
+        polecenia.put(id, w);
+        Runnable r = () -> web.evaluateJavascript("window.__x5&&__x5.polecenie?__x5.polecenie('" + id + "'," + JSONObject.quote(tekst) + "):X5.odpowiedz('" + id + "','null')", null);
+        if (gotowa && web != null) r.run(); else poGotowosci.add(r);
+        g.h.postDelayed(() -> { Wynik x = polecenia.remove(id); if (x != null) x.wynik(null); }, 25000);
+    }
+
     /** Wyszukiwanie w nawigacji: z adresem (np. miejsce z Kalendarza) albo puste („Dokąd jedziemy?”). */
     void szukaj(String tekst) {
         utworz();
@@ -542,6 +565,13 @@ final class Nawigacja {
                 else if (g.naWierzchu()) klatkiPod = s;
                 else klatkiTlo = s;
             });
+        }
+
+        @JavascriptInterface public void odpowiedz(String id, String json) {
+            String t = null;
+            try { if (json != null && !json.equals("null")) t = new JSONArray("[" + json + "]").getString(0); } catch (Throwable ignored) { }
+            final String o = t;
+            g.h.post(() -> { Wynik x = polecenia.remove(id); if (x != null) x.wynik(o); });
         }
 
         @JavascriptInterface public void wynik(String co, String w) {

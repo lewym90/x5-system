@@ -1,8 +1,8 @@
 # X5 System
 
-## ⬇️ [POBIERZ X5 SYSTEM 1.14.2 (stuknij tutaj)](https://github.com/lewym90/x5-system/raw/main/pobierz/x5-system.apk)
+## ⬇️ [POBIERZ X5 SYSTEM 1.15 (stuknij tutaj)](https://github.com/lewym90/x5-system/raw/main/pobierz/x5-system.apk)
 
-**Aktualna wersja: 1.14.2** (22.12.2026). Numer wersji widać w X5 System: Ustawienia → System. Od 1.10 kolejne wersje instalują się jednym stuknięciem w pigułkę „Nowa wersja” na ekranie.
+**Aktualna wersja: 1.15** (22.12.2026). Numer wersji widać w X5 System: Ustawienia → System. Od 1.10 kolejne wersje instalują się jednym stuknięciem w pigułkę „Nowa wersja” na ekranie.
 
 **Mapa Polski bez internetu:** [wydanie „mapa-polska”](https://github.com/lewym90/x5-system/releases/tag/mapa-polska) – pobierasz ją w X5 System: Ustawienia → Mapa → Mapa Polski w radiu → Pobierz (ok. 0,9 GB, najlepiej przez Wi-Fi). GitHub odświeża ją co miesiąc.
 
@@ -25,6 +25,8 @@ Działa jak zwykła aplikacja (nie zastępuje ekranu fabrycznego). Radio, telefo
 **Wersja 1.4.3:** mapa Polski bez internetu na kafelku mapy na Starcie – pozycja i okolica widać bez zasięgu (ulice z nazwami, budynki, lasy, woda, tory). Poza Polską mapa dalej z internetu.
 
 **Wersja 1.5:** głos nawigacji już nie wyłącza radia ani muzyki z iPhone'a – na czas komunikatu muzyka się ścisza, a jeśli mimo to stanie, X5 System sam włącza ją z powrotem (Ustawienia → Nawigacja → „Głos nawigacji a muzyka”: ściszaj / zatrzymaj i wznów / mów na muzykę, przycisk „Posłuchaj”). Nawigacja płynniejsza: na radiu jakość „Radio” (ok. 5 razy więcej klatek w pomiarze). Mapa na Starcie obraca się w kierunku jazdy – droga przed autem zawsze u góry, płynny obrót i przesuw, nazwy ulic zawsze czytelne; kompas usunięty. Ustawienia przewijają się palcem.
+
+**Wersja 1.15:** „W pobliżu” (Aplikacje → W pobliżu): 23 rodzaje miejsc z całej Polski, m.in. stacje paliw, wulkanizacja, parkingi, toalety, jedzenie, bankomaty, apteki i szpitale. Lista pokazuje strzałkę z kierunkiem względem auta, odległość, a tam, gdzie są znane, także godziny otwarcia. „Prowadź” rusza od razu, a gdy nawigacja już prowadzi, „Zajedź” dodaje postój po drodze. Szukanie działa bez internetu (jednorazowo ok. 9 MB, potem radio samo sprawdza raz w tygodniu, czy są nowsze dane). Trasę wyznacza nawigacja, więc „Prowadź” potrzebuje internetu. Stacje paliw są zawsze na mapie Startu. Naprawione: po przełączeniu z „Ceramiki” na inny wygląd przewijane listy wychodziły poza swoje pole. Dane: © OpenStreetMap contributors (ODbL).
 
 **Wersja 1.14.2:** test „Sterowanie radiem” sprawdza wszystko pod uzgodnione własne aplikacje i można go robić na raty („Wybierz części”). Nowe próby: subwoofer (poziom, granica, podpięcie, niskie tony), dokładny korektor X5, które brzmienie lepsze, suwak na żywo, głos a muzyka, czy ustawienia przetrwają zgaszenie auta; wygaszenie ekranu, głośność nawigacji osobno, własny pasek głośności, SMS-y z iPhone'a, przełączniki Wi-Fi i Bluetooth; ekran połączenia na całym radiu, „Na telefon” i klawisze w rozmowie; asystent „Hej BMW” po polsku, bez internetu (Vosk, model 50 MB pobiera się raz, licencja Apache 2.0) – cisza, muzyka, polecenia, nazwiska, fałszywe włączenia, jazda. Usługa X5 w Ułatwieniach dostępu odczytuje teraz w czasie testu układ okien radia (gdzie jest fabryczny pasek głośności, jakie przyciski ma okno rozmowy). Poprawka: poprzednie wersje testu nie włączały nasłuchu radia FM.
 

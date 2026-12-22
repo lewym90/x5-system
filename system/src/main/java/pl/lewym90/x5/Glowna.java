@@ -181,6 +181,7 @@ public class Glowna extends Activity {
         Komunikaty.glos = nawi.glos;
         MapaView.dlugie = () -> Fotoradary.zglos(this, nawi.prowadzi ? limitNawi() : 0);
         Zagrozenia.pobierzWTle(this, false);
+        Punkty.pobierzWTle(this, false, null);
         Jazda.odbiorca = (kto, nr, tekst) -> h.post(() -> { if (wierzch != null) wierzch.sms(kto, nr, tekst); });
         Kilometrowka.sluchacz = () -> h.post(() -> {
             if (status != null) status.odswiez();
@@ -374,8 +375,9 @@ public class Glowna extends Activity {
         ekran.setBackgroundColor(m.bg);
         if (status != null) status.usun();
         ekran.removeAllViews();
+        ekran.setClipChildren(true); ekran.setClipToPadding(true);   // „Ceramika” to wyłącza (cienie) – po zmianie wyglądu przewijane listy wychodziły poza swoje pole
         status = new StatusIkony(this);
-        start = null; karta = null; telefon = null; tarczaMuz = null; otwarte = null;
+        start = null; karta = null; telefon = null; tarczaMuz = null; otwarte = null; poblize = null;
         ekran.setVisibility(naw ? View.GONE : View.VISIBLE);
         nawi.pokaz(naw);
         tvZegar = tvData = tvTemp = tvMiasto = tvStatus = tvL2 = tvL3 = tvZegarMaly = null;
@@ -388,6 +390,7 @@ public class Glowna extends Activity {
             case "muzyka": ekranMuzyka(); break;
             case "aplikacje": ekranAplikacje(); break;
             case "telefon": ekranTelefon(); break;
+            case "poblize": ekranPoblize(); break;
             case "ustawienia": ekranUstawienia(); break;
             case "nawigacja": break;   // cały ekran to strona nawigacji (warstwa pod spodem)
             default: ekranStart();
@@ -925,10 +928,40 @@ public class Glowna extends Activity {
         dok("Telefon");
     }
 
+    // ------------------------------------------------------------------ W POBLIŻU
+    WPoblizu poblize;
+    private void ekranPoblize() {
+        naglowek("W pobliżu");
+        int mx = m.klasyczny() ? 20 : wyglad.margines();
+        poblize = new WPoblizu(this);
+        poblize.buduj(ekran, mx, 92, W - 2 * mx, Math.min(594, dolTresci()) - 92);
+        dok("Aplikacje");
+    }
+
+    /** „Prowadź” z „W pobliżu”: moja nawigacja (w prowadzeniu – postój po drodze) albo wybrana aplikacja. */
+    void prowadzDoPunktu(double la, double lo, String nazwa, String opis) {
+        if (!nawiWlasna()) {
+            String p = nawiPakiet();
+            if (p.isEmpty()) { otworzNawigacje(); return; }
+            String n = android.net.Uri.encode(nazwa), wsp = String.format(Locale.ROOT, "%.6f,%.6f", la, lo);
+            String u = p.startsWith("net.osmand") ? String.format(Locale.ROOT, "osmand.api://navigate?dest_lat=%.6f&dest_lon=%.6f&dest_name=%s&profile=car&force=true", la, lo, n)
+                    : p.equals(P_GMAPS) ? "google.navigation:q=" + wsp + "&mode=d" : "geo:" + wsp + "?q=" + wsp + "(" + n + ")";
+            try { startActivity(new Intent(Intent.ACTION_VIEW, android.net.Uri.parse(u)).setPackage(p).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); zewnetrzna = true; }
+            catch (Throwable t) { toast("Nawigacja nie przyjęła celu"); }
+            return;
+        }
+        otworzNawigacje();
+        nawi.zajedz(la, lo, nazwa, opis, w -> {
+            if (w.equals("ok") || w.equals("postoj") || w.equals("prowadzi")) return;
+            toast(w.equals("brak-gps") ? "Czekam na sygnał GPS – spróbuj za chwilę" : w.equals("brak-trasy") ? "Nie udało się wyznaczyć trasy – sprawdź internet" : "Nawigacja nie przyjęła celu (" + w + ")");
+        });
+    }
+
     // ------------------------------------------------------------------ APLIKACJE
     private void ekranAplikacje() {
         naglowek("Aplikacje");
         Object[][] a = {
+                { R.drawable.ic_pin, "W pobliżu", "stacje, parkingi", "#poblize" },
                 { R.drawable.ic_carplay, "Apple CarPlay", "iPhone na ekranie", "#carplay" },
                 { R.drawable.ic_maps, "Mapy Google", "nawigacja Google", P_GMAPS },
                 { R.drawable.ic_nav, "OsmAnd", "nawigacja bez internetu", "#osmand" },
@@ -942,13 +975,13 @@ public class Glowna extends Activity {
                 { R.drawable.ic_gear, "Ustawienia radia", "producenta", "#ustawienia-radia" },
                 { R.drawable.ic_back, "Ekran fabryczny", "menu producenta", "#fabryczny" },
         };
-        int kol = 6, sz = (W - 40 - (kol - 1) * 14) / kol, wy = (Math.min(492, dolTresci() - 94) - 14) / 2;
+        int kol = 7, sz = (W - 40 - (kol - 1) * 14) / kol, wy = (Math.min(492, dolTresci() - 94) - 14) / 2;
         for (int i = 0; i < a.length; i++) {
             String cel = (String) a[i][3], nazwa = (String) a[i][1];
             boolean jest = cel.equals("#osmand") ? !osmand().isEmpty() : cel.equals("#carplay") ? zainstalowana("com.carletter.car") || zainstalowana("com.imotor.phoneconnect")
                     : cel.startsWith("#") || zainstalowana(cel);
             LinearLayout t = Ui.pion(this, 0);
-            t.setPadding(20, 22, 18, 20);
+            t.setPadding(16, 20, 12, 18);
             t.setBackground(m.klasyczny() ? Ui.gradient(m.ciemny ? 0xFF1B1B1F : 0xFFFFFFFF, m.ciemny ? 0xFF0F0F12 : 0xFFF3F4F6, 18, m.ramka, 1)
                     : m.styl.equals(StartNowy.ZEGARY) ? Ui.kafel(m) : Ui.karta(m));
             FrameLayout ik = new FrameLayout(this);
@@ -958,14 +991,15 @@ public class Glowna extends Activity {
             t.addView(ik, Ui.lp(64, 64));
             t.addView(new View(this), Ui.lpW(1, 0, 1));
             TextView tn = Ui.tekst(this, "", 20, m.txt, Ui.J500);
-            Ui.dopasuj(tn, nazwa, sz - 38, 20, 16, 2);   // szersze czcionki (Szyba) – mniejsze litery albo druga linia zamiast „…”
+            Ui.dopasuj(tn, nazwa, sz - 30, 20, 16, 2);   // szersze czcionki (Szyba) – mniejsze litery albo druga linia zamiast „…”
             t.addView(tn);
             TextView to = Ui.tekst(this, "", 16, m.dim, Ui.J400);
-            Ui.dopasuj(to, jest ? (String) a[i][2] : cel.equals("#osmand") ? "stuknij – zainstaluj" : "nie zainstalowano", sz - 38, 16, 13, 1);
+            Ui.dopasuj(to, jest ? (String) a[i][2] : cel.equals("#osmand") ? "stuknij – zainstaluj" : "nie zainstalowano", sz - 30, 16, 13, 2);
             t.addView(to, Ui.lpM(Ui.WRAP, Ui.WRAP, 0, 4, 0, 0));
             if (!jest && !cel.equals("#osmand")) t.setAlpha(0.45f);
             t.setOnClickListener(v -> {
                 switch (cel) {
+                    case "#poblize": pokaz("poblize"); break;
                     case "#carplay": carPlay(); break;
                     case "#osmand": if (!uruchomCicho(osmand())) sklep("net.osmand"); break;
                     case "#ustawienia": pokaz("ustawienia"); break;
@@ -2015,6 +2049,7 @@ public class Glowna extends Activity {
 
     private void odswiezPozycje() {
         if (start != null) start.odswiez(StartNowy.POZ);
+        if (poblize != null && maFix) poblize.odswiez();
         if (mapa != null && !Double.isNaN(lat) && maFix) { mapa.pozycja(lat, lon, kurs); if (tvGps != null) tvGps.setVisibility(View.GONE); }
         if (tvPredkosc != null) {
             // na postoju GPS „pływa” (0–2 km/h) – prędkość pokazujemy dopiero w ruchu
@@ -2330,7 +2365,10 @@ public class Glowna extends Activity {
         PobieranieMapy.pobierzOpis(() -> h.post(this::odswiezMape));
         odswiezMape();
         h.postDelayed(tikMapy, 1000);
-        uwaga(p, "Razem z mapą X5 System pobiera najnowsze fotoradary. Nowa wersja mapy pojawia się tu sama – wtedy „Aktualizuj”.");
+        uwaga(p, "Razem z mapą X5 System pobiera najnowsze fotoradary i miejsca. Nowa wersja mapy pojawia się tu sama – wtedy „Aktualizuj”.");
+        wiersz(p, "Miejsca: stacje, parkingi, apteki…", Punkty.pobiera ? "pobieram… " + Punkty.postep + " z " + Slowa.kategorie(this).size()
+                : Punkty.opis(this) + (Punkty.blad != null ? " – ostatnio błąd: " + Punkty.blad : ""), Punkty.sa(this) ? OK : UWAGA, Punkty.sa(this) ? "Sprawdź nowsze" : "Pobierz",
+                () -> { Punkty.pobierzWTle(this, true, () -> { if (biezacy.equals("ustawienia")) zbuduj(); }); toast("Pobieram miejsca z całej Polski…"); h.postDelayed(this::zbuduj, 500); });
 
         tytulSekcji(p, "Nawigacja", "otwiera się po stuknięciu mapy na Starcie i przyciskiem głosowym");
         boolean wlasna = nawiWlasna();

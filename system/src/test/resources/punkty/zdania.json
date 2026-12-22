@@ -1,0 +1,181 @@
+{
+ "punkty": {
+  "paliwo": [
+   "gdzie tu najbliżej zatankuję",
+   "najbliższa stacja paliw",
+   "jadę na rezerwie",
+   "kończy mi się paliwo",
+   "muszę zatankować",
+   "gdzie jest gaz",
+   "szukam stacji benzynowej",
+   "Orlen po drodze",
+   "potrzebuję wachy, znajdź shella"
+  ],
+  "myjnia": [
+   "muszę umyć auto",
+   "gdzie jest jakaś myjnia",
+   "mam brudny samochód"
+  ],
+  "gumy": [
+   "złapałem gumę",
+   "mam kapcia",
+   "gdzie wymienię opony",
+   "przebiłem oponę",
+   "szukam wulkanizacji"
+  ],
+  "kompresor": [
+   "gdzie mogę dopompować koła",
+   "kompresor"
+  ],
+  "przeglad": [
+   "muszę zrobić przegląd",
+   "najbliższa stacja kontroli pojazdów",
+   "szukam diagnosty"
+  ],
+  "warsztat": [
+   "auto mi się zepsuło",
+   "potrzebuję mechanika",
+   "znajdź warsztat"
+  ],
+  "parking": [
+   "gdzie mogę zaparkować",
+   "jakiś parking",
+   "darmowy parking w okolicy"
+  ],
+  "wc": [
+   "muszę siku",
+   "gdzie jest toaleta",
+   "potrzebuję do łazienki",
+   "WC"
+  ],
+  "mop": [
+   "zróbmy przerwę",
+   "najbliższy MOP",
+   "chciałbym odpocząć"
+  ],
+  "fastfood": [
+   "zjadłbym kebaba",
+   "jedziemy do maka",
+   "najbliższy McDonald's",
+   "mam ochotę na burgera"
+  ],
+  "kawiarnia": [
+   "napiłbym się kawy",
+   "gdzie na kawę"
+  ],
+  "restauracja": [
+   "zjadłbym coś",
+   "jestem głodny",
+   "gdzie tu można zjeść obiad",
+   "mam ochotę na pizzę"
+  ],
+  "hotel": [
+   "szukam noclegu",
+   "gdzie się można przespać",
+   "jakiś hotel"
+  ],
+  "bankomat": [
+   "potrzebuję bankomat",
+   "muszę wypłacić pieniądze",
+   "potrzebuję gotówki"
+  ],
+  "paczkomat": [
+   "muszę odebrać paczkę",
+   "najbliższy paczkomat",
+   "inpost"
+  ],
+  "poczta": [
+   "gdzie jest poczta",
+   "mam awizo"
+  ],
+  "urzad": [
+   "urząd miasta",
+   "muszę do urzędu",
+   "do skarbówki jakiegoś"
+  ],
+  "budowlany": [
+   "jedź do Castoramy",
+   "sklep budowlany",
+   "potrzebuję kupić wkręty"
+  ],
+  "galeria": [
+   "najbliższa galeria handlowa"
+  ],
+  "market": [
+   "gdzie jest Biedronka",
+   "muszę zrobić zakupy",
+   "jakiś sklep po drodze",
+   "Żabka",
+   "lidl"
+  ],
+  "szpital": [
+   "najbliższy szpital",
+   "gdzie jest SOR"
+  ],
+  "apteka": [
+   "dodaj po drodze aptekę",
+   "potrzebuję leki",
+   "boli mnie głowa"
+  ],
+  "policja": [
+   "najbliższy komisariat",
+   "gdzie jest policja"
+  ]
+ },
+ "polecenia": {
+  "koniec": [
+   "zakończ trasę",
+   "wyłącz nawigację",
+   "skończ prowadzenie"
+  ],
+  "ile": [
+   "ile jeszcze",
+   "o której dojadę",
+   "daleko jeszcze?",
+   "ile zostało kilometrów"
+  ],
+  "bezautostrad": [
+   "wolę bez autostrady",
+   "omijaj ekspresówki"
+  ],
+  "bezplatnych": [
+   "bez płatnych dróg",
+   "omiń opłaty"
+  ],
+  "korki": [
+   "omiń korki",
+   "jest jakaś szybsza trasa?",
+   "pokaż inną drogę"
+  ],
+  "dom": [
+   "jedź do domu",
+   "wracamy do domu",
+   "zawieź mnie do domu"
+  ],
+  "praca": [
+   "do pracy"
+  ],
+  "cicho": [
+   "wycisz głos",
+   "przestań gadać"
+  ],
+  "noc": [
+   "włącz tryb nocny"
+  ],
+  "fotoradar": [
+   "zgłoś fotoradar",
+   "zgłoś suszarkę"
+  ],
+  "najkrotsza": [
+   "najkrótsza trasa"
+  ]
+ },
+ "cele": {
+  "Jedź na Lipową 12 w Lublinie": "Lipową 12 w Lublinie",
+  "zawieź mnie na ulicę Pocztową 5": "Pocztową 5",
+  "poprowadź do Zamościa": "Zamościa",
+  "chcę jechać pod Halę Globus": "Halę Globus",
+  "jedziemy do Kazimierza Dolnego": "Kazimierza Dolnego",
+  "prowadź na ulicę Hotelową": "Hotelową"
+ }
+}

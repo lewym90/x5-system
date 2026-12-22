@@ -38,6 +38,7 @@ import java.util.List;
  * „X5 zaparkowane” przez Gońca. Ta sama usługa odbiera SMS-y z iPhone'a (Bluetooth MAP) i pilnuje fotoradarów.
  */
 public class Jazda extends Service implements LocationListener {
+    private long pktSpr = 0;   // kiedy ostatnio sprawdzano, czy pora na nowsze miejsca „W pobliżu”
     private static final int ID = 6;
     private static final String KANAL = "jazda";
     static final String SMS_AKCJA = "android.bluetooth.mapmce.profile.action.MESSAGE_RECEIVED";
@@ -195,6 +196,7 @@ public class Jazda extends Service implements LocationListener {
             } else if (teraz - ostatniPunkt >= 120000) punkt(l, 0, teraz);
         }
         Fotoradary.pozycja(this, l, v);
+        if (System.currentTimeMillis() - pktSpr > 10 * 60_000L) { pktSpr = System.currentTimeMillis(); Punkty.pobierzWTle(this, false, null); }
     }
 
     @Override public void onStatusChanged(String p, int s, Bundle b) { }

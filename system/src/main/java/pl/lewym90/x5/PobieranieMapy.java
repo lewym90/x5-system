@@ -91,6 +91,7 @@ final class PobieranieMapy {
                     MapaOffline.odswiez();
                     DrogaPrzed.wyczysc();
                     Zagrozenia.pobierzWTle(c, true);   // razem z mapą: najnowsze fotoradary, odcinkowe, kamery i głos ostrzeżeń
+                    Punkty.pobierzWTle(c, true, null);
                 }
                 p.edit().remove("mapa_dl").apply();
                 return new long[] { DownloadManager.STATUS_SUCCESSFUL, ile, razem };

@@ -56,11 +56,13 @@ final class MapaView extends View {
 
     /** Trasa z mojej nawigacji (pary lon, lat) – przeliczona raz na piksele świata przy powiększeniu Z. null = brak. */
     private static volatile double[] trasaXY;
+    private static volatile double[] trasaLL;   // ta sama trasa w stopniach (lon, lat…) – „W pobliżu” szuka po drodze
+    static double[] trasaLonLat() { return trasaLL; }
     static void trasa(double[] lonLat) {
-        if (lonLat == null || lonLat.length < 4) { trasaXY = null; return; }
+        if (lonLat == null || lonLat.length < 4) { trasaXY = null; trasaLL = null; return; }
         double[] xy = new double[lonLat.length - (lonLat.length & 1)];
         for (int i = 0; i + 1 < lonLat.length; i += 2) { xy[i] = tx(lonLat[i], Z) * T; xy[i + 1] = ty(lonLat[i + 1], Z) * T; }
-        trasaXY = xy;
+        trasaXY = xy; trasaLL = java.util.Arrays.copyOf(lonLat, xy.length);
     }
     static boolean maTrase() { return trasaXY != null; }
 
@@ -181,6 +183,7 @@ final class MapaView extends View {
             }
         }
         rysujTrase(c, ox, oy, sx, sy, r);
+        rysujStacje(c, ox, oy, sx, sy, r);
         rysujZagrozenia(c, ox, oy, sx, sy, r);
         c.restore();
         // 3. auto: strzałka zawsze w górę (mapa kręci się pod nią)
@@ -224,6 +227,37 @@ final class MapaView extends View {
         for (Zagrozenia.Odcinek s : Zagrozenia.odcinki()) {
             if (Zagrozenia.odl(lat, lon, s.aLat, s.aLon) < prom) znaczek(c, tx(s.aLon, Z) * T - ox, ty(s.aLat, Z) * T - oy, sx, sy, r, 'o', s.limit);
             if (Zagrozenia.odl(lat, lon, s.bLat, s.bLon) < prom) znaczek(c, tx(s.bLon, Z) * T - ox, ty(s.bLat, Z) * T - oy, sx, sy, r, 'o', s.limit);
+        }
+    }
+
+    /** Stacje paliw (od 1.15): dystrybutor w kółku i nazwa pod spodem, „na stojąco”. Inne miejsca są w „W pobliżu”. */
+    private java.util.List<Punkty.Punkt> stacje;
+    private double stLat = Double.NaN, stLon;
+    private void rysujStacje(Canvas c, double ox, double oy, float sx, float sy, float r) {
+        if (stacje == null || Zagrozenia.odl(stLat, stLon, lat, lon) > 150) {
+            double mPx = 156543.03392 * Math.cos(Math.toRadians(lat)) / (1 << Z) * 256.0 / T;
+            stacje = Punkty.stacje(getContext(), lat, lon, Math.min(5000, r * mPx + 250), this::postInvalidate);
+            stLat = lat; stLon = lon;
+        }
+        if (stacje == null) return;
+        for (Punkty.Punkt s : stacje) {
+            float x = (float) (tx(s.lon, Z) * T - ox), y = (float) (ty(s.lat, Z) * T - oy);
+            if (!wKole(x - sx, y - sy, r)) continue;
+            c.save(); c.translate(x, y); c.rotate(obrot);
+            zn.setStyle(Paint.Style.FILL); zn.setColor(0x33000000); c.drawCircle(0, 1.5f, 15, zn);
+            zn.setColor(0xFFFFFFFF); c.drawCircle(0, 0, 14.5f, zn);
+            zn.setColor(0xFFE07A1F); c.drawCircle(0, 0, 12.5f, zn);
+            zn.setStyle(Paint.Style.STROKE); zn.setStrokeWidth(1.7f); zn.setStrokeCap(Paint.Cap.ROUND); zn.setColor(0xFFFFFFFF);
+            c.drawRect(-6, -6.5f, 1, 6.5f, zn);
+            c.drawLine(1, 0, 3.5f, 0.8f, zn); c.drawLine(3.5f, 0.8f, 4, 4.5f, zn); c.drawLine(4, 4.5f, 6.3f, 4.2f, zn); c.drawLine(6.3f, 4.2f, 6.3f, -2, zn); c.drawLine(6.3f, -2, 3.8f, -4.6f, zn);
+            zn.setStyle(Paint.Style.FILL); c.drawRect(-4.4f, -4.8f, -0.6f, -1.6f, zn);
+            if (!s.nazwa.isEmpty()) {
+                zn.setTypeface(Ui.J600); zn.setTextAlign(Paint.Align.CENTER); zn.setTextSize(14);
+                zn.setStyle(Paint.Style.STROKE); zn.setStrokeWidth(3.5f); zn.setStrokeJoin(Paint.Join.ROUND); zn.setColor(ciemny ? 0xE6000000 : 0xF2FFFFFF);
+                c.drawText(s.nazwa, 0, 29, zn);
+                zn.setStyle(Paint.Style.FILL); zn.setColor(ciemny ? 0xFFF3C79B : 0xFF8A4A10); c.drawText(s.nazwa, 0, 29, zn);
+            }
+            c.restore();
         }
     }
 
