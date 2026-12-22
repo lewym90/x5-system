@@ -105,6 +105,9 @@ final class Sterowanie {
 
     static String czas() { return new SimpleDateFormat("HH:mm:ss", Locale.ROOT).format(new Date()); }
 
+    /** Oddaje dziennik i czyści go (część „Sprawdź w aucie” zapisana do pliku). */
+    static String zabierz() { synchronized (LOG) { String s = LOG.toString(); LOG.setLength(0); return s; } }
+
     static String raport() { synchronized (LOG) { return "\n" + LOG; } }
 
     static void start(Context c) {
@@ -375,7 +378,7 @@ final class Sterowanie {
     /** Glowna.onCreate: przerwana próba – wracamy do zapisanych wartości. */
     static void poStarcie(Context c) {
         String s = Motyw.prefs(c).getString(P_COFNIJ, null);
-        if (s == null || zajety()) return;   // ekran X5 zbudował się od nowa w trakcie próby – ona sama wróci
+        if (s == null || zajety() || Sprawdzian.czesc >= 0) return;   // ekran X5 zbudował się od nowa w trakcie próby – ona sama wróci
         zapomnij(c);
         final Context a = c.getApplicationContext();
         new Thread(() -> {
@@ -487,7 +490,9 @@ final class Sterowanie {
             else if (v instanceof Object[]) s.append(Arrays.toString((Object[]) v));
             else s.append(Mozliwosci.wartosc(k, v));
         }
-        return bez(s.append('}').toString());
+        String w = bez(s.append('}').toString());
+        Object rs = b.get("radiostatus");   // długa liczba – bez() brał ją za numer telefonu; to flagi i siła odbioru
+        return rs instanceof Integer ? w + " radiostatus=0x" + Integer.toHexString((Integer) rs) : w;
     }
 
     private static final List<Sluch> SLUCHACZE = new ArrayList<>();
@@ -1156,7 +1161,17 @@ final class Sterowanie {
         return w;
     }
 
-    private static String opisStanow(int[] s) {
+    /** Ostatni „radiostatus” z paczek radia (flagi i siła odbioru; znaczenie bitów ustalamy z przeglądu pasma) albo null. */
+    static Integer radiostatus() {
+        synchronized (PACZKI_RADIA) {
+            for (int i = PACZKI_RADIA.size() - 1; i >= 0; i--) { Object v; try { v = PACZKI_RADIA.get(i).get("radiostatus"); } catch (Throwable t) { continue; } if (v instanceof Integer) return (Integer) v; }
+        }
+        return null;
+    }
+
+    static volatile Integer wiadomoFreq = null;   // ostatnio odczytana częstotliwość (ekran nie czeka na radio)
+
+    static String opisStanow(int[] s) {
         StringBuilder b = new StringBuilder();
         for (int i = 0; i < s.length; i++) if (s[i] != Integer.MIN_VALUE && s[i] != 0) b.append(b.length() > 0 ? " " : "").append(i).append('=').append(s[i]);
         return b.length() == 0 ? "same zera" : b.toString();
@@ -1169,7 +1184,7 @@ final class Sterowanie {
     }
 
     /** Strojenie bez czekania na potwierdzenie (przegląd pasma). */
-    private static void szybko(int pasmo, int f) {
+    static void szybko(int pasmo, int f) {
         if (pasmoStrojenia != null) pasmo = pasmoStrojenia;
         boolean k = kolejnosc == null || kolejnosc;
         wolaj(U_RADIO, RADIO, "playRadio", k ? pasmo : f, k ? f : pasmo);
@@ -1536,32 +1551,8 @@ final class Sterowanie {
         }
     }
 
-    /** Ekran: jasność samego okna X5 – nie potrzebuje żadnej zgody. */
-    static Proba probaJasnoscOkna(Glowna g) {
-        Proba p = new Proba("Przyciemnienie samego X5", "X5 przyciemni tylko swój ekran na 3 s – bez zmiany ustawień radia.", 3).pyt("Ekran – jasność okna X5", "Ekran przyciemniał i wrócił?", "Tak", "Nic");
-        p.zrob = () -> { p.zmiana = true; H.post(() -> jasnoscOkna(g, 0.05f)); return "jasność okna X5 5%"; };
-        p.cofnij = () -> { H.post(() -> jasnoscOkna(g, -1f)); return "jasność okna z powrotem"; };
-        return p;
-    }
 
-    private static void jasnoscOkna(Glowna g, float j) { android.view.WindowManager.LayoutParams a = g.getWindow().getAttributes(); a.screenBrightness = j; g.getWindow().setAttributes(a); }
 
-    /** iPhone nie wygrał sam: X5 próbuje kolejnych dróg i zapamiętuje pierwszą, po której iPhone gra dalej. */
-    static String iphoneInneDrogi(Glowna g) throws InterruptedException {
-        StringBuilder s = new StringBuilder();
-        for (int nr = 1; nr < IphonePierwszy.DROGI.length; nr++) {
-            final int k = nr;
-            log("  " + czas() + "  iPhone – droga " + k + ": " + IphonePierwszy.DROGI[k]);
-            H.post(() -> IphonePierwszy.droga(g, g.odt.kontrolerDla(Odtwarzacz.P_BT), k));
-            Thread.sleep(5000);
-            boolean gra = g.odt.graPakiet(Odtwarzacz.P_BT);
-            s.append(IphonePierwszy.DROGI[k]).append(": ").append(gra ? "GRA ✓" : "nie").append('\n');
-            log("  → " + (gra ? "iPhone gra" : "nie gra") + ", fokus " + wolaj(U_AUDIO, AUDIO, "getTopAudioFocusPkg"));
-            if (k == 3) H.post(g::wrocNaWierzch);
-            if (gra) { Motyw.prefs(g).edit().putInt(IphonePierwszy.P_DROGA, k).apply(); break; }
-        }
-        return s.toString().trim();
-    }
 
     /** Żadne nagranie nie było wyraźne: te same nagrania przy innym rodzaju mikrofonu radia (potem powrót). */
     static void mikroInnyRodzaj(Context c) {
@@ -1600,97 +1591,15 @@ final class Sterowanie {
         synchronized (NAGRANIA) { NAGRANIA.clear(); NAGRANIA.addAll(l); }
     }
 
-    /** Po rozmowie: czy numer jest w historii radia (ostatnia droga, gdy w czasie dzwonienia go nie było). */
-    static void poRozmowie(Context c) {
-        if (c.checkSelfPermission(Manifest.permission.READ_CALL_LOG) != PackageManager.PERMISSION_GRANTED) return;
-        try (Cursor k = c.getContentResolver().query(android.provider.CallLog.Calls.CONTENT_URI, new String[] { "number", "date", "type" }, null, null, "date DESC")) {
-            if (k != null && k.moveToFirst()) log("  HISTORIA: ostatnie połączenie sprzed " + (System.currentTimeMillis() - k.getLong(1)) / 1000 + " s, typ " + k.getInt(2) + ", numer " + (k.getString(0) == null ? "brak" : Telefon.koncowka(k.getString(0))));
-            else log("  HISTORIA: pusta");
-        } catch (Throwable t) { log("  HISTORIA: " + t.getClass().getSimpleName()); }
-    }
 
     // ------------------------------------------------------------------ Ekran
-    static Proba probaJasnosc(Context c) {
-        final int[] v = new int[2];
-        Proba p = new Proba("Przyciemnienie ekranu", "X5 przyciemni ekran na 3 s, potem wróci.", 3).pyt("Ekran – przyciemnienie", "Ekran przyciemniał i wrócił?", "Tak", "Tylko przyciemniał", "Nic");
-        p.zrob = () -> {
-            if (!Settings.System.canWrite(c)) throw new Pomin("brak zgody na zmianę ustawień");
-            ContentResolver cr = c.getContentResolver();
-            v[0] = Settings.System.getInt(cr, Settings.System.SCREEN_BRIGHTNESS, 128);
-            v[1] = Settings.System.getInt(cr, Settings.System.SCREEN_BRIGHTNESS_MODE, 0);
-            JSONObject a = new JSONObject(); a.put("s", Settings.System.SCREEN_BRIGHTNESS_MODE); a.put("v", v[1]); zapamietaj(c, a);
-            JSONObject b = new JSONObject(); b.put("s", Settings.System.SCREEN_BRIGHTNESS); b.put("v", v[0]); zapamietaj(c, b);
-            p.zmiana = true;
-            Settings.System.putInt(cr, Settings.System.SCREEN_BRIGHTNESS_MODE, 0);
-            int cel = Math.max(8, v[0] / 4);
-            Settings.System.putInt(cr, Settings.System.SCREEN_BRIGHTNESS, cel);
-            return "jasność " + v[0] + " (tryb " + (v[1] == 1 ? "automatyczny" : "ręczny") + ") → " + cel + "; usługa ekranu: " + sprzet("getBrightness") + ", podświetlenie " + sprzet("getLcdBacklight");
-        };
-        p.cofnij = () -> {
-            ContentResolver cr = c.getContentResolver();
-            Settings.System.putInt(cr, Settings.System.SCREEN_BRIGHTNESS, v[0]);
-            Settings.System.putInt(cr, Settings.System.SCREEN_BRIGHTNESS_MODE, v[1]);
-            return "jasność z powrotem " + Settings.System.getInt(cr, Settings.System.SCREEN_BRIGHTNESS, -1);
-        };
-        return p;
-    }
 
-    static String opisEkranu() {
-        StringBuilder s = new StringBuilder();
-        String[][] r = { { "Jasność", "getBrightness", "getBrightnessRange" }, { "Kontrast", "getContrast", "getContrastRange" }, { "Nasycenie", "getSaturation", "getSaturationRange" },
-                { "Odcień", "getHue", "getHueRange" }, { "Temperatura barw", "getColorTemp", "getColorTempRange" }, { "Podświetlenie", "getLcdBacklight", "getLcdBacklightRange" } };
-        for (String[] x : r) {
-            Odp v = sprzet(x[1]);
-            int[] z = sprzet(x[2]).zakres();
-            s.append(x[0]).append(": ").append(v).append(z == null ? "" : "  (" + z[0] + "…" + z[1] + ")").append('\n');
-        }
-        s.append("Temperatura procesora: ").append(sprzet("getCpuTemperature"));
-        return s.toString();
-    }
 
     // ------------------------------------------------------------------ Otwarte aplikacje (Galeria)
     static boolean zamykanieRadiem(Context c) { return Motyw.prefs(c).getBoolean(P_KILL, false); }
 
     static String zamknijAplikacje(String pkg) { return wolajL(U_APL, APL, "killApp", pkg).tekst; }
 
-    static List<Proba> probyAplikacje(Glowna g) {
-        List<Proba> l = new ArrayList<>();
-        for (int s = 0; s < 2; s++) {
-            final boolean radiem = s == 1;
-            Proba p = new Proba(radiem ? "Zamykanie poleceniem radia" : "Zamykanie sposobem Androida",
-                    "X5 otworzy Galerię, po 4 s wróci tutaj i zamknie ją " + (radiem ? "poleceniem radia" : "sposobem Androida") + ". Patrzymy, ile pamięci się zwolni.", 0);
-            if (radiem) p.pyt("Aplikacje – Galeria", "Galeria się otworzyła i X5 wrócił?", "Tak", "Nie");
-            p.zrob = () -> {
-                final String[] ktora = { GALERIA };
-                long m0 = OtwarteAplikacje.pamiec(g)[0];
-                final java.util.concurrent.atomic.AtomicBoolean ok = new java.util.concurrent.atomic.AtomicBoolean();
-                H.post(() -> { for (String x : new String[] { GALERIA, "com.android.chrome", "com.google.android.apps.maps" }) if (g.uruchomCicho(x)) { ktora[0] = x; ok.set(true); break; } });
-                Thread.sleep(4000);
-                if (!ok.get()) throw new Pomin("żadna aplikacja do próby się nie otworzyła");
-                long m1 = OtwarteAplikacje.pamiec(g)[0];
-                H.post(g::wrocNaWierzch);
-                Thread.sleep(1500);
-                String w = radiem ? "radio killApp: " + zamknijAplikacje(ktora[0]) : OtwarteAplikacje.zamknijTeraz(g, ktora[0]);
-                if (radiem) Motyw.prefs(g).edit().putBoolean(P_KILL, w.endsWith("true")).apply();
-                Thread.sleep(2500);
-                long m2 = OtwarteAplikacje.pamiec(g)[0];
-                return "wolna pamięć: przed " + OtwarteAplikacje.gb(m0) + ", z otwartą Galerią " + OtwarteAplikacje.gb(m1) + ", po zamknięciu " + OtwarteAplikacje.gb(m2)
-                        + " (" + ((m2 - m1) / 1048576) + " MB odzyskane); " + w + (radiem ? (w.endsWith("true") ? " → panel będzie używał polecenia radia" : " → panel zostaje przy sposobie Androida") : "");
-            };
-            l.add(p);
-        }
-        Proba w = new Proba("Zamykanie przez ekran Androida", "X5 otworzy ekran „Informacje o aplikacji” Galerii. Stuknij tam „Wymuś zatrzymanie” → „OK” i wróć „domkiem”.", 0)
-                .pyt("Aplikacje – wymuś zatrzymanie", "Przycisk „Wymuś zatrzymanie” dał się stuknąć?", "Tak", "Był szary", "Nie było go")
-                .zapas("polecenie radia nie zamyka aplikacji", o -> !zamykanieRadiem(g));
-        w.zrob = () -> {
-            long m0 = OtwarteAplikacje.pamiec(g)[0];
-            String s = podgladaj(g, () -> { g.zewnetrzna = true; g.startActivity(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + GALERIA)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); }, 45, new LinkedHashMap<>());
-            boolean stop = (g.getPackageManager().getApplicationInfo(GALERIA, 0).flags & ApplicationInfo.FLAG_STOPPED) != 0;
-            return "Galeria zatrzymana: " + (stop ? "tak" : "nie") + ", odzyskane " + (OtwarteAplikacje.pamiec(g)[0] - m0) / 1048576 + " MB" + (s.isEmpty() ? "" : "\n" + s);
-        };
-        l.add(w);
-        return l;
-    }
 
     // ------------------------------------------------------------------ telefon
     static Object hfp() { return hfp; }
@@ -1737,53 +1646,7 @@ final class Sterowanie {
         return nazwa != null ? nazwa : nr;
     }
 
-    /** Wycisza mój mikrofon na 3 s (radio + Android) – w rozmowie. */
-    static String wyciszMnie(Context c) {
-        AudioManager am = (AudioManager) c.getSystemService(Context.AUDIO_SERVICE);
-        Boolean r0 = audio("isMicMuted").tak();
-        boolean a0 = am.isMicrophoneMute();
-        try { JSONObject j = new JSONObject(); j.put("mik", a0); zapamietaj(c, j); } catch (Throwable ignored) { }
-        if (r0 != null) zapamietaj(c, usl(U_AUDIO, AUDIO, "setMicMuted", r0));
-        Integer v0 = audio("getMicVolume").liczba();
-        if (v0 != null) zapamietaj(c, usl(U_AUDIO, AUDIO, "setMicVolume", v0));
-        // wszystkie drogi naraz: jak rozmówca słyszy mimo to – żadna nie działa i nie ma czego dalej sprawdzać
-        audio("setMicMuted", true);
-        am.setMicrophoneMute(true);
-        if (v0 != null) audio("setMicVolume", 0);
-        String w = "radio: " + audio("isMicMuted") + ", Android: " + am.isMicrophoneMute();
-        try { Thread.sleep(3000); } catch (InterruptedException ignored) { }
-        if (v0 != null) audio("setMicVolume", v0);
-        audio("setMicMuted", r0 != null && r0);
-        am.setMicrophoneMute(a0);
-        zapomnij(c);
-        return "wyciszony (" + w + ") → po 3 s z powrotem: radio " + audio("isMicMuted") + ", Android " + am.isMicrophoneMute();
-    }
 
-    /** Głośniej rozmowa o 2 kreski na 3 s. */
-    static String glosniejRozmowa(Context c) {
-        AudioManager am = (AudioManager) c.getSystemService(Context.AUDIO_SERVICE);
-        int[] s = { AudioManager.STREAM_VOICE_CALL, 6 };
-        int[] v = new int[2];
-        StringBuilder w = new StringBuilder();
-        Integer g0 = audio("getMasterVolume").liczba();
-        if (g0 != null) {   // trzecia droga: głośność główna radia
-            zapamietaj(c, usl(U_AUDIO, AUDIO, "setMasterVolume", g0));
-            int[] z = audio("getMasterVolumeRange").zakres();
-            audio("setMasterVolume", Math.min(z == null ? g0 + 3 : z[1], g0 + 3));
-            w.append("główna ").append(g0).append(" → ").append(audio("getMasterVolume")).append("; ");
-        }
-        for (int i = 0; i < 2; i++) {
-            v[i] = am.getStreamVolume(s[i]);
-            try { JSONObject j = new JSONObject(); j.put("g", s[i]); j.put("v", v[i]); zapamietaj(c, j); } catch (Throwable ignored) { }
-            try { am.setStreamVolume(s[i], Math.min(am.getStreamMaxVolume(s[i]), v[i] + 2), 0); } catch (Throwable t) { w.append(t.getClass().getSimpleName()).append(' '); }
-            w.append("strumień ").append(s[i]).append(": ").append(v[i]).append(" → ").append(am.getStreamVolume(s[i])).append(" z ").append(am.getStreamMaxVolume(s[i])).append("; ");
-        }
-        try { Thread.sleep(3000); } catch (InterruptedException ignored) { }
-        for (int i = 0; i < 2; i++) try { am.setStreamVolume(s[i], v[i], 0); } catch (Throwable ignored) { }
-        if (g0 != null) audio("setMasterVolume", g0);
-        zapomnij(c);
-        return w + "po 3 s z powrotem " + am.getStreamVolume(s[0]) + " / " + am.getStreamVolume(s[1]);
-    }
 
     // ------------------------------------------------------------------ mikrofon: nagrania w wielu ustawieniach
     static final class Nagranie {
@@ -1799,31 +1662,6 @@ final class Sterowanie {
         switch (z) { case 0: return "DEFAULT"; case 1: return "MIC"; case 5: return "CAMCORDER"; case 6: return "VOICE_RECOGNITION"; case 7: return "VOICE_COMMUNICATION"; case 9: return "UNPROCESSED"; default: return String.valueOf(z); }
     }
 
-    /** Do ~30 ustawień × 2 s. W tle; mikroNr/mikroIle pokazują postęp. */
-    static void mikroMacierz(Context c) {
-        List<Nagranie> l = new ArrayList<>();
-        int[] zr = { 1, 6, 7, 5, 9, 0 }, hz = { 16000, 44100, 48000 };
-        for (int z : zr) for (int h : hz) l.add(ust(z, h, 1, null));
-        for (int z : zr) l.add(ust(z, 48000, 2, null));
-        AudioManager am = (AudioManager) c.getSystemService(Context.AUDIO_SERVICE);
-        for (AudioDeviceInfo d : am.getDevices(AudioManager.GET_DEVICES_INPUTS)) {
-            int t = d.getType();
-            if (t == AudioDeviceInfo.TYPE_FM_TUNER || t == AudioDeviceInfo.TYPE_HDMI || t == AudioDeviceInfo.TYPE_TV_TUNER || t == AudioDeviceInfo.TYPE_TELEPHONY) continue;
-            for (int h : new int[] { 16000, 48000 }) if (l.size() < 30) l.add(ust(1, h, 1, d));
-            if (l.size() < 30) l.add(ust(7, 16000, 1, d));
-        }
-        synchronized (NAGRANIA) { NAGRANIA.clear(); }
-        mikroIle = l.size();
-        log("\n=== MIKROFON – " + l.size() + " ustawień po 2 s ===");
-        for (int i = 0; i < l.size(); i++) {
-            mikroNr = i + 1;
-            Nagranie n = l.get(i);
-            nagraj(n);
-            log("  " + n.opis + " → " + (n.blad != null ? "BŁĄD " + n.blad : String.format(Locale.ROOT, "ocena %.1f, cisza %.0f, głos %.0f, szczyt %.0f", n.ocena, n.cisza, n.glos, n.szczyt)));
-            synchronized (NAGRANIA) { NAGRANIA.add(n); }
-        }
-        poziom = 0;
-    }
 
     private static Nagranie ust(int z, int h, int k, AudioDeviceInfo d) {
         Nagranie n = new Nagranie();

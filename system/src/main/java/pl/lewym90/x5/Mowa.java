@@ -195,6 +195,49 @@ final class Mowa {
         return z;
     }
 
+    interface Miernik { void poziom(int p); }
+    interface Koniec { boolean juz(); }
+
+    /** Jedno nagranie (mono) – najpierw nagrywa, liczy potem, więc wolny procesor niczego nie ucina. null = mikrofon zajęty. */
+    static short[] nagraj(int zrodlo, int hz, int ms, Miernik m, Koniec k) throws InterruptedException {
+        AudioRecord ar = null;
+        try {
+            int min = AudioRecord.getMinBufferSize(hz, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT);
+            for (int i = 0; i < 5; i++) {
+                ar = new AudioRecord(zrodlo, hz, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT, Math.max(min, hz * 2));
+                if (ar.getState() == AudioRecord.STATE_INITIALIZED) break;
+                ar.release(); ar = null; Thread.sleep(300);
+            }
+            if (ar == null) return null;
+            ar.startRecording();
+            short[] w = new short[hz * ms / 1000];
+            int n = 0;
+            long t0 = System.currentTimeMillis();
+            while (n < w.length && System.currentTimeMillis() - t0 < ms + 2000 && !k.juz()) {
+                int r = ar.read(w, n, Math.min(hz / 10, w.length - n));
+                if (r < 0) return null;
+                long s = 0; for (int i = n; i < n + r; i++) s += Math.abs(w[i]);
+                if (r > 0) m.poziom((int) (s / r));
+                n += r;
+            }
+            return n == 0 ? null : java.util.Arrays.copyOf(w, n);
+        } catch (InterruptedException e) { throw e; }
+        catch (Throwable t) { Sterowanie.log("  nagranie: " + t); return null; }
+        finally { if (ar != null) { try { ar.stop(); } catch (Throwable ignored) { } ar.release(); } }
+    }
+
+    /** Dowolna mowa z nagrania. */
+    static String rozpoznaj(Context c, short[] d, int hz) throws Exception {
+        try (org.vosk.Recognizer r = new org.vosk.Recognizer(model(c.getApplicationContext()), hz)) {
+            StringBuilder s = new StringBuilder();
+            for (int i = 0; i < d.length; i += 4000) {
+                short[] x = java.util.Arrays.copyOfRange(d, i, Math.min(d.length, i + 4000));
+                if (r.acceptWaveForm(x, x.length)) s.append(tekst(r.getResult(), "text")).append(' ');
+            }
+            return s.append(tekst(r.getFinalResult(), "text")).toString().replaceAll("\\s+", " ").trim();
+        }
+    }
+
     static String tekst(String json, String pole) {
         try { return new JSONObject(json).optString(pole).replace("[unk]", " ").replaceAll("\\s+", " ").trim(); } catch (Throwable t) { return ""; }
     }

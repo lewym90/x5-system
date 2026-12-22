@@ -558,27 +558,22 @@ final class ProbyNowe {
 
     private static String powod(Throwable t) { Throwable q = t.getCause() != null ? t.getCause() : t; return q.getClass().getSimpleName() + (q.getMessage() == null ? "" : ": " + q.getMessage()); }
 
-    /** Rozmowa na iPhone'a na 8 s i z powrotem do auta; zapas: przycisk w fabrycznym oknie rozmowy. */
-    static String naTelefon() {
+
+    /** Dźwięk rozmowy w aucie albo w telefonie; zwraca, gdzie jest naprawdę. */
+    static String dzwiekRozmowy(boolean wAucie) {
         Object h = Sterowanie.hfp();
-        String w;
         try {
             BluetoothDevice d = h == null ? null : telefon(h);
-            if (d == null) w = "radio nie udostępnia profilu telefonu";
-            else {
-                String a = stanDzwieku(h, d);
-                Object o = h.getClass().getMethod("disconnectAudio", BluetoothDevice.class).invoke(h, d);
-                Thread.sleep(8000);
-                String b = stanDzwieku(h, d);
-                Object p = h.getClass().getMethod("connectAudio", BluetoothDevice.class).invoke(h, d);
-                Thread.sleep(2500);
-                return "na telefon: " + o + " (dźwięk " + a + " → " + b + "), z powrotem: " + p + " (" + stanDzwieku(h, d) + ")";
-            }
-        } catch (Throwable t) { w = powod(t); }
-        String k = stuknij("(?i).*(transfer|switch|privat|handset|to_?phone|phone_?mode|audio_?(out|chan|route)|przelacz|przełącz|na telefon).*");
-        if (k != null) { try { Thread.sleep(8000); } catch (InterruptedException ignored) { } return w + "; przycisk fabryczny „" + k + "” stuknięty, po 8 s jeszcze raz: " + stuknij("(?i).*(transfer|switch|privat|handset|to_?phone|phone_?mode|audio_?(out|chan|route)|przelacz|przełącz|na telefon).*"); }
-        return w + "; przycisku w oknie fabrycznym nie znalazłem";
+            if (d == null) return "radio nie udostępnia profilu telefonu";
+            Object o = h.getClass().getMethod(wAucie ? "connectAudio" : "disconnectAudio", BluetoothDevice.class).invoke(h, d);
+            String w = "?";
+            for (int i = 0; i < 16; i++) { Thread.sleep(250); w = stanDzwieku(h, d); if (w.equals(wAucie ? "w aucie" : "w telefonie")) break; }
+            log("  " + (wAucie ? "connectAudio" : "disconnectAudio") + " = " + o + ", dźwięk: " + w);
+            return w;
+        } catch (Throwable t) { return powod(t); }
     }
+
+    static String stuknijPrzeniesienie() { return stuknij("(?i).*(transfer|switch|privat|handset|to_?phone|phone_?mode|audio_?(out|chan|route)|przelacz|przełącz|na telefon).*"); }
 
     private static String stanDzwieku(Object h, BluetoothDevice d) {
         try { Object x = h.getClass().getMethod("getAudioState", BluetoothDevice.class).invoke(h, d); return "2".equals(String.valueOf(x)) ? "w aucie" : "0".equals(String.valueOf(x)) ? "w telefonie" : String.valueOf(x); } catch (Throwable t) { return "?"; }

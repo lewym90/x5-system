@@ -7,8 +7,8 @@ android {
         applicationId 'pl.lewym90.x5system'
         minSdk 24
         targetSdk 34
-        versionCode 31
-        versionName '1.16'
+        versionCode 32
+        versionName '1.17'
         ndk { abiFilters 'armeabi-v7a' }   // radio (RK3326) ma Androida 32-bitowego
     }
     buildFeatures { buildConfig true }
@@ -27,7 +27,9 @@ android {
             signingConfig signingConfigs.x5
         }
     }
-    testOptions { unitTests { includeAndroidResources = true; all { maxHeapSize = '2g'; systemProperty 'robolectric.offline', 'true'; systemProperty 'robolectric.dependency.dir', rootProject.file('build/robo').absolutePath; dependsOn 'kopiujRobo' } } }
+    testOptions { unitTests { includeAndroidResources = true; all { maxHeapSize = '2g'; jvmArgs '--add-opens=java.base/java.net=ALL-UNNAMED'; systemProperty 'robolectric.offline', 'true'; systemProperty 'robolectric.dependency.dir', rootProject.file('build/robo').absolutePath; dependsOn 'kopiujRobo'
+        // testy na komputerze mają swój Conscrypt (Robolectric) – ten z Androida tylko by przeszkadzał
+        doFirst { classpath = classpath.filter { !it.path.contains('conscrypt-android') } } } } }
     compileOptions {
         sourceCompatibility JavaVersion.VERSION_17
         targetCompatibility JavaVersion.VERSION_17
@@ -37,6 +39,9 @@ android {
 dependencies {
     implementation 'com.google.zxing:core:3.5.3'
     implementation files('libs/vosk-android-0.3.47.jar', 'libs/jna-5.13.0-android.jar')   // mowa bez internetu (Apache 2.0)
+    // odblokowanie korektora (debugowanie bezprzewodowe radia): TLS 1.3 z eksportem klucza, bez ukrytych klas Androida
+    implementation files('libs/conscrypt-android-2.5.2.aar')
+    compileOnly files('libs/androidx-annotation-1.3.0.jar')
     testImplementation 'junit:junit:4.13.2'
     testImplementation 'org.robolectric:robolectric:4.10.3'
 }

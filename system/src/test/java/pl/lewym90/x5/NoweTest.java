@@ -15,7 +15,7 @@ import java.io.FileWriter;
 import java.util.List;
 import java.util.concurrent.TimeUnit;
 
-import static org.junit.Assert.assertTrue;
+import static org.junit.Assert.*;
 import static pl.lewym90.x5.EkranyTest.ustaw;
 import static pl.lewym90.x5.EkranyTest.wywolaj;
 import static pl.lewym90.x5.EkranyTest.pole;
@@ -545,242 +545,6 @@ public class NoweTest {
     /** 1.14: panel „Otwarte aplikacje”, „Sterowanie radiem” krok po kroku, nowe wpisy w Ustawieniach – we wszystkich wyglądach (zrzuty n114-*). */
     @SuppressWarnings("unchecked")
     /** Próba przed i po (z dwoma pytaniami) – czy wszystko się mieści. */
-    private void nowaProba(Glowna a, Object t, Sterowanie.Proba p, int j, String nazwa) throws Exception {
-        ustaw(t, "etap", j + 1);
-        ekran(a, nazwa);
-        p.stan = 1; p.postep = "Jeszcze niepołączone. Czekam na SMS-a: 118 s"; ekran(a, nazwa + "-robi");
-        p.stan = 4; p.wynik = "poziom 5 → 0 → 8, włączony: true, fabryczny 5; radio odpowiada średnio w 12 ms, najdłużej 41 ms, dźwięk miał: com.android.bluetooth → pl.lewym90.x5system → com.android.bluetooth";
-        p.powrot = "z powrotem → 5";
-        ekran(a, nazwa + "-wynik");
-        p.stan = 0; p.wynik = null; p.powrot = null; p.postep = null;
-    }
-
-    private void asystent(Glowna a, Object t, String pf) throws Exception {
-        java.util.List<String> w = (java.util.List<String>) pole(t, "aWyniki");
-        java.util.Map<String, String> s = (java.util.Map<String, String>) pole(t, "aPodsum");
-        s.clear(); w.clear(); ustaw(t, "aNr", 0); ustaw(t, "aSlucha", false); ustaw(t, "aSlysz", "");
-        Mowa.katalog(a).mkdirs();
-        File gotowe = new File(Mowa.katalog(a), "gotowe"); gotowe.delete();
-        Mowa.pobiera = true; Mowa.procent = 42;
-        ustaw(t, "etap", 10); ekran(a, pf + "08-as-pobiera");
-        Mowa.pobiera = false; Mowa.blad = "brak internetu"; ekran(a, pf + "08-as-blad");
-        Mowa.blad = null; gotowe.createNewFile(); ekran(a, pf + "08-as-start");
-        ustaw(t, "aPytane", new java.util.ArrayList<>(java.util.Arrays.asList("Anna Nowak", "Marcin Brzęczyszczykiewicz", "Mama")));
-        ustaw(t, "aKontakty", new java.util.ArrayList<>(java.util.Arrays.asList("Anna Nowak", "Marcin Brzęczyszczykiewicz", "Mama", "Tata")));
-        for (int e = 11; e <= 16; e++) {
-            ustaw(t, "etap", e); ustaw(t, "aNr", 0); ustaw(t, "aSlucha", false); w.clear();
-            ekran(a, pf + "08-as-" + e);
-            ustaw(t, "aDo", System.currentTimeMillis() + 60_000); ustaw(t, "aSlucha", true); ustaw(t, "aNr", e == 14 ? 1 : 0);
-            ekran(a, pf + "08-as-" + e + "-slucha");
-            ustaw(t, "aSlucha", false);
-            s.put(((String[]) pole(t, "A_NAZWY"))[e - 10], e == 13 ? "11 z 12" : e == 14 ? "2 z 3" : e == 15 ? "1" : "4 z 5");
-            if (e == 13) for (String p : ProbyNowe.POLECENIA) w.add("✓ " + p);
-            if (e == 13) w.set(4, "✕ więcej basu (usłyszał: [włącz radio eska])");
-            if (e == 14) { w.add("✓ Anna Nowak"); w.add("✕ Marcin Brzęczyszczykiewicz"); w.add("✓ Mama"); }
-            ustaw(t, "aNr", -1); ustaw(t, "aLicz", 2);
-            ekran(a, pf + "08-as-" + e + "-wynik");
-        }
-        ustaw(t, "etap", 17); ustaw(t, "aNr", 0); ekran(a, pf + "08-as-koniec");
-        s.clear(); w.clear(); ustaw(t, "aSlucha", false);
-    }
-
-    @Test public void sterowanie114() throws Exception {
-        SkrajneTest.RAPORT.clear();
-        ActivityController<Glowna> c = Robolectric.buildActivity(Glowna.class).create();
-        Glowna a = StyleEkranowTest.przygotuj(c, false);
-        android.content.SharedPreferences p = a.getSharedPreferences("x5", 0);
-        org.robolectric.shadows.ShadowApplication sa = org.robolectric.Shadows.shadowOf(a.getApplication());
-        org.robolectric.shadows.ShadowPackageManager spm = org.robolectric.Shadows.shadowOf(a.getPackageManager());
-        String[][] apl = { { "com.google.android.youtube", "YouTube" }, { "com.google.android.apps.maps", "Mapy" }, { "com.spotify.music", "Spotify" },
-                { "com.android.chrome", "Chrome" }, { "com.imotor.fmam", "FMAM" }, { "com.android.gallery3d", "Galeria" }, { "com.netflix.mediaclient", "Netflix z bardzo długą nazwą aplikacji do sprawdzenia" } };
-        for (String[] x : apl) {
-            android.content.pm.PackageInfo pi = new android.content.pm.PackageInfo(); pi.packageName = x[0];
-            pi.applicationInfo = new android.content.pm.ApplicationInfo(); pi.applicationInfo.packageName = x[0]; pi.applicationInfo.nonLocalizedLabel = x[1];
-            spm.installPackage(pi);
-            android.content.ComponentName cn = new android.content.ComponentName(x[0], x[0] + ".Start");
-            spm.addActivityIfNotPresent(cn);
-            android.content.IntentFilter f = new android.content.IntentFilter(android.content.Intent.ACTION_MAIN); f.addCategory(android.content.Intent.CATEGORY_LAUNCHER);
-            spm.addIntentFilterForActivity(cn, f);
-        }
-        android.os.Bundle fm = new android.os.Bundle();
-        fm.putString("Media_Title", "95.60"); fm.putString("Media_PsName", "Przeboje"); fm.putInt("Media_Album", 0); fm.putInt("Media_Type", 1);
-        Sterowanie.fm = fm;
-        for (String l : new String[] { "Czytam com.imotor.framework.jar", "Czytam com.imotor.services.jar", "Pytam im_audio_service", "Pytam o pasma, style korektora, kanały i sygnały auta" }) Sterowanie.postep(l);
-        for (String l : new String[] { "iPhone: stan pauza → gra", "iPhone zaczął grać → X5 przełącza na iPhone'a („graj”)", "po 2,5 s: iPhone GRA ✓" }) IphonePierwszy.zapisz(a, l);
-        java.util.Random rnd = new java.util.Random(3);
-        String[] op = { "VOICE_RECOGNITION 16 kHz mono", "MIC 48 kHz stereo", "VOICE_COMMUNICATION 16 kHz mono · wejście 15 „bottom”" };
-        synchronized (Sterowanie.NAGRANIA) {
-            Sterowanie.NAGRANIA.clear();
-            for (int i = 0; i < 3; i++) { Sterowanie.Nagranie n = new Sterowanie.Nagranie(); n.opis = op[i]; n.hz = 16000; n.kanaly = 1; n.probki = new short[16]; n.ocena = 9 - i * 2; n.szczyt = 8000; Sterowanie.NAGRANIA.add(n); }
-        }
-        File wf = new File("/tmp/x5-nowe.txt");
-        String[] style = StartNowy.STYLE, tryby = { "ciemny", "jasny" };
-        if (wf.exists()) { String[] ln = new String(java.nio.file.Files.readAllBytes(wf.toPath()), "UTF-8").split("\n"); if (ln.length > 0 && !ln[0].trim().isEmpty()) style = ln[0].trim().split(","); if (ln.length > 1 && !ln[1].trim().isEmpty()) tryby = ln[1].trim().split(","); }
-        for (String tr : tryby) for (String s : style) {
-            p.edit().putString("tryb", tr).putString("styl_startu", s).remove(Sterowanie.P_ZROBIONE).commit();
-            String pf = "n114-" + s + "-" + tr + "-";
-            ustaw(a, "sekcja", "dozrobienia");
-            wywolaj(a, "pokaz", "ustawienia");
-            ShadowLooper.idleMainLooper(100, TimeUnit.MILLISECONDS);
-            SkrajneTest.zrob(a, pf + "dozrobienia", false);
-            ustaw(a, "sekcja", "system");
-            ekran(a, pf + "system");
-            // panel „Otwarte aplikacje”
-            wywolaj(a, "pokaz", "start");
-            ShadowLooper.idleMainLooper(100, TimeUnit.MILLISECONDS);
-            OtwarteAplikacje.wyczysc();
-            wywolaj(a, "pokazOtwarte");
-            ShadowLooper.idleMainLooper(100, TimeUnit.MILLISECONDS);
-            SkrajneTest.zrob(a, pf + "panel-pusty", false);
-            long t0 = System.currentTimeMillis();
-            long[] kiedy = { 95, 47, 12, 6, 3, 1, 0 };
-            for (int i = 0; i < apl.length; i++) OtwarteAplikacje.okno(a, apl[i][0], t0 - kiedy[i] * 60_000L);
-            OtwarteAplikacje.okno(a, "com.carletter.car", t0 - 30_000L);
-            ekran(a, pf + "panel");
-            wywolaj(a, "pokaz", "muzyka");
-            ShadowLooper.idleMainLooper(100, TimeUnit.MILLISECONDS);
-            SkrajneTest.zrob(a, pf + "panel-muzyka", false);
-            wywolaj(pole(a, "otwarte"), "zamknijPanel");
-            // test „Sterowanie radiem”
-            sa.denyPermissions(android.Manifest.permission.RECORD_AUDIO, android.Manifest.permission.ANSWER_PHONE_CALLS);
-            wywolaj(a, "startTestu", TestWAucie.S_START);
-            ShadowLooper.idleMainLooper(100, TimeUnit.MILLISECONDS);
-            SkrajneTest.zrob(a, pf + "00-start", false);
-            Object t = a.getClass().getDeclaredField("test").get(a);
-            ustaw(t, "etap", 1);
-            ((java.util.Set<Integer>) pole(t, "czesci")).remove(TestWAucie.S_FM);
-            ekran(a, pf + "00-czesci");
-            ((java.util.Set<Integer>) pole(t, "czesci")).add(TestWAucie.S_FM);
-            ustaw(t, "sAutoStart", true); ustaw(t, "sAutoOd", System.currentTimeMillis() - 63_000);
-            ustaw(t, "krok", TestWAucie.S_AUTO); ustaw(t, "etap", 0); ustaw(t, "sAutoGotowe", false);
-            ekran(a, pf + "01-czyta");
-            ustaw(t, "sAutoGotowe", true);
-            ekran(a, pf + "01-przeczytane");
-            wywolaj(t, "dalej", TestWAucie.S_FM);
-            ekran(a, pf + "02-fm");
-            java.util.List<Sterowanie.Proba> l = (java.util.List<Sterowanie.Proba>) pole(t, "sProby");
-            ustaw(t, "etap", 1);
-            ekran(a, pf + "02-fm-1");
-            Sterowanie.Proba p0 = l.get(0);
-            p0.stan = 1; ekran(a, pf + "02-fm-1-robi");
-            p0.stan = 2; p0.trzymaDo = System.currentTimeMillis() + 4200;
-            p0.wynik = "było 95,60 MHz (pasmo 0, 1 MHz = 100), nastawiam 89,30 → ok, kolejność: (pasmo, częstotliwość)";
-            ekran(a, pf + "02-fm-1-trzyma");
-            p0.stan = 4; p0.powrot = "wracam na 95,60 → ok";
-            ekran(a, pf + "02-fm-1-wynik");
-            p0.stan = 0; p0.wynik = null; p0.powrot = null;
-            Sterowanie.Proba z = l.get(5);
-            ustaw(t, "etap", 6);
-            ekran(a, pf + "02-fm-6-zapis");
-            z.stan = 4; z.wynik = "pominięte: radio nie podało listy ulubionych – nie wiem, w którym miejscu jest ta stacja";
-            ekran(a, pf + "02-fm-6-pominiete");
-            z.stan = 0; z.wynik = null;
-            Sterowanie.Proba r = l.get(6);
-            ustaw(t, "etap", 7); r.stan = 4;
-            r.wynik = "Gra 95,60 MHz – 95.60 MHz  „Przeboje”\nRDS: true, czułość szukania FM 2, AM 1, tuner 3, region 4\nStany radia ≠ 0: 1=2, 5=1, 9=8930, 12=1, 13=0, 17=4, 21=1, 22=3, 23=5, 24=6, 25=7, 26=9";
-            ekran(a, pf + "02-fm-7-odczyt");
-            r.stan = 0; r.wynik = null;
-            ustaw(t, "etap", 8); ekran(a, pf + "02-fm-8-zapasowa");
-            for (int i = 0; i < l.size(); i++) if (i >= 10) { ustaw(t, "etap", i + 1); ekran(a, pf + "02-fm-" + (i + 1)); }
-            Sterowanie.Proba jz = l.get(l.size() - 2); if (!jz.mozeStop) jz = l.get(l.size() - 1);
-            assertTrue(jz.mozeStop);
-            ustaw(t, "etap", l.indexOf(jz) + 1); jz.stan = 1; ekran(a, pf + "02-fm-jazda"); jz.stan = 0;
-            wywolaj(t, "dalej", TestWAucie.S_EQ);
-            ekran(a, pf + "03-eq");
-            l = (java.util.List<Sterowanie.Proba>) pole(t, "sProby");
-            Sterowanie.Proba e = l.get(1);
-            ustaw(t, "etap", 2); e.stan = 4;
-            e.wynik = "styl 2, pasma [0, 1, 2, 3, 4, 5, 6, 7, 8] (zakres -10…10) → [5, 6, 7, 3, 4, 5, 6, 7, 8], teraz [5, 6, 7, 3, 4, 5, 6, 7, 8], styl 2";
-            e.powrot = "pasma z powrotem [0, 1, 2, 3, 4, 5, 6, 7, 8], styl 2 ✓";
-            ekran(a, pf + "03-eq-2-wynik");
-            e.stan = 0; e.wynik = null; e.powrot = null;
-            Sterowanie.Proba b = l.get(2);
-            ustaw(t, "etap", 3);
-            ekran(a, pf + "03-eq-3-balans");
-            for (int i = 0; i < l.size(); i++) if (l.get(i).tytul.equals("Subwoofer – poziom")) {   // od 1.14.2
-                for (int j = i; j < l.size(); j++) nowaProba(a, t, l.get(j), j, pf + "03-nowe-" + (j - i));
-                break;
-            }
-            wywolaj(t, "dalej", TestWAucie.S_EKRAN);
-            ekran(a, pf + "04-ekran-zgoda");
-            ustaw(t, "etap", 3);
-            l = (java.util.List<Sterowanie.Proba>) pole(t, "sProby");
-            l.get(2).stan = 4; l.get(2).wynik = "Jasność: 7  (1…10)\nKontrast: 50  (0…100)\nNasycenie: 50  (0…100)\nOdcień: 50  (0…100)\nTemperatura barw: 6500  (2700…9300)\nPodświetlenie: 180  (0…255)\nTemperatura procesora: 54";
-            ekran(a, pf + "04-ekran-odczyt");
-            l.get(2).stan = 0; l.get(2).wynik = null;
-            for (int j = 3; j < l.size(); j++) nowaProba(a, t, l.get(j), j, pf + "04-nowe-" + (j - 3));
-            wywolaj(t, "dalej", TestWAucie.S_APL);
-            ekran(a, pf + "05-aplikacje");
-            l = (java.util.List<Sterowanie.Proba>) pole(t, "sProby");
-            ustaw(t, "etap", 2); l.get(1).stan = 4;
-            l.get(1).wynik = "wolna pamięć: przed 0,8 GB, z otwartą Galerią 0,7 GB, po zamknięciu 0,8 GB (96 MB odzyskane); radio killApp: true → panel będzie używał polecenia radia";
-            ekran(a, pf + "05-aplikacje-2-wynik");
-            l.get(1).stan = 0; l.get(1).wynik = null;
-            wywolaj(t, "dalej", TestWAucie.S_TEL);
-            ekran(a, pf + "06-tel-zgoda");
-            sa.grantPermissions(android.Manifest.permission.ANSWER_PHONE_CALLS, android.Manifest.permission.READ_PHONE_STATE, android.Manifest.permission.READ_CALL_LOG, android.Manifest.permission.READ_CONTACTS);
-            ekran(a, pf + "06-tel");
-            ustaw(t, "etap", 1); ustaw(t, "telDo", System.currentTimeMillis() + 150_000);
-            ekran(a, pf + "06-tel-czekam");
-            wywolaj(t, "telStop");
-            org.robolectric.shadows.ShadowSettings.setCanDrawOverlays(true);
-            for (boolean rozm : new boolean[] { false, true }) {   // próbny ekran połączenia (nakładka na całe radio)
-                java.lang.reflect.Method mp = t.getClass().getDeclaredMethod("telPokaz", boolean.class); mp.setAccessible(true); mp.invoke(t, rozm);
-                android.view.View o = (android.view.View) pole(t, "telOkno");
-                assertTrue("nakładka jest", o != null);
-                o.measure(android.view.View.MeasureSpec.makeMeasureSpec(1280, android.view.View.MeasureSpec.EXACTLY), android.view.View.MeasureSpec.makeMeasureSpec(720, android.view.View.MeasureSpec.EXACTLY));
-                o.layout(0, 0, 1280, 720);
-                android.graphics.Bitmap bm = android.graphics.Bitmap.createBitmap(1280, 720, android.graphics.Bitmap.Config.ARGB_8888);
-                o.draw(new android.graphics.Canvas(bm));
-                new File("build/ekrany").mkdirs();
-                try (java.io.FileOutputStream fo = new java.io.FileOutputStream("build/ekrany/" + pf + "06-tel-pelny-" + rozm + ".png")) { bm.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, fo); }
-            }
-            wywolaj(t, "telStop");
-            ustaw(t, "etap", 2); ustaw(t, "telDzwoni", true); ustaw(t, "telRozmowa", true);
-            ekran(a, pf + "06-tel-wynik");
-            ustaw(t, "etap", 3);
-            ekran(a, pf + "06-tel-wynik2");
-            ustaw(t, "etap", 4);
-            ekran(a, pf + "06-tel-wynik3");
-            wywolaj(t, "dalej", TestWAucie.S_IPHONE);
-            ekran(a, pf + "07-iphone");
-            ustaw(t, "etap", 1); ustaw(t, "sIphoneOd", System.currentTimeMillis());
-            ekran(a, pf + "07-iphone-czekaj");
-            ustaw(t, "etap", 2); ustaw(t, "sIphoneDo", System.currentTimeMillis() + 31_000);
-            ekran(a, pf + "07-iphone-pusc");
-            ustaw(t, "etap", 3);
-            ekran(a, pf + "07-iphone-wynik");
-            ustaw(t, "etap", 5); ustaw(t, "sDrogi", "X5 przejmuje dźwięk i „graj”: nie\npauza radia FM i „graj”: GRA ✓");
-            ekran(a, pf + "07-iphone-drogi");
-            wywolaj(t, "dalej", TestWAucie.S_MIKRO);
-            ekran(a, pf + "08-mikro-zgoda");
-            sa.grantPermissions(android.Manifest.permission.RECORD_AUDIO);
-            ekran(a, pf + "08-mikro");
-            ustaw(t, "etap", 1); Sterowanie.mikroNr = 7; Sterowanie.mikroIle = 28; Sterowanie.poziom = 6000;
-            ekran(a, pf + "08-mikro-nagrywa");
-            ustaw(t, "etap", 2);
-            ekran(a, pf + "08-mikro-trzy");
-            ustaw(t, "etap", 3);
-            ekran(a, pf + "08-mikro-google");
-            ustaw(t, "etap", 4);
-            ekran(a, pf + "08-mikro-mow");
-            ustaw(t, "etap", 6); ekran(a, pf + "08-mikro-inny");
-            asystent(a, t, pf);
-            ustaw(t, "etap", 5); ustaw(t, "sMowa", "jedziemy do domu");
-            ekran(a, pf + "08-mikro-wynik");
-            ustaw(t, "krok", TestWAucie.S_KONIEC); ustaw(t, "etap", 0);
-            ekran(a, pf + "09-koniec");
-            wywolaj(a, "koniecTestu", "diagnostyka");
-            ShadowLooper.idleMainLooper(100, TimeUnit.MILLISECONDS);
-        }
-        new File("build/ekrany").mkdirs();
-        try (java.io.FileWriter f = new java.io.FileWriter("build/ekrany/nowe114.txt")) { for (String x : SkrajneTest.RAPORT) f.write(x); }
-        p.edit().putString("styl_startu", "klasyczny").putString("tryb", "auto").commit();
-        OtwarteAplikacje.wyczysc();
-        c.pause().stop().destroy();
-    }
-
-    /** 1.15: ekran „W pobliżu” (najbliższe, po drodze, bez danych, filtr bez wyników), stacje paliw na mapie, kafelek i wiersz w Ustawieniach. */
     @Test public void poblize115() throws Exception {
         SkrajneTest.RAPORT.clear();
         ActivityController<Glowna> c = Robolectric.buildActivity(Glowna.class).create();
@@ -913,5 +677,174 @@ public class NoweTest {
             ShadowLooper.idleMainLooper(20, TimeUnit.MILLISECONDS);
         }
         SkrajneTest.zrob(a, zrzut, false);
+    }
+
+    // ================================================================== „Sprawdź w aucie” (1.17)
+    private static final class Dzwiek extends android.os.Binder {
+        final SterowanieTest.Audio a = new SterowanieTest.Audio(); boolean odmowa = false; boolean mik = false;
+        @Override protected boolean onTransact(int kod, android.os.Parcel d, android.os.Parcel r, int f) throws android.os.RemoteException {
+            if (odmowa && (kod == 45 || kod == 55 || kod == 75 || kod == 66 || kod == 81 || kod == 94 || kod == 109 || kod == 39)) { r.writeException(new SecurityException("Permission denial: WRITE_SECURE_SETTINGS")); return true; }
+            if (kod == 12) { d.enforceInterface(Sterowanie.AUDIO); mik = d.readInt() != 0; r.writeNoException(); return true; }
+            if (kod == 13) { r.writeNoException(); r.writeInt(mik ? 1 : 0); return true; }
+            return a.onTransact(kod, d, r, f);
+        }
+    }
+    private static final class Sprzet extends android.os.Binder {
+        boolean ant = false;
+        @Override protected boolean onTransact(int kod, android.os.Parcel d, android.os.Parcel r, int f) { d.enforceInterface(Sterowanie.SPRZET); if (kod == 32) ant = d.readInt() != 0; r.writeNoException(); r.writeInt(kod == 32 ? 1 : ant ? 1 : 0); return true; }
+    }
+
+    private static void ustal() throws Exception { for (int i = 0; i < 4; i++) { Sprawdzian.poczekaj(); ShadowLooper.idleMainLooper(20, TimeUnit.MILLISECONDS); } }
+    private static android.widget.TextView napis(Glowna a, String t) {
+        List<android.widget.TextView> l = new java.util.ArrayList<>(); SkrajneTest.zbierz(a.ekran, l);
+        for (android.widget.TextView v : l) if (v.getText().toString().replaceFirst("^✓ +", "").equals(t)) return v;
+        for (android.widget.TextView v : l) if (v.getText().toString().contains(t)) return v;
+        StringBuilder s = new StringBuilder(); for (android.widget.TextView v : l) s.append(v.getText()).append(" | ");
+        throw new AssertionError("nie ma napisu „" + t + "”; są: " + s);
+    }
+    private static boolean jestNapis(Glowna a, String t) { try { napis(a, t); return true; } catch (AssertionError e) { return false; } }
+    private static void stuk(Glowna a, String t) throws Exception { android.view.View v = napis(a, t); while (!v.hasOnClickListeners()) v = (android.view.View) v.getParent(); v.performClick(); ustal(); }
+    private static void ekranS(Glowna a, String n) throws Exception { if (n == null) return; ShadowLooper.idleMainLooper(60, TimeUnit.MILLISECONDS); SkrajneTest.zrob(a, n, false); }
+    private static void czescS(Glowna a, String n) throws Exception { stuk(a, n); ustal(); }
+
+    @Test public void sprawdzian117() throws Exception {
+        SkrajneTest.RAPORT.clear();
+        ActivityController<Glowna> c = Robolectric.buildActivity(Glowna.class).create();
+        Glowna a = StyleEkranowTest.przygotuj(c, false);
+        android.app.Application ap = org.robolectric.RuntimeEnvironment.getApplication();
+        android.content.SharedPreferences p = a.getSharedPreferences("x5", 0);
+        File wf = new File("/tmp/x5-nowe.txt");
+        String[] style = StartNowy.STYLE, tryby = { "ciemny", "jasny" };
+        if (wf.exists()) { String[] ln = new String(java.nio.file.Files.readAllBytes(wf.toPath()), "UTF-8").split("\n"); if (ln.length > 0 && !ln[0].trim().isEmpty()) style = ln[0].trim().split(","); if (ln.length > 1 && !ln[1].trim().isEmpty()) tryby = ln[1].trim().split(","); }
+        for (String tr : tryby) for (String s : style) {
+            p.edit().putString("tryb", tr).putString("styl_startu", s).remove(Sprawdzian.P_ODP).commit();
+            for (int i = 0; i < 5; i++) p.edit().remove(Sprawdzian.P_ZROBIONE + i).commit();
+            String pf = "n117-" + s + "-" + tr + "-";
+            Sterowanie.BINDERY.clear();
+            Dzwiek dz = new Dzwiek(); dz.a.eq = new int[32]; java.util.Arrays.fill(dz.a.eq, 9); Sprzet sp = new Sprzet(); SterowanieTest.Radio ra = new SterowanieTest.Radio(true);
+            Sterowanie.BINDERY.put(Sterowanie.U_AUDIO, dz); Sterowanie.BINDERY.put(Sterowanie.U_SPRZET, sp); Sterowanie.BINDERY.put(Sterowanie.U_RADIO, ra);
+            org.robolectric.Shadows.shadowOf(ap).denyPermissions(Odblokuj.ZGODA);
+            wywolaj(a, "otworzSprawdzian"); ustal();
+            ekranS(a, pf + "lista0");
+
+            // 1. antena: pytanie dopiero po posłuchaniu z i bez; po części wraca „wyłączone”
+            czescS(a, "Antena");
+            Sterowanie.wiadomoFreq = 9560; a.zbuduj();
+            ekranS(a, pf + "antena1");
+            assertFalse(jestNapis(a, "Kiedy ta stacja grała czyściej?"));
+            stuk(a, "Włączone"); assertTrue(sp.ant); assertTrue(jestNapis(a, "przełącz z powrotem"));
+            stuk(a, "Wyłączone"); assertFalse(sp.ant);
+            stuk(a, "Włączone");
+            stuk(a, "Ze wzmocnieniem");
+            ekranS(a, pf + "antena2");
+            stuk(a, "Wyjdź na chwilę"); ekranBez(a, pf + "wyjdz");
+            a.zbuduj();
+            stuk(a, "Dalej"); ekranS(a, pf + "przeglad1");
+            Sprawdzian.przegladProc = 37; a.zbuduj(); ekranS(a, pf + "przeglad2"); Sprawdzian.przegladProc = -1; a.zbuduj();
+            if (s.equals(style[0])) {   // prawdziwy przegląd na udawanym radiu – raz na tryb (90 s)
+                int gl0 = dz.a.vol;
+                android.view.View zz = napis(a, "Zacznij"); zz.performClick();
+                Thread.sleep(1500); assertEquals("cicho", 0, dz.a.vol);
+                for (int i = 0; i < 90 && Sprawdzian.przegladProc != 101; i++) { Thread.sleep(2000); ShadowLooper.idleMainLooper(20, TimeUnit.MILLISECONDS); }
+                ustal(); assertEquals(101, Sprawdzian.przegladProc); assertEquals("stacja wróciła", 9560, ra.freq); assertEquals("głośność wróciła", gl0, dz.a.vol);
+                assertTrue(ra.wolania.contains("playRadio 0,10800"));
+                ekranS(a, pf + "przeglad3"); stuk(a, "Gotowe");
+            } else stuk(a, "Pomiń");
+            assertFalse("antena wróciła", sp.ant); assertEquals(-1, Sprawdzian.czesc);
+            assertTrue(Sprawdzian.kiedy(a, 0) > 0);
+            assertTrue(Sprawdzian.dziennik(a).contains("Antena – stacja 1"));
+
+            // 2. dźwięk zablokowany → odblokowanie → suwaki
+            czescS(a, "Dźwięk"); assertEquals(1, Sprawdzian.czesc);
+            ekranS(a, pf + "odblokuj");
+            Odblokuj.blad = "radio nie przyjęło kodu"; a.zbuduj(); ekranS(a, pf + "odblokuj-blad"); Odblokuj.blad = null;
+            for (int k = 0; k < 5; k++) {
+                android.view.View w = Sprawdzian.widokPrzewodnika(a, a, k);
+                Ui.w(a.ekran, w, 20, k == 1 ? 8 : 584, 1240, 128); ekranBez(a, pf + "przewodnik" + k); a.ekran.removeView(w);
+            }
+            stuk(a, "‹   Lista");
+            org.robolectric.Shadows.shadowOf(ap).grantPermissions(Odblokuj.ZGODA);
+            czescS(a, "Dźwięk");
+            assertTrue(Sprawdzian.dzwiekGotowy); assertTrue(p.getString(Sterowanie.P_COFNIJ, "").contains("setBass"));
+            ekranS(a, pf + "bas1");
+            stuk(a, "+"); assertEquals(4, dz.a.bas);
+            stuk(a, "Działa, brzmi dobrze"); ekranS(a, pf + "bas2");
+            stuk(a, "Dalej"); assertEquals("bas z powrotem przed następnym", 3, dz.a.bas);
+            dz.odmowa = true; stuk(a, "+"); assertTrue(jestNapis(a, "Radio nie przyjęło tej zmiany")); ekranS(a, pf + "odmowa"); dz.odmowa = false;
+            stuk(a, "Dalej"); stuk(a, "Pomiń");   // środek
+            ekranS(a, pf + "loudness"); stuk(a, "Włączony"); assertTrue(dz.a.loud); stuk(a, "Psuje dźwięk"); stuk(a, "Dalej"); assertFalse(dz.a.loud);
+            stuk(a, "−"); assertEquals(4, dz.a.sub); ekranS(a, pf + "sub"); stuk(a, "Nic się nie zmienia"); stuk(a, "Dalej"); assertEquals(5, dz.a.sub);
+            stuk(a, "Pomiń");
+            ekranS(a, pf + "tyl"); stuk(a, "+"); assertEquals(11, dz.a.bal[1]); assertEquals(10, dz.a.bal[0]); stuk(a, "Działa, brzmi dobrze"); stuk(a, "Dalej"); assertEquals(10, dz.a.bal[1]);
+            int[] moje = dz.a.eq.clone();
+            ekranS(a, pf + "korektor");
+            if (jestNapis(a, "Więcej dołu")) { stuk(a, "Więcej dołu"); assertFalse(java.util.Arrays.equals(moje, dz.a.eq)); stuk(a, "Działa, brzmi dobrze"); stuk(a, "Dalej"); } else stuk(a, "Dalej");
+            ekranS(a, pf + "dzwiek-koniec");
+            stuk(a, "Gotowe");
+            assertTrue(java.util.Arrays.equals(moje, dz.a.eq)); assertEquals(3, dz.a.bas); assertNull(p.getString(Sterowanie.P_COFNIJ, null));
+            // wyjście w środku też przywraca
+            czescS(a, "Dźwięk"); assertNull("powtórka bez starych odpowiedzi", Sprawdzian.odpowiedzi(a).get("Dźwięk – Bas")); stuk(a, "+"); assertEquals(4, dz.a.bas); wywolaj(a, "pokaz", "start"); ustal(); assertEquals(3, dz.a.bas);
+            wywolaj(a, "otworzSprawdzian"); ustal();
+
+            // 3. pasek głośności
+            Klawisze.ja = null; czescS(a, "Pasek głośności"); ekranS(a, pf + "pasek-zgoda"); stuk(a, "‹   Lista");
+            Klawisze.ja = Robolectric.setupService(Klawisze.class);
+            czescS(a, "Pasek głośności"); ekranS(a, pf + "pasek1");
+            for (int i = 0; i < 3; i++) { dz.a.vol++; Thread.sleep(160); ustal(); }
+            assertTrue("zmiany " + Sprawdzian.zmianGlosnosci, Sprawdzian.zmianGlosnosci >= 2);
+            android.widget.LinearLayout w = new PasekGlosnosci(a, 30, false).widok(a, a.m, false);
+            w.setAlpha(1); Ui.w(a.ekran, w, PasekGlosnosci.X - 6, PasekGlosnosci.Y - 6, PasekGlosnosci.SZER + 12, PasekGlosnosci.WYS + 12); ekranBez(a, pf + "pasek2"); a.zbuduj();
+            stuk(a, "Dwa paski"); assertEquals("drugi sposób", 1, Sprawdzian.sposobPaska); assertTrue(jestNapis(a, "Naciśnij kilka razy"));
+            for (int i = 0; i < 3; i++) { dz.a.vol++; Thread.sleep(160); ustal(); }
+            stuk(a, "Jeden pasek"); stuk(a, "Dalej"); assertEquals(1, Sprawdzian.krok); stuk(a, "‹   Wstecz"); stuk(a, "‹   Lista");
+            Klawisze.ja = null;
+
+            // 4. rozmowa
+            org.robolectric.Shadows.shadowOf(ap).grantPermissions(android.Manifest.permission.READ_PHONE_STATE, android.Manifest.permission.READ_CALL_LOG, android.Manifest.permission.RECORD_AUDIO);
+            android.telephony.TelephonyManager tm = (android.telephony.TelephonyManager) a.getSystemService("phone");
+            czescS(a, "Rozmowa"); ekranS(a, pf + "rozmowa0");
+            org.robolectric.Shadows.shadowOf(tm).setCallState(android.telephony.TelephonyManager.CALL_STATE_OFFHOOK); a.zbuduj();
+            assertFalse(jestNapis(a, "Co powiedział rozmówca?")); stuk(a, "Wyciszony"); assertTrue(dz.mik); ekranS(a, pf + "rozmowa1");
+            stuk(a, "Znikałem i wracałem"); stuk(a, "Dalej"); assertFalse("po pytaniu słychać mnie", dz.mik);
+            ekranS(a, pf + "rozmowa2"); stuk(a, "+"); stuk(a, "Nic się nie zmienia"); assertEquals(1, Sprawdzian.sposobGlosnosci);
+            int v0 = dz.a.vol; stuk(a, "+"); assertEquals(v0 + 1, dz.a.vol); stuk(a, "Tak, działa"); stuk(a, "Dalej");
+            ekranS(a, pf + "rozmowa3"); stuk(a, "Na iPhonie"); assertTrue(jestNapis(a, "Radio nie przeniosło rozmowy")); stuk(a, "Nie, dalej gra w aucie"); stuk(a, "Dalej");
+            ekranS(a, pf + "rozmowa4"); stuk(a, "Tak, obaj"); stuk(a, "Dalej"); ekranS(a, pf + "rozmowa5");
+            org.robolectric.Shadows.shadowOf(tm).setCallState(0); a.zbuduj(); ekranS(a, pf + "rozmowa6");
+            assertTrue(jestNapis(a, "Rozmowa skończona")); stuk(a, "Zakończ część"); assertEquals("głośność wróciła", v0, dz.a.vol); assertTrue(Sprawdzian.kiedy(a, 3) > 0);
+
+            // 5. mikrofon (model „pobrany”)
+            File gl = new File(Mowa.katalog(a), "gotowe"); gl.getParentFile().mkdirs(); gl.createNewFile();
+            czescS(a, "Mikrofon przy muzyce"); ekranS(a, pf + "mikro1");
+            Sprawdzian.nagrywa = true; Sprawdzian.poziomMowy = 1800; a.zbuduj(); ekranBez(a, pf + "mikro2"); Sprawdzian.nagrywa = false;
+            Sprawdzian.uslyszane[0] = "zadzwoń do marty"; Sprawdzian.trafne[0] = Sprawdzian.trafnosc(Sprawdzian.ZDANIA[0], "zadzwoń do marty"); a.zbuduj();
+            stuk(a, "Ucichła całkiem"); ekranS(a, pf + "mikro3");
+            Sprawdzian.krok = 5; a.zbuduj(); ekranS(a, pf + "mikro4"); stuk(a, "Gotowe");
+            java.util.Arrays.fill(Sprawdzian.uslyszane, null); gl.delete();
+
+            ekranS(a, pf + "lista1");
+            stuk(a, "Wyślij wynik"); ekranS(a, pf + "raport");
+            assertTrue(a.raportDiag.contains("ROZMOWA") && a.raportDiag.contains("ANTENA"));
+            stuk(a, "Gotowe");
+            wywolaj(a, "pokaz", "ustawienia"); new File(a.getFilesDir(), Sprawdzian.PLIK).delete();
+        }
+        Sterowanie.BINDERY.clear();
+        p.edit().putString("styl_startu", "klasyczny").putString("tryb", "auto").commit();
+        sprawdzRaport("117");
+        c.pause().stop().destroy();
+    }
+    /** Zrzut bez kontroli nakładania (pasek celowo leży na ekranie). */
+    private static void ekranBez(Glowna a, String n) throws Exception { ShadowLooper.idleMainLooper(30, TimeUnit.MILLISECONDS); WygladyTest.zrzut(a, n); }
+
+    @Test public void sprawdzian117liczenie() {
+        int[] m = new int[31]; java.util.Arrays.fill(m, 10);
+        assertArrayEquals(m, Sprawdzian.brzmienie(m, 0));
+        int[] d = Sprawdzian.brzmienie(m, 1), g = Sprawdzian.brzmienie(m, 2);
+        assertEquals(15, d[0]); assertEquals(10, d[15]); assertEquals(7, d[30]); assertEquals(7, g[0]); assertEquals(15, g[30]);
+        assertEquals(100, Sprawdzian.trafnosc("prowadź do domu", "prowadź do domu"));
+        assertEquals(100, Sprawdzian.trafnosc("następna piosenka", "no następną piosenkę"));
+        assertEquals(0, Sprawdzian.trafnosc("następna piosenka", ""));
+        for (int i = 0; i < 5; i++) Sprawdzian.trafne[i] = 0;
+        Sprawdzian.trafne[1] = 80; assertEquals(1, Sprawdzian.sposob(3)); assertEquals(2, Sprawdzian.sposob(2)); Sprawdzian.trafne[1] = 0;
     }
 }

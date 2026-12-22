@@ -53,7 +53,7 @@ import java.util.Map;
 public class Glowna extends Activity {
 
     static final Locale PL = new Locale("pl", "PL");
-    private static final int W = 1280, H = 720;
+    static final int W = 1280, H = 720;
     // kody przycisków kierownicy z testu 1.0 (▲ = CALL, ▼ = MEDIA_MODE, głosowy = MEDIA_NEXT); test w aucie może je nadpisać
     static final int KOD_GORA = KeyEvent.KEYCODE_CALL, KOD_DOL = 292, KOD_GLOS = KeyEvent.KEYCODE_MEDIA_NEXT;
     /** Dwa sposoby otwarcia CarPlay: ekran producenta „Połączenie telefoniczne → CarPlay” i aplikacja CarLetter. */
@@ -217,11 +217,11 @@ public class Glowna extends Activity {
         // po długim postoju X5 zaczyna od Startu (chyba że trwa test albo moja nawigacja prowadzi)
         if (PoOdpaleniu.doStartu) {
             PoOdpaleniu.doStartu = false;
-            if (test == null && !biezacy.equals("start") && !(biezacy.equals("nawigacja") && nawi.prowadzi)) { biezacy = "start"; kalOtwarty = false; zbuduj(); }
+            if (test == null && Sprawdzian.czesc < 0 && !biezacy.equals("start") && !(biezacy.equals("nawigacja") && nawi.prowadzi)) { biezacy = "start"; kalOtwarty = false; zbuduj(); }
         }
         if (test == null && Mozliwosci.trwa(this)) { test = new TestWAucie(this, Mozliwosci.krok(this)); biezacy = "test"; }
         if (test != null) test.wrocono();
-        if (biezacy.equals("test") || biezacy.equals("ustawienia")) zbuduj();
+        if (biezacy.equals("test") || biezacy.equals("ustawienia") || biezacy.equals("sprawdzian") && !Okna.otwarte(this)) zbuduj();
         Sluchacz.przypnij(this);
         odt.start(() -> h.post(this::odswiezMuzyke));
         startLokalizacji();
@@ -242,6 +242,7 @@ public class Glowna extends Activity {
         Klawisze.przechwyt = null;
         if (zewnetrzna && !isFinishing()) pokazPowrot();
         if (test != null) test.schowano();
+        Sprawdzian.pilnujRozmowy(this);
         h.removeCallbacks(tik);
         // gdy moja nawigacja prowadzi, GPS zostaje włączony także w tle (usługa „nawigacja prowadzi” trzyma pełną częstotliwość)
         if (lm != null && !nawi.prowadzi) try { lm.removeUpdates(lokalizacja); } catch (Throwable ignored) { }
@@ -256,6 +257,7 @@ public class Glowna extends Activity {
     /** Domek radia (od 1.12.1, gdy X5 jest ekranem głównym): jak na telefonie – na Start. */
     private void przyciskDom() {
         if (test != null) return;                           // test trwa – zostaje na swoim kroku
+        if (Sprawdzian.czesc >= 0 && !naWierzchu) return;  // wrócił domkiem z radia – test czeka w tym samym miejscu
         if (EkranGlowny.autoZgaszone(this)) return;        // to radio przed snem, nie kierowca – ekran zostaje jak był
         if (telefon != null && telefon.otwartaNakladka()) telefon.zamknijNakladke();
         if (otwarte != null && otwarte.otwarty()) { otwarte.zamknijPanel(); return; }
@@ -266,7 +268,6 @@ public class Glowna extends Activity {
 
     @Override protected void onActivityResult(int kod, int wynik, Intent dane) {
         super.onActivityResult(kod, wynik, dane);
-        if (kod == TestWAucie.KOD_MOWY && test != null) test.mowaZOkna(dane);
         if (kod == EkranGlowny.KOD_ROLI) { EkranGlowny.wynikRoli(this, wynik); if (biezacy.equals("ustawienia")) zbuduj(); }
     }
 
@@ -299,7 +300,7 @@ public class Glowna extends Activity {
         if (kod == 4 || kod == 2) { Telefon.wczytano = 0; Telefon.kontakty = null; }
         if ((kod == 4 || kod == 5) && biezacy.equals("telefon")) zbuduj();
         if (kod == 6 || kod == 8) Jazda.start(this);
-        if (biezacy.equals("ustawienia")) zbuduj();
+        if (biezacy.equals("ustawienia") || biezacy.equals("sprawdzian")) zbuduj();
     }
 
     @Override public void onBackPressed() {
@@ -307,6 +308,7 @@ public class Glowna extends Activity {
         if (biezacy.equals("start") && karta != null) { karta.zamknij(); return; }
         if (telefon != null && telefon.otwartaNakladka()) { telefon.zamknijNakladke(); return; }
         if (biezacy.equals("test") && test != null) { test.przerwij(); return; }
+        if (biezacy.equals("sprawdzian") && sprawdzian != null) { sprawdzian.wstecz(); return; }
         if (biezacy.equals("nawigacja")) { wrocZNawigacji(); return; }
         if (biezacy.equals("komputer") && KomputerEkran.form != null) { KomputerEkran.form = null; zbuduj(); return; }
         if (!biezacy.equals("start")) { pokaz("start"); return; }
@@ -348,6 +350,7 @@ public class Glowna extends Activity {
             }
             odswiezPostep();
             if (test != null) test.tik();
+            if (sprawdzian != null) sprawdzian.tik();
             h.postDelayed(this, 1000 - (t % 1000) + 5);
         }
     };
@@ -362,7 +365,7 @@ public class Glowna extends Activity {
     }
 
     // ================================================================== budowa ekranów
-    void pokaz(String co) { if (!co.equals("komputer")) KomputerEkran.form = null; if (!co.equals("start")) kalOtwarty = false; biezacy = co; zbuduj(); }
+    void pokaz(String co) { if (!co.equals("sprawdzian")) Sprawdzian.opusc(this, false); if (!co.equals("komputer")) KomputerEkran.form = null; if (!co.equals("start")) kalOtwarty = false; biezacy = co; zbuduj(); }
 
     /** Czy jest noc – ze wschodu i zachodu słońca (pogoda), a zanim przyjdzie – z kalendarza. Niezależne od motywu. */
     boolean nocTeraz() { return pogoda != null && pogoda.wschod > 0 ? pogoda.noc(System.currentTimeMillis()) : Motyw.nocZegar(); }
@@ -379,7 +382,7 @@ public class Glowna extends Activity {
         ekran.removeAllViews();
         ekran.setClipChildren(true); ekran.setClipToPadding(true);   // „Ceramika” to wyłącza (cienie) – po zmianie wyglądu przewijane listy wychodziły poza swoje pole
         status = new StatusIkony(this);
-        start = null; karta = null; telefon = null; tarczaMuz = null; otwarte = null; poblize = null; komputer = null;
+        start = null; karta = null; telefon = null; tarczaMuz = null; otwarte = null; poblize = null; komputer = null; sprawdzian = null;
         ekran.setVisibility(naw ? View.GONE : View.VISIBLE);
         nawi.pokaz(naw);
         tvZegar = tvData = tvTemp = tvMiasto = tvStatus = tvL2 = tvL3 = tvZegarMaly = null;
@@ -394,6 +397,7 @@ public class Glowna extends Activity {
             case "telefon": ekranTelefon(); break;
             case "poblize": ekranPoblize(); break;
             case "komputer": ekranKomputer(); break;
+            case "sprawdzian": sprawdzian = new Sprawdzian(this); sprawdzian.buduj(ekran); break;
             case "ustawienia": ekranUstawienia(); break;
             case "nawigacja": break;   // cały ekran to strona nawigacji (warstwa pod spodem)
             default: ekranStart();
@@ -961,6 +965,7 @@ public class Glowna extends Activity {
 
     // ------------------------------------------------------------------ W POBLIŻU
     WPoblizu poblize;
+    Sprawdzian sprawdzian;             // „Sprawdź w aucie” (od 1.17), gdy na ekranie
     private void ekranPoblize() {
         naglowek("W pobliżu");
         int mx = m.klasyczny() ? 20 : wyglad.margines();
@@ -1188,8 +1193,8 @@ public class Glowna extends Activity {
                 "naciskasz po kolei przyciski na radiu – X5 zapisze, co każdy robi · ok. 2 min", "Sprawdź", () -> startTestu(TestWAucie.K_RADIO), false);
         zad(l, Motyw.prefs(this).getLong(Badanie.P_ZROBIONE, 0) > 0, "badanie radia", "Sprawdź, co zrobimy sami w radiu",
                 "FM, muzyka, AUX, korektor, ekran, mikrofon, telefon, auto · ok. 25 min, X5 tylko patrzy", "Sprawdź", () -> startTestu(TestWAucie.B_START), false);
-        zad(l, Motyw.prefs(this).getLong(Sterowanie.P_ZROBIONE, 0) > 0, "sterowanie radiem", "Sprawdź sterowanie radiem",
-                "FM, dźwięk, ekran, wiadomości, telefon, iPhone, asystent · ok. 90 min, można na raty", "Sprawdź", () -> startTestu(TestWAucie.S_START), false);
+        zad(l, Sprawdzian.wszystko(this), "sprawdzenie w aucie", "Sprawdź w aucie antenę, dźwięk i telefon",
+                "5 krótkich części, każda osobno · z tego powstaną radio, korektor i ekran rozmowy", "Otwórz", this::otworzSprawdzian, false);
         for (Komputer.Serwis s : Komputer.serwis(this)) {   // zbliżający się albo spóźniony serwis z Komputera
             Komputer.Termin t = Komputer.termin(s, Komputer.przebieg(this), System.currentTimeMillis());
             if (t.alarm > 0) zad(l, false, "", s.nazwa + ": " + t.kiedy, t.opis, "Otwórz", () -> { KomputerEkran.karta = 2; pokaz("komputer"); }, false);
@@ -1660,9 +1665,9 @@ public class Glowna extends Activity {
         boolean bad = Motyw.prefs(this).getLong(Badanie.P_ZROBIONE, 0) > 0;
         wiersz(p, "Co zrobimy sami – sprawdź radio", bad ? "sprawdzone – możesz powtórzyć" : "FM, muzyka, AUX, korektor, ekran, mikrofon, telefon, auto · ok. 25 min, tylko odczyt",
                 bad ? OK : INFO, "Sprawdź", () -> startTestu(TestWAucie.B_START));
-        boolean ster = Motyw.prefs(this).getLong(Sterowanie.P_ZROBIONE, 0) > 0;
-        wiersz(p, "Sterowanie radiem – sprawdź", ster ? "sprawdzone – możesz powtórzyć" : "FM, dźwięk, ekran, wiadomości, telefon, iPhone, asystent · ok. 90 min, można na raty",
-                ster ? OK : INFO, "Sprawdź", () -> startTestu(TestWAucie.S_START));
+        int spr = 0; for (int i = 0; i < 5; i++) if (Sprawdzian.kiedy(this, i) > 0) spr++;
+        wiersz(p, "Sprawdź w aucie", spr == 0 ? "antena, dźwięk, pasek głośności, rozmowa, mikrofon · 5 krótkich części, każda osobno" : "zrobione części: " + spr + " z 5 – możesz dokończyć albo powtórzyć",
+                spr == 5 ? OK : INFO, "Otwórz", this::otworzSprawdzian);
         if (SerwerX5.polaczony(this)) {
             LinearLayout r2 = Ui.poziom(this, 14);
             r2.setGravity(Gravity.CENTER_VERTICAL);
@@ -1694,6 +1699,8 @@ public class Glowna extends Activity {
         ((LinearLayout.LayoutParams) dol.getLayoutParams()).weight = 1;
         logScroll.post(() -> logScroll.fullScroll(View.FOCUS_DOWN));
     }
+
+    void otworzSprawdzian() { Sprawdzian.raport = false; pokaz("sprawdzian"); }
 
     void startTestu(int krok) {
         test = new TestWAucie(this, krok);
@@ -2553,21 +2560,22 @@ public class Glowna extends Activity {
         try {
             Context ac = getApplicationContext();
             android.view.WindowManager wm = (android.view.WindowManager) ac.getSystemService(WINDOW_SERVICE);
-            int rozm = 84;
-            TextView b = Ui.tekst(ac, "X5", 26, m.ciemny ? 0xFF111111 : 0xFFFFFFFF, Ui.J600);
+            boolean spr = Sprawdzian.czesc >= 0;      // z testu: szeroki przycisk z napisem, żeby było jasne, dokąd wraca
+            int rozm = 84, szer = spr ? 250 : 84;
+            TextView b = Ui.tekst(ac, spr ? "Wróć do testu" : "X5", 26, m.ciemny ? 0xFF111111 : 0xFFFFFFFF, Ui.J600);
             b.setGravity(Gravity.CENTER);
             GradientDrawable g = new GradientDrawable();
-            g.setShape(GradientDrawable.OVAL); g.setColor(m.akcent); g.setStroke(3, 0xCCFFFFFF);
+            g.setCornerRadius(rozm / 2f); g.setColor(m.akcent); g.setStroke(3, 0xCCFFFFFF);
             b.setBackground(g);
             b.setElevation(8);
             android.util.DisplayMetrics dm = getResources().getDisplayMetrics();
             SharedPreferences pr = Motyw.prefs(this);
-            android.view.WindowManager.LayoutParams lp = new android.view.WindowManager.LayoutParams(rozm, rozm,
+            android.view.WindowManager.LayoutParams lp = new android.view.WindowManager.LayoutParams(szer, rozm,
                     android.view.WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
                     android.view.WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE | android.view.WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS,
                     android.graphics.PixelFormat.TRANSLUCENT);
             lp.gravity = Gravity.TOP | Gravity.START;
-            lp.x = Math.min(pr.getInt("powrot_x", dm.widthPixels - rozm - 16), dm.widthPixels - rozm);
+            lp.x = Math.min(pr.getInt("powrot_x", dm.widthPixels - rozm - 16), dm.widthPixels - szer - (spr ? 16 : 0));
             lp.y = Math.min(pr.getInt("powrot_y", dm.heightPixels / 2 - rozm / 2), dm.heightPixels - rozm);
             final float[] start = new float[4];
             final boolean[] ciagnie = { false };
@@ -2582,7 +2590,7 @@ public class Glowna extends Activity {
                         return true;
                     case android.view.MotionEvent.ACTION_UP:
                         if (ciagnie[0]) Motyw.prefs(this).edit().putInt("powrot_x", lp.x).putInt("powrot_y", lp.y).apply();
-                        else { if (!biezacy.equals("test")) pokaz("start"); wrocNaWierzch(); }
+                        else { if (!biezacy.equals("test") && !biezacy.equals("sprawdzian")) pokaz("start"); wrocNaWierzch(); }
                         return true;
                 }
                 return false;
