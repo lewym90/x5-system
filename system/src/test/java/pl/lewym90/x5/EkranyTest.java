@@ -145,48 +145,21 @@ public class EkranyTest {
         pi.packageName = "net.osmand"; pi.applicationInfo = new android.content.pm.ApplicationInfo();
         pi.applicationInfo.packageName = "net.osmand"; pi.applicationInfo.nonLocalizedLabel = "OsmAnd";
         org.robolectric.Shadows.shadowOf(a.getPackageManager()).installPackage(pi);
-        // test w aucie – każdy krok
-        wywolaj(a, "startTestu", 0);
-        ShadowLooper.idleMainLooper();
-        zapisz(a, "test-00-start");
-        Object t = a.getClass().getDeclaredField("test").get(a);
-        String[] nazwy = { "start", "zgody", "auto", "kalendarz", "zrodla", "telefon", "nawigacja", "wyglad", "koniec", "kierownica" };
         for (String pk : new String[] { "com.imotor.btmusic", "com.imotor.fmam", "com.ex.dabplayer.pad", "com.spotify.music" }) {
             android.content.pm.PackageInfo pz = new android.content.pm.PackageInfo(); pz.packageName = pk;
             pz.applicationInfo = new android.content.pm.ApplicationInfo(); pz.applicationInfo.packageName = pk;
             org.robolectric.Shadows.shadowOf(a.getPackageManager()).installPackage(pz);
         }
-        for (int k = 1; k <= 9; k++) {
-            if (k == 2) continue;   // testy automatyczne – niżej osobno
-            ustaw(t, "krok", k); ustaw(t, "etap", 0);
-            if (k == 8) { wywolaj(a, "zlozRaport", "test"); }
-            wywolaj(a, "zbuduj"); ShadowLooper.idleMainLooper();
-            zapisz(a, String.format("test-%02d-%s", k, nazwy[k]));
-            if (k == 4) {   // źródła po próbach: jedno gra, jedno się nie udało, jedno w toku
-                java.lang.reflect.Field fw = Zrodla.class.getDeclaredField("wyniki"); fw.setAccessible(true);
-                @SuppressWarnings("unchecked") java.util.Map<String, String> wz = (java.util.Map<String, String>) fw.get(a.zrodla);
-                wz.put(Odtwarzacz.P_BT, "gra – bez aplikacji producenta, sposób 2 (usługa muzyczna)");
-                wz.put(Odtwarzacz.P_FM, "gra – przez aplikację producenta (zapas)");
-                wz.put(Odtwarzacz.P_DAB, "nie udało się – nie gra nawet po otwarciu aplikacji producenta");
-                wz.put(Odtwarzacz.P_SPOTIFY, "włączam…");
-                wywolaj(a, "zbuduj"); ShadowLooper.idleMainLooper();
-                zapisz(a, "test-04-zrodla-po");
-            }
-            if (k == 6) {
-                Sluchacz.nawigacja = Sluchacz.rozbierz("300 m • Skręć w prawo", "ul. Lipowa 1,2 km\n12 km • 15 min • 14:32", "", "net.osmand");
-                ustaw(t, "etap", 2);
-                wywolaj(a, "zbuduj"); ShadowLooper.idleMainLooper();
-                zapisz(a, String.format("test-%02d-%s-po", k, nazwy[k]));
-            }
-        }
-        // kierownica: dwa przyciski naciśnięte, trzeci w toku
-        ustaw(t, "krok", 9);
+        // „Sprawdź przyciski” kierownicy: dwa naciśnięte, trzeci w toku
+        a.kierownica = new SprawdzKierownice(a);
+        wywolaj(a, "pokaz", "kierownica"); ShadowLooper.idleMainLooper(); zapisz(a, "kierownica");
         a.dispatchKeyEvent(new android.view.KeyEvent(1000, 1000, android.view.KeyEvent.ACTION_DOWN, 5, 0));
         a.dispatchKeyEvent(new android.view.KeyEvent(1000, 1001, android.view.KeyEvent.ACTION_UP, 5, 0));
         a.dispatchKeyEvent(new android.view.KeyEvent(2000, 2000, android.view.KeyEvent.ACTION_DOWN, 292, 0));
         ShadowLooper.idleMainLooper();
-        zapisz(a, "test-03-kierownica-2");
-        wywolaj(a, "koniecTestu", "diagnostyka");
+        zapisz(a, "kierownica-2");
+        wywolaj(a, "zlozRaport", "test");
+        a.koniecKierownicy();
         ShadowLooper.idleMainLooper();
 
         // Start z prowadzącą nawigacją (manewr z OsmAnd) + ustawienia nawigacji

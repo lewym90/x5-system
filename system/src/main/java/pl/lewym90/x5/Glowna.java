@@ -77,7 +77,7 @@ public class Glowna extends Activity {
     boolean kalOtwarty;                // karta ma być otwarta (przetrwa przebudowę ekranu)
     OtwarteAplikacje otwarte;          // panel „Otwarte aplikacje” (od 1.14) albo null
     boolean aplOtwarte;                // panel ma być otwarty (przetrwa przebudowę ekranu)
-    TestWAucie test;                   // prowadzony test (null = nie trwa)
+    SprawdzKierownice kierownica;      // „Sprawdź przyciski” kierownicy (null = nie trwa)
     Nawigacja nawi;                    // moja nawigacja (strona lewym90.github.io/nawigacja) – warstwa pod ekranem
     private String poNawigacji = "start";   // dokąd wraca przycisk „X5” z nawigacji
     private boolean usluga = false;          // działa usługa „nawigacja prowadzi”
@@ -210,18 +210,15 @@ public class Glowna extends Activity {
         ukryjPowrot();
         pelnyEkran();
         Klawisze.przechwyt = this::obsluzKlawisz;
-        // test możliwości radia trwa (np. radio zasnęło albo uruchomiło się od nowa w trakcie) – wracamy do niego
         Mozliwosci.x5Widoczny(this);
         PoOdpaleniu.x5Widoczny(this);
         EkranGlowny.x5Widoczny(this);
         // po długim postoju X5 zaczyna od Startu (chyba że trwa test albo moja nawigacja prowadzi)
         if (PoOdpaleniu.doStartu) {
             PoOdpaleniu.doStartu = false;
-            if (test == null && Sprawdzian.czesc < 0 && !biezacy.equals("start") && !(biezacy.equals("nawigacja") && nawi.prowadzi)) { biezacy = "start"; kalOtwarty = false; zbuduj(); }
+            if (kierownica == null && Sprawdzian.czesc < 0 && !biezacy.equals("start") && !(biezacy.equals("nawigacja") && nawi.prowadzi)) { biezacy = "start"; kalOtwarty = false; zbuduj(); }
         }
-        if (test == null && Mozliwosci.trwa(this)) { test = new TestWAucie(this, Mozliwosci.krok(this)); biezacy = "test"; }
-        if (test != null) test.wrocono();
-        if (biezacy.equals("test") || biezacy.equals("ustawienia") || biezacy.equals("sprawdzian") && !Okna.otwarte(this)) zbuduj();
+        if (biezacy.equals("ustawienia") || biezacy.equals("sprawdzian") && !Okna.otwarte(this)) zbuduj();
         Sluchacz.przypnij(this);
         odt.start(() -> h.post(this::odswiezMuzyke));
         startLokalizacji();
@@ -241,7 +238,6 @@ public class Glowna extends Activity {
         nawi.powiedzCzyPod();
         Klawisze.przechwyt = null;
         if (zewnetrzna && !isFinishing()) pokazPowrot();
-        if (test != null) test.schowano();
         Sprawdzian.pilnujRozmowy(this);
         h.removeCallbacks(tik);
         // gdy moja nawigacja prowadzi, GPS zostaje włączony także w tle (usługa „nawigacja prowadzi” trzyma pełną częstotliwość)
@@ -256,7 +252,7 @@ public class Glowna extends Activity {
 
     /** Domek radia (od 1.12.1, gdy X5 jest ekranem głównym): jak na telefonie – na Start. */
     private void przyciskDom() {
-        if (test != null) return;                           // test trwa – zostaje na swoim kroku
+        if (kierownica != null) return;                     // sprawdzanie przycisków trwa
         if (Sprawdzian.czesc >= 0 && !naWierzchu) return;  // wrócił domkiem z radia – test czeka w tym samym miejscu
         if (EkranGlowny.autoZgaszone(this)) return;        // to radio przed snem, nie kierowca – ekran zostaje jak był
         if (telefon != null && telefon.otwartaNakladka()) telefon.zamknijNakladke();
@@ -295,8 +291,6 @@ public class Glowna extends Activity {
 
     @Override public void onRequestPermissionsResult(int kod, String[] u, int[] w) {
         if (kod == 1) startLokalizacji();
-        if (kod == 2 && test != null) test.zgodyTelefonu();
-        if ((kod == 11 || kod == 12) && test != null) test.zgodyTelefonu();
         if (kod == 4 || kod == 2) { Telefon.wczytano = 0; Telefon.kontakty = null; }
         if ((kod == 4 || kod == 5) && biezacy.equals("telefon")) zbuduj();
         if (kod == 6 || kod == 8) Jazda.start(this);
@@ -307,7 +301,7 @@ public class Glowna extends Activity {
         if (otwarte != null && otwarte.otwarty()) { otwarte.zamknijPanel(); return; }
         if (biezacy.equals("start") && karta != null) { karta.zamknij(); return; }
         if (telefon != null && telefon.otwartaNakladka()) { telefon.zamknijNakladke(); return; }
-        if (biezacy.equals("test") && test != null) { test.przerwij(); return; }
+        if (biezacy.equals("kierownica")) { koniecKierownicy(); return; }
         if (biezacy.equals("sprawdzian") && sprawdzian != null) { sprawdzian.wstecz(); return; }
         if (biezacy.equals("nawigacja")) { wrocZNawigacji(); return; }
         if (biezacy.equals("komputer") && KomputerEkran.form != null) { KomputerEkran.form = null; zbuduj(); return; }
@@ -349,7 +343,6 @@ public class Glowna extends Activity {
                 if (Motyw.prefs(Glowna.this).contains("mapa_dl") && PobieranieMapy.stan(Glowna.this)[0] == android.app.DownloadManager.STATUS_SUCCESSFUL && biezacy.equals("start")) zbuduj();
             }
             odswiezPostep();
-            if (test != null) test.tik();
             if (sprawdzian != null) sprawdzian.tik();
             h.postDelayed(this, 1000 - (t % 1000) + 5);
         }
@@ -365,7 +358,7 @@ public class Glowna extends Activity {
     }
 
     // ================================================================== budowa ekranów
-    void pokaz(String co) { if (!co.equals("sprawdzian")) Sprawdzian.opusc(this, false); if (!co.equals("komputer")) KomputerEkran.form = null; if (!co.equals("start")) kalOtwarty = false; biezacy = co; zbuduj(); }
+    void pokaz(String co) { if (!co.equals("kierownica")) kierownica = null; if (!co.equals("sprawdzian")) Sprawdzian.opusc(this, false); if (!co.equals("komputer")) KomputerEkran.form = null; if (!co.equals("start")) kalOtwarty = false; biezacy = co; zbuduj(); }
 
     /** Czy jest noc – ze wschodu i zachodu słońca (pogoda), a zanim przyjdzie – z kalendarza. Niezależne od motywu. */
     boolean nocTeraz() { return pogoda != null && pogoda.wschod > 0 ? pogoda.noc(System.currentTimeMillis()) : Motyw.nocZegar(); }
@@ -391,7 +384,7 @@ public class Glowna extends Activity {
         ivOkladka = ivPlay = null; tvZrodlo = tvTytul = tvWyk = tvAlbum = tvT1 = tvT2 = null; tvMapa = null; mapaGuziki = null; mapaStan = ""; pasek = null; muzykaTresc = muzykaBrak = postep = null;
         tvBrakTytul = tvBrakOpis = null; tvLog = null; logScroll = null; ivQr = null; chipCarPlay = null; chipyZrodel = null;
         switch (biezacy) {
-            case "test": if (test != null) { test.buduj(); break; } biezacy = "start"; ekranStart(); break;
+            case "kierownica": if (kierownica == null) kierownica = new SprawdzKierownice(this); kierownica.buduj(); break;
             case "muzyka": ekranMuzyka(); break;
             case "aplikacje": ekranAplikacje(); break;
             case "telefon": ekranTelefon(); break;
@@ -854,7 +847,7 @@ public class Glowna extends Activity {
         wiersz(p, "Pierwszeństwo przed radiem (Ułatwienia dostępu)", Klawisze.dziala ? "włączone – ▼ nie przełącza radia na jego Muzykę"
                 : "wyłączone – czasem ▼ przełączy radio na jego Muzykę", Klawisze.dziala ? OK : INFO, Klawisze.dziala ? "Otwórz" : "Włącz",
                 () -> { try { startActivity(new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)); } catch (Throwable e) { toast("Nie udało się otworzyć"); } });
-        wiersz(p, "Sprawdź przyciski", "naciśniesz po kolei każdy przycisk – zobaczysz, czy działa", INFO, "Sprawdź", () -> startTestu(TestWAucie.K_KIEROWNICA));
+        wiersz(p, "Sprawdź przyciski", "naciśniesz po kolei każdy przycisk – zobaczysz, czy działa", INFO, "Sprawdź", () -> { kierownica = new SprawdzKierownice(this); pokaz("kierownica"); });
 
         tytulSekcji(p, "Diagnostyka auta (OBD)", "przejściówka Deep OBD przez Bluetooth – moduł w przygotowaniu");
         ObdBt.Wynik obd = ObdBt.sprawdz(this);
@@ -956,7 +949,7 @@ public class Glowna extends Activity {
     private View wPasekStacji;
     void pasekStacji() {
         if (wPasekStacji != null && wPasekStacji.getParent() != null) ((android.view.ViewGroup) wPasekStacji.getParent()).removeView(wPasekStacji);
-        wPasekStacji = biezacy.equals("test") ? null : KomputerEkran.pasek(this);
+        wPasekStacji = biezacy.equals("kierownica") ? null : KomputerEkran.pasek(this);
         if (wPasekStacji == null) return;
         FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(W, 144, Gravity.TOP);
         lp.topMargin = H - 144;
@@ -1189,10 +1182,6 @@ public class Glowna extends Activity {
                 "Zainstaluj", () -> Aktualizacja.instaluj(this), false);
         zad(l, EkranGlowny.wlaczone(this), "ekran główny", "Ustaw X5 jako ekran główny radia", "domek na radiu i powrót radia prowadzą do X5 · Android zapyta o zgodę",
                 "Włącz", () -> { EkranGlowny.wlacz(this); zbuduj(); }, false);
-        zad(l, Motyw.prefs(this).getLong(EkranGlowny.P_PRZ_ZROBIONE, 0) > 0, "przyciski radia", "Sprawdź przyciski radia",
-                "naciskasz po kolei przyciski na radiu – X5 zapisze, co każdy robi · ok. 2 min", "Sprawdź", () -> startTestu(TestWAucie.K_RADIO), false);
-        zad(l, Motyw.prefs(this).getLong(Badanie.P_ZROBIONE, 0) > 0, "badanie radia", "Sprawdź, co zrobimy sami w radiu",
-                "FM, muzyka, AUX, korektor, ekran, mikrofon, telefon, auto · ok. 25 min, X5 tylko patrzy", "Sprawdź", () -> startTestu(TestWAucie.B_START), false);
         zad(l, Sprawdzian.wszystko(this), "sprawdzenie w aucie", "Sprawdź w aucie antenę, dźwięk i telefon",
                 "5 krótkich części, każda osobno · z tego powstaną radio, korektor i ekran rozmowy", "Otwórz", this::otworzSprawdzian, false);
         for (Komputer.Serwis s : Komputer.serwis(this)) {   // zbliżający się albo spóźniony serwis z Komputera
@@ -1236,8 +1225,6 @@ public class Glowna extends Activity {
                 "Zezwól", () -> requestPermissions(new String[] { Manifest.permission.ACCESS_BACKGROUND_LOCATION }, 8), false);
         zad(l, Klawisze.dziala, "Ułatwienia dostępu", "Włącz X5 System w Ułatwieniach dostępu", "przycisk otwartych aplikacji przy zegarze, powrót X5 nad ekran radia, ▼ na kierownicy",
                 "Otwórz", () -> { try { startActivity(new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)); } catch (Throwable e) { toast("Nie udało się otworzyć"); } }, false);
-        zad(l, Motyw.prefs(this).getLong("moz_zrobione", 0) > 0, "test możliwości radia", "Sprawdź w aucie możliwości radia", "ok. 10 min, dwa razy zgasisz i odpalisz auto – potem X5 będzie mógł sam startować",
-                "Sprawdź", () -> startTestu(TestWAucie.M_START), false);
         zad(l, !Motyw.prefs(this).getString("kil_nr", "").isEmpty(), "dane auta", "Wpisz dane auta do kilometrówki (opcjonalnie)",
                 "numer rejestracyjny, kierowca i stan licznika – trafią na wydruk ewidencji", "Wpisz", () -> { sekcja = "kilometrowka"; zbuduj(); }, true);
         List<Zadanie> w = new ArrayList<>();
@@ -1598,9 +1585,6 @@ public class Glowna extends Activity {
                         zbuduj(); });
         if (eg && !egOk) wiersz(p, "Zgoda Androida", "Android zapyta: „X5 System jako ekran główny?” – wybierz X5 System", UWAGA, "Zatwierdź",
                 () -> EkranGlowny.zatwierdz(this));
-        boolean prz = Motyw.prefs(this).getLong(EkranGlowny.P_PRZ_ZROBIONE, 0) > 0;
-        wiersz(p, "Przyciski radia", prz ? "sprawdzone – wynik w raporcie, możesz powtórzyć" : "naciskasz po kolei przyciski radia, X5 zapisuje, co każdy robi",
-                prz ? OK : INFO, "Sprawdź", () -> startTestu(TestWAucie.K_RADIO));
 
         tytulSekcji(p, "Po odpaleniu auta", "X5 nie budzi radia – reaguje tylko na start, który radio robi samo");
         boolean po = PoOdpaleniu.wlaczone(this);
@@ -1635,21 +1619,14 @@ public class Glowna extends Activity {
     }
 
     private void panelDiagnostyka(LinearLayout p) {
-        tytulSekcji(p, "Test w aucie", "krok po kroku – sprawdza radio, przyciski, CarPlay i źródła muzyki; niczego nie zmienia");
+        tytulSekcji(p, "Raport dla Claude", "X5 sam zbiera, co się dzieje w radiu – około minuty, niczego nie zmienia");
         LinearLayout r = Ui.poziom(this, 14);
         r.setGravity(Gravity.CENTER_VERTICAL);
-        TextView start = Ui.tekst(this, "Rozpocznij test", 22, m.naAkc, Ui.J500);
+        TextView start = Ui.tekst(this, raportTrwa ? "Zbieram… chwilę" : "Zrób raport", 22, m.naAkc, Ui.J500);
         start.setGravity(Gravity.CENTER); start.setPadding(34, 0, 34, 0);
         start.setBackground(Ui.kafelAkcent(m));
-        start.setOnClickListener(v -> startTestu(0));
+        start.setOnClickListener(v -> zrobRaport());
         r.addView(start, Ui.lp(Ui.WRAP, 68));
-        if (nawiWlasna()) {
-            TextView nt = Ui.tekst(this, "Sprawdź nawigację", 19, m.txt, Ui.J400);
-            nt.setGravity(Gravity.CENTER); nt.setPadding(26, 0, 26, 0);
-            nt.setBackground(Ui.kafel(m));
-            nt.setOnClickListener(v -> startTestu(TestWAucie.K_NAWI));
-            r.addView(nt, Ui.lp(Ui.WRAP, 68));
-        }
         if (serwer.raport.length() > 0) {
             TextView qr = Ui.tekst(this, "Pokaż kod do pobrania raportu", 19, m.txt, Ui.J400);
             qr.setGravity(Gravity.CENTER); qr.setPadding(26, 0, 26, 0);
@@ -1659,12 +1636,6 @@ public class Glowna extends Activity {
         }
         p.addView(r, Ui.lp(Ui.MATCH, 68));
         p.addView(new View(this), Ui.lp(Ui.MATCH, 8));
-        wiersz(p, "Sprawdź możliwości radia", Motyw.prefs(this).getLong("moz_zrobione", 0) > 0 ? "sprawdzone – możesz powtórzyć (np. po zmianie w radiu)"
-                : "czy X5 może sam startować po odpaleniu auta, wsteczny, światła · ok. 10 min", Motyw.prefs(this).getLong("moz_zrobione", 0) > 0 ? OK : INFO,
-                "Sprawdź", () -> startTestu(TestWAucie.M_START));
-        boolean bad = Motyw.prefs(this).getLong(Badanie.P_ZROBIONE, 0) > 0;
-        wiersz(p, "Co zrobimy sami – sprawdź radio", bad ? "sprawdzone – możesz powtórzyć" : "FM, muzyka, AUX, korektor, ekran, mikrofon, telefon, auto · ok. 25 min, tylko odczyt",
-                bad ? OK : INFO, "Sprawdź", () -> startTestu(TestWAucie.B_START));
         int spr = 0; for (int i = 0; i < 5; i++) if (Sprawdzian.kiedy(this, i) > 0) spr++;
         wiersz(p, "Sprawdź w aucie", spr == 0 ? "antena, dźwięk, pasek głośności, rozmowa, mikrofon · 5 krótkich części, każda osobno" : "zrobione części: " + spr + " z 5 – możesz dokończyć albo powtórzyć",
                 spr == 5 ? OK : INFO, "Otwórz", this::otworzSprawdzian);
@@ -1686,8 +1657,7 @@ public class Glowna extends Activity {
         LinearLayout dol = Ui.poziom(this, 18);
         dol.setGravity(Gravity.TOP);
         logScroll = new ScrollView(this);
-        tvLog = Ui.tekst(this, diagLog.length() == 0 ? "Test prowadzi Cię krok po kroku: na każdym ekranie jedna rzecz do zrobienia. "
-                + "Na końcu pokaże kod QR – zeskanujesz go iPhone'em i pobierzesz raport dla Claude." : diagLog.toString(), 16, m.sub, Ui.J400);
+        tvLog = Ui.tekst(this, diagLog.length() == 0 ? "Stuknij „Zrób raport”. Gdy będzie gotowy, pokaże się kod QR – zeskanujesz go iPhone'em i pobierzesz plik." : diagLog.toString(), 16, m.sub, Ui.J400);
         tvLog.setSingleLine(false); tvLog.setEllipsize(null);
         tvLog.setLineSpacing(4, 1);
         logScroll.addView(tvLog);
@@ -1702,33 +1672,18 @@ public class Glowna extends Activity {
 
     void otworzSprawdzian() { Sprawdzian.raport = false; pokaz("sprawdzian"); }
 
-    void startTestu(int krok) {
-        test = new TestWAucie(this, krok);
-        pokaz("test");
-    }
+    void koniecKierownicy() { kierownica = null; sekcja = "samochod"; pokaz("ustawienia"); }
 
-    void koniecTestu(String sek) {
-        test = null;
-        sekcja = sek;
-        pokaz("ustawienia");
-    }
-
-    void pokazNakladke() {
-        if (!Settings.canDrawOverlays(this)) { dopiszDiag("NAKŁADKA: brak zgody"); return; }
-        try {
-            android.view.WindowManager wm = (android.view.WindowManager) getApplicationContext().getSystemService(WINDOW_SERVICE);
-            TextView v = Ui.tekst(getApplicationContext(), "  X5 · test nakładki  ", 22, 0xFF111111, Ui.J600);
-            v.setBackground(Ui.pelne(0xFFFF9A2E, 16, 0, 0));
-            v.setPadding(16, 10, 16, 10);
-            android.view.WindowManager.LayoutParams lp = new android.view.WindowManager.LayoutParams(Ui.WRAP, Ui.WRAP,
-                    android.view.WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
-                    android.view.WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE | android.view.WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE,
-                    android.graphics.PixelFormat.TRANSLUCENT);
-            lp.gravity = Gravity.TOP | Gravity.START; lp.x = 24; lp.y = 24;
-            wm.addView(v, lp);
-            dopiszDiag("NAKŁADKA: pokazana nad " + Klawisze.naEkranie + " (pomarańczowy napis w lewym górnym rogu – widziałeś?)");
-            h.postDelayed(() -> { try { wm.removeView(v); } catch (Throwable ignored) { } }, 5000);
-        } catch (Throwable e) { dopiszDiag("NAKŁADKA: BŁĄD " + e); }
+    private boolean raportTrwa = false;
+    private void zrobRaport() {
+        if (raportTrwa) return;
+        raportTrwa = true;
+        zbuduj();
+        testyAutomatyczne(() -> {
+            raportTrwa = false;
+            zlozRaport("");
+            if (biezacy.equals("ustawienia") && sekcja.equals("diagnostyka")) { zbuduj(); pokazQrRaportu(); }
+        });
     }
 
     // ================================================================== odświeżanie zawartości
@@ -2271,7 +2226,7 @@ public class Glowna extends Activity {
             return ostWynik;
         }
         boolean wynik;
-        if (test != null && test.chceKlawisze()) wynik = test.klawisz(e, zUslugi);
+        if (kierownica != null && kierownica.chceKlawisze()) wynik = kierownica.klawisz(e, zUslugi);
         else if (rozmowa()) wynik = false;     // dzwoni albo trwa rozmowa – przyciski (np. ▲ = odbierz) zostają dla radia
         else {
             SharedPreferences p = Motyw.prefs(this);
@@ -2336,14 +2291,13 @@ public class Glowna extends Activity {
     void wrocZNawigacji() {
         String dokad = poNawigacji;
         poNawigacji = "start";
-        if (dokad.equals("test") && test != null) { test.zNawigacji(); pokaz("test"); return; }
         pokaz("start");
     }
 
     void otworzNawigacje() {
         if (nawiWlasna()) {
             if (biezacy.equals("nawigacja")) return;
-            poNawigacji = biezacy.equals("test") && test != null ? "test" : "start";
+            poNawigacji = "start";
             pokaz("nawigacja");
             return;
         }
@@ -2590,7 +2544,7 @@ public class Glowna extends Activity {
                         return true;
                     case android.view.MotionEvent.ACTION_UP:
                         if (ciagnie[0]) Motyw.prefs(this).edit().putInt("powrot_x", lp.x).putInt("powrot_y", lp.y).apply();
-                        else { if (!biezacy.equals("test") && !biezacy.equals("sprawdzian")) pokaz("start"); wrocNaWierzch(); }
+                        else { if (!biezacy.equals("sprawdzian")) pokaz("start"); wrocNaWierzch(); }
                         return true;
                 }
                 return false;
@@ -2674,7 +2628,7 @@ public class Glowna extends Activity {
                 + ", ostatnie powiadomienie: " + (Sluchacz.nawigacjaSurowe.isEmpty() ? "brak" : Sluchacz.nawigacjaSurowe) + "\n";
         String zgody = naw + "Zgody: dostępność=" + Klawisze.dziala + ", powiadomienia=" + Sluchacz.polaczony + ", nakładka=" + Settings.canDrawOverlays(this)
                 + ", serwer=" + (Serwer.blad == null ? "ok" : Serwer.blad) + ", wersja " + BuildConfig.VERSION_NAME + "\n";
-        serwer.raport = "X5 SYSTEM " + BuildConfig.VERSION_NAME + " – RAPORT Z TESTU W AUCIE\n" + zgody + "\n=== ODPOWIEDZI ===\n" + odpowiedzi
+        serwer.raport = "X5 SYSTEM " + BuildConfig.VERSION_NAME + " – RAPORT\n" + zgody + "\n=== ODPOWIEDZI ===\n" + odpowiedzi
                 + "\n" + raportDiag + muz + poz + nawi.opis() + "\n=== DZIENNIK TESTU ===\n" + diagLog + "\n" + stanUslug();
         if (SerwerX5.polaczony(this)) wyslijRaport();
     }
@@ -2698,7 +2652,7 @@ public class Glowna extends Activity {
         SerwerX5.raport(this, r, (ok, kod) -> {
             raportKod = ok ? kod : null;
             dopiszDiag(ok ? "RAPORT na serwerze: " + kod + " – napisz Claude „raport X5 " + kod + "”" : "RAPORT: nie wysłany – " + kod);
-            if (biezacy.equals("test")) zbuduj();
+            if (biezacy.equals("sprawdzian")) zbuduj();
         });
     }
 

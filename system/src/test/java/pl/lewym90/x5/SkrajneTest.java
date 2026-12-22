@@ -213,21 +213,6 @@ public class SkrajneTest {
             wywolaj(a, "pokaz", "start");
             zrob(a, "skr-" + s + "-" + tr + "-pusto", false);
         }
-        // Test w aucie w każdym wyglądzie (ciemny i jasny): start, źródła muzyki, wygląd
-        for (String tr : tryby) for (String s : style) {
-            a.getSharedPreferences("x5", 0).edit().putString("tryb", tr).putString("styl_startu", s).commit();
-            wywolaj(a, "startTestu", 0);
-            ShadowLooper.idleMainLooper();
-            Object t = a.getClass().getDeclaredField("test").get(a);
-            for (int k : new int[] { 0, 4, 7 }) {
-                ustaw(t, "krok", k); ustaw(t, "etap", 0);
-                wywolaj(a, "zbuduj"); ShadowLooper.idleMainLooper();
-                EkranyTest.zapisz(a, "skr-" + s + "-" + tr + "-test" + k);
-                sprawdz(a, "skr-" + s + "-" + tr + "-test" + k, false);
-            }
-            wywolaj(a, "koniecTestu", "diagnostyka");
-            ShadowLooper.idleMainLooper();
-        }
         try (FileWriter f = new FileWriter("build/ekrany/skrajne.txt")) { for (String x : RAPORT) f.write(x); }
         a.getSharedPreferences("x5", 0).edit().putString("styl_startu", "klasyczny").putString("tryb", "auto").commit();
         c.pause().stop().destroy();

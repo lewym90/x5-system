@@ -29,7 +29,7 @@ public class MozliwosciTest {
         assertFalse(Mozliwosci.trwa(c));
         Mozliwosci.zacznij(c);
         assertTrue(Mozliwosci.trwa(c));
-        assertEquals(TestWAucie.M_AUTO, Mozliwosci.krok(c));
+        assertEquals(11, Mozliwosci.krok(c));
         assertTrue(Jazda.potrzebna(c));
 
         // przed „Gaszę auto” sygnały niczego nie budzą

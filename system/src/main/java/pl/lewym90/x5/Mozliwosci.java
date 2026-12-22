@@ -120,7 +120,7 @@ final class Mozliwosci {
         SharedPreferences.Editor e = Motyw.prefs(c).edit();
         for (String k : WSZYSTKIE) e.remove(k);
         for (String k : PO_ZGASZENIU) e.remove(k);
-        e.putInt(P_KROK, TestWAucie.M_AUTO).putLong(P_OD, System.currentTimeMillis()).commit();
+        e.putInt(P_KROK, 11).putLong(P_OD, System.currentTimeMillis()).commit();
         zapisz(c, "=== SPRAWDZAM MOŻLIWOŚCI RADIA – X5 System " + BuildConfig.VERSION_NAME + " ===");
         zapisz(c, opisCzasu());
         Jazda.start(c);
@@ -625,29 +625,6 @@ final class Mozliwosci {
     }
 
     // ------------------------------------------------------------------ nagrywanie (w usłudze Jazda)
-    /** Lista akcji z aplikacji producenta do nasłuchu – zapisana w pliku, bo po restarcie radia lista w pamięci jest pusta. */
-    static void zapiszAkcje(Context c) {
-        try (FileWriter w = new FileWriter(new File(c.getFilesDir(), "mozliwosci-akcje.txt"))) {
-            synchronized (Raport.AKCJE_PRODUCENTA) { for (String a : Raport.AKCJE_PRODUCENTA) w.write(a + "\n"); }
-        } catch (Throwable ignored) { }
-        Rejestrator r = rej;
-        if (r != null) H.post(() -> r.testowy(true));
-    }
-
-    /** Przegląda aplikacje producenta (bez otwierania) i zbiera akcje, które wysyłają i odbierają. Kilkanaście sekund. */
-    static void zbierzAkcje(Context c) {
-        PackageManager pm = c.getPackageManager();
-        try {
-            for (PackageInfo pi : pm.getInstalledPackages(0)) {
-                String n = pi.packageName;
-                if (n.startsWith("com.google.") || n.startsWith("com.android.vending") || n.startsWith("com.android.providers.") || n.equals("android")
-                        || n.startsWith("com.android.overlay") || n.startsWith("android.") || n.equals(c.getPackageName())) continue;
-                synchronized (Raport.AKCJE_PRODUCENTA) { Raport.manifest(c, n); }
-            }
-        } catch (Throwable ignored) { }
-        zapiszAkcje(c);
-    }
-
     private static Set<String> akcjeZPliku(Context c) {
         Set<String> w = new LinkedHashSet<>();
         try (BufferedReader r = new BufferedReader(new FileReader(new File(c.getFilesDir(), "mozliwosci-akcje.txt")))) {

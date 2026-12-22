@@ -740,29 +740,6 @@ final class Badanie {
     }
 
     // ================================================================== migawki przed / po
-    /** Stan grupy: odpowiedzi usług producenta, odtwarzacze, ustawienia, głośności. */
-    static Map<String, String> migawka(Context c, String grupa) {
-        Map<String, String> w = new TreeMap<>();
-        for (Usluga u : USLUGI) {
-            if (grupa != null && !grupa.equals(u.grupa)) continue;
-            IBinder b = binder(c, u, 1500);
-            if (b == null) continue;
-            String d = deskryptor(b);
-            Dex.Aidl a = d == null ? null : AIDL.get(d);
-            if (a == null) { w.put(u.krotko(), "działa, " + d); continue; }
-            for (Map.Entry<String, String> e : pytaj(b, d, a, null).entrySet()) w.put(u.krotko() + "." + e.getKey(), e.getValue());
-        }
-        w.putAll(sesje(c));
-        for (Map.Entry<String, String> e : ustawienia(c).entrySet()) w.put("ust/" + e.getKey(), e.getValue());
-        try {
-            AudioManager am = (AudioManager) c.getSystemService(Context.AUDIO_SERVICE);
-            w.put("dźwięk/muzyka", String.valueOf(am.getStreamVolume(AudioManager.STREAM_MUSIC)));
-            w.put("dźwięk/tryb", String.valueOf(am.getMode()));
-            w.put("dźwięk/gra", String.valueOf(am.isMusicActive()));
-        } catch (Throwable ignored) { }
-        return w;
-    }
-
     static List<String> roznice(Map<String, String> a, Map<String, String> b) {
         List<String> w = new ArrayList<>();
         Set<String> k = new TreeSet<>(a.keySet());
@@ -878,101 +855,9 @@ final class Badanie {
 
     /** Rozpoznawanie mowy po polsku (na głównym wątku). */
     static volatile boolean mowaBezInternetu = true;
-    static void sluchajMowy(Context c, Wynik w) {
-        try {
-            if (rozp != null) rozp.destroy();
-            rozp = SpeechRecognizer.createSpeechRecognizer(c);
-            final long t0 = System.currentTimeMillis();
-            rozp.setRecognitionListener(new RecognitionListener() {
-                @Override public void onReadyForSpeech(Bundle b) { log("  MOWA: gotowe do słuchania"); }
-                @Override public void onBeginningOfSpeech() { }
-                @Override public void onRmsChanged(float v) { poziom = (int) Math.max(0, v * 1500); }
-                @Override public void onBufferReceived(byte[] b) { }
-                @Override public void onEndOfSpeech() { poziom = 0; }
-                @Override public void onError(int e) { poziom = 0; String s = "BŁĄD " + e + bladMowy(e); log("  MOWA: " + s); w.tekst(s); }
-                @Override public void onResults(Bundle b) {
-                    List<String> l = b.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION);
-                    String s = l == null || l.isEmpty() ? "(nic)" : l.get(0);
-                    log("  MOWA: „" + s + "” po " + Mozliwosci.sek(System.currentTimeMillis() - t0) + (l != null && l.size() > 1 ? ", inne: " + l.subList(1, Math.min(4, l.size())) : ""));
-                    w.tekst(s);
-                }
-                @Override public void onPartialResults(Bundle b) { }
-                @Override public void onEvent(int t, Bundle b) { }
-            });
-            Intent i = new Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
-                    .putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
-                    .putExtra(RecognizerIntent.EXTRA_LANGUAGE, "pl-PL")
-                    .putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 4)
-                    .putExtra("android.speech.extra.PREFER_OFFLINE", mowaBezInternetu);
-            rozp.startListening(i);
-        } catch (Throwable t) { log("  MOWA: " + t); w.tekst("NIE – " + t.getClass().getSimpleName()); }
-    }
-
-    private static String bladMowy(int e) {
-        switch (e) {
-            case SpeechRecognizer.ERROR_NETWORK: case SpeechRecognizer.ERROR_NETWORK_TIMEOUT: return " (internet)";
-            case SpeechRecognizer.ERROR_AUDIO: return " (mikrofon)";
-            case SpeechRecognizer.ERROR_NO_MATCH: return " (nic nie rozpoznano)";
-            case SpeechRecognizer.ERROR_SPEECH_TIMEOUT: return " (cisza)";
-            case SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS: return " (zgoda)";
-            case SpeechRecognizer.ERROR_RECOGNIZER_BUSY: return " (zajęte – może PODOFO)";
-            case SpeechRecognizer.ERROR_CLIENT: return " (klient)";
-            case SpeechRecognizer.ERROR_SERVER: return " (serwer)";
-            default: return "";
-        }
-    }
-
     static void koniecMowy() { if (rozp != null) try { rozp.destroy(); } catch (Throwable ignored) { } rozp = null; }
 
     // ================================================================== przeglądanie biblioteki (DAB+, iPhone)
-    /** Przegląda usługę z listą (MediaBrowser) do 2 poziomów; czeka do ms. Wołać w osobnym wątku. */
-    static String przegladaj(Context c, ComponentName cn, long ms) {
-        final StringBuilder s = new StringBuilder();
-        final CountDownLatch koniec = new CountDownLatch(1);
-        final MediaBrowser[] mb = { null };
-        final int[] czeka = { 0 };
-        H.post(() -> {
-            try {
-                mb[0] = new MediaBrowser(c, cn, new MediaBrowser.ConnectionCallback() {
-                    @Override public void onConnected() {
-                        String root = mb[0].getRoot();
-                        s.append("połączono, korzeń „").append(root).append("”\n");
-                        lista(root, 0);
-                    }
-                    void lista(String id, int poziom) {
-                        czeka[0]++;
-                        mb[0].subscribe(id, new MediaBrowser.SubscriptionCallback() {
-                            @Override public void onChildrenLoaded(String p, List<MediaBrowser.MediaItem> l) {
-                                StringBuilder w = new StringBuilder();
-                                for (int i = 0; i < poziom; i++) w.append("  ");
-                                s.append(w).append("„").append(p).append("”: ").append(l.size()).append(" pozycji");
-                                int n = 0;
-                                for (MediaBrowser.MediaItem it : l) {
-                                    if (n++ < 8) s.append(n == 1 ? " – " : "; ").append(bezpieczny(String.valueOf(it.getDescription().getTitle())))
-                                            .append(it.isBrowsable() ? " [folder]" : "").append(it.isPlayable() ? " [graj]" : "")
-                                            .append(it.getDescription().getIconBitmap() != null || it.getDescription().getIconUri() != null ? " [obrazek]" : "");
-                                }
-                                s.append('\n');
-                                if (poziom < 1) { int k = 0; for (MediaBrowser.MediaItem it : l) if (it.isBrowsable() && k++ < 3) lista(it.getMediaId(), poziom + 1); }
-                                if (--czeka[0] == 0) koniec.countDown();
-                            }
-                            @Override public void onError(String p) { s.append("„").append(p).append("”: BŁĄD listy\n"); if (--czeka[0] == 0) koniec.countDown(); }
-                        });
-                    }
-                    @Override public void onConnectionFailed() { s.append("nie połączono\n"); koniec.countDown(); }
-                    @Override public void onConnectionSuspended() { s.append("rozłączono\n"); }
-                }, null);
-                mb[0].connect();
-            } catch (Throwable t) { s.append("BŁĄD ").append(t).append('\n'); koniec.countDown(); }
-        });
-        try { koniec.await(ms, TimeUnit.MILLISECONDS); } catch (InterruptedException ignored) { }
-        if (koniec.getCount() > 0) s.append("(nie wszystko przyszło w ").append(ms / 1000).append(" s)\n");
-        H.post(() -> { try { if (mb[0] != null) mb[0].disconnect(); } catch (Throwable ignored) { } });
-        String w = s.toString().trim();
-        log("  LISTA " + cn.getPackageName() + ":\n    " + w.replace("\n", "\n    "));
-        return w;
-    }
-
     // ================================================================== telefon: odbieranie i rozłączanie przez X5
     static String odbierz(Context c) {
         try {
@@ -981,26 +866,6 @@ final class Badanie {
             log("  TELEFON: X5 odbiera (acceptRingingCall)");
             return "ok";
         } catch (Throwable t) { log("  TELEFON odbierz: " + t); return "NIE – " + t.getClass().getSimpleName(); }
-    }
-
-    static String rozlaczRozmowe(Context c) {
-        try {
-            TelecomManager tm = (TelecomManager) c.getSystemService(Context.TELECOM_SERVICE);
-            boolean ok = Build.VERSION.SDK_INT >= 28 && tm.endCall();
-            log("  TELEFON: X5 rozłącza (endCall) → " + ok);
-            return ok ? "ok" : "nie rozłączyło";
-        } catch (Throwable t) { log("  TELEFON rozłącz: " + t); return "NIE – " + t.getClass().getSimpleName(); }
-    }
-
-    /** 0 – nic, 2 – dzwoni (dzwonek albo połączenie bez trybu rozmowy), 1 – rozmowa trwa (tryb dźwięku „w rozmowie”). */
-    static int stanTelefonu(Context c) {
-        try {
-            int tryb = ((AudioManager) c.getSystemService(Context.AUDIO_SERVICE)).getMode();
-            if (tryb == AudioManager.MODE_IN_CALL || tryb == AudioManager.MODE_IN_COMMUNICATION) return 1;
-            if (tryb == AudioManager.MODE_RINGTONE) return 2;
-            TelecomManager tm = (TelecomManager) c.getSystemService(Context.TELECOM_SERVICE);
-            return tm.isInCall() ? 2 : 0;
-        } catch (Throwable t) { return -1; }
     }
 
     static void koniec(Context c) {
