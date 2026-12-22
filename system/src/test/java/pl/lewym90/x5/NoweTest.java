@@ -544,6 +544,46 @@ public class NoweTest {
 
     /** 1.14: panel „Otwarte aplikacje”, „Sterowanie radiem” krok po kroku, nowe wpisy w Ustawieniach – we wszystkich wyglądach (zrzuty n114-*). */
     @SuppressWarnings("unchecked")
+    /** Próba przed i po (z dwoma pytaniami) – czy wszystko się mieści. */
+    private void nowaProba(Glowna a, Object t, Sterowanie.Proba p, int j, String nazwa) throws Exception {
+        ustaw(t, "etap", j + 1);
+        ekran(a, nazwa);
+        p.stan = 1; p.postep = "Jeszcze niepołączone. Czekam na SMS-a: 118 s"; ekran(a, nazwa + "-robi");
+        p.stan = 4; p.wynik = "poziom 5 → 0 → 8, włączony: true, fabryczny 5; radio odpowiada średnio w 12 ms, najdłużej 41 ms, dźwięk miał: com.android.bluetooth → pl.lewym90.x5system → com.android.bluetooth";
+        p.powrot = "z powrotem → 5";
+        ekran(a, nazwa + "-wynik");
+        p.stan = 0; p.wynik = null; p.powrot = null; p.postep = null;
+    }
+
+    private void asystent(Glowna a, Object t, String pf) throws Exception {
+        java.util.List<String> w = (java.util.List<String>) pole(t, "aWyniki");
+        java.util.Map<String, String> s = (java.util.Map<String, String>) pole(t, "aPodsum");
+        s.clear(); w.clear(); ustaw(t, "aNr", 0); ustaw(t, "aSlucha", false); ustaw(t, "aSlysz", "");
+        Mowa.katalog(a).mkdirs();
+        File gotowe = new File(Mowa.katalog(a), "gotowe"); gotowe.delete();
+        Mowa.pobiera = true; Mowa.procent = 42;
+        ustaw(t, "etap", 10); ekran(a, pf + "08-as-pobiera");
+        Mowa.pobiera = false; Mowa.blad = "brak internetu"; ekran(a, pf + "08-as-blad");
+        Mowa.blad = null; gotowe.createNewFile(); ekran(a, pf + "08-as-start");
+        ustaw(t, "aPytane", new java.util.ArrayList<>(java.util.Arrays.asList("Anna Nowak", "Marcin Brzęczyszczykiewicz", "Mama")));
+        ustaw(t, "aKontakty", new java.util.ArrayList<>(java.util.Arrays.asList("Anna Nowak", "Marcin Brzęczyszczykiewicz", "Mama", "Tata")));
+        for (int e = 11; e <= 16; e++) {
+            ustaw(t, "etap", e); ustaw(t, "aNr", 0); ustaw(t, "aSlucha", false); w.clear();
+            ekran(a, pf + "08-as-" + e);
+            ustaw(t, "aDo", System.currentTimeMillis() + 60_000); ustaw(t, "aSlucha", true); ustaw(t, "aNr", e == 14 ? 1 : 0);
+            ekran(a, pf + "08-as-" + e + "-slucha");
+            ustaw(t, "aSlucha", false);
+            s.put(((String[]) pole(t, "A_NAZWY"))[e - 10], e == 13 ? "11 z 12" : e == 14 ? "2 z 3" : e == 15 ? "1" : "4 z 5");
+            if (e == 13) for (String p : ProbyNowe.POLECENIA) w.add("✓ " + p);
+            if (e == 13) w.set(4, "✕ więcej basu (usłyszał: [włącz radio eska])");
+            if (e == 14) { w.add("✓ Anna Nowak"); w.add("✕ Marcin Brzęczyszczykiewicz"); w.add("✓ Mama"); }
+            ustaw(t, "aNr", -1); ustaw(t, "aLicz", 2);
+            ekran(a, pf + "08-as-" + e + "-wynik");
+        }
+        ustaw(t, "etap", 17); ustaw(t, "aNr", 0); ekran(a, pf + "08-as-koniec");
+        s.clear(); w.clear(); ustaw(t, "aSlucha", false);
+    }
+
     @Test public void sterowanie114() throws Exception {
         SkrajneTest.RAPORT.clear();
         ActivityController<Glowna> c = Robolectric.buildActivity(Glowna.class).create();
@@ -607,6 +647,10 @@ public class NoweTest {
             ShadowLooper.idleMainLooper(100, TimeUnit.MILLISECONDS);
             SkrajneTest.zrob(a, pf + "00-start", false);
             Object t = a.getClass().getDeclaredField("test").get(a);
+            ustaw(t, "etap", 1);
+            ((java.util.Set<Integer>) pole(t, "czesci")).remove(TestWAucie.S_FM);
+            ekran(a, pf + "00-czesci");
+            ((java.util.Set<Integer>) pole(t, "czesci")).add(TestWAucie.S_FM);
             ustaw(t, "sAutoStart", true); ustaw(t, "sAutoOd", System.currentTimeMillis() - 63_000);
             ustaw(t, "krok", TestWAucie.S_AUTO); ustaw(t, "etap", 0); ustaw(t, "sAutoGotowe", false);
             ekran(a, pf + "01-czyta");
@@ -653,6 +697,10 @@ public class NoweTest {
             Sterowanie.Proba b = l.get(2);
             ustaw(t, "etap", 3);
             ekran(a, pf + "03-eq-3-balans");
+            for (int i = 0; i < l.size(); i++) if (l.get(i).tytul.equals("Subwoofer – poziom")) {   // od 1.14.2
+                for (int j = i; j < l.size(); j++) nowaProba(a, t, l.get(j), j, pf + "03-nowe-" + (j - i));
+                break;
+            }
             wywolaj(t, "dalej", TestWAucie.S_EKRAN);
             ekran(a, pf + "04-ekran-zgoda");
             ustaw(t, "etap", 3);
@@ -660,6 +708,7 @@ public class NoweTest {
             l.get(2).stan = 4; l.get(2).wynik = "Jasność: 7  (1…10)\nKontrast: 50  (0…100)\nNasycenie: 50  (0…100)\nOdcień: 50  (0…100)\nTemperatura barw: 6500  (2700…9300)\nPodświetlenie: 180  (0…255)\nTemperatura procesora: 54";
             ekran(a, pf + "04-ekran-odczyt");
             l.get(2).stan = 0; l.get(2).wynik = null;
+            for (int j = 3; j < l.size(); j++) nowaProba(a, t, l.get(j), j, pf + "04-nowe-" + (j - 3));
             wywolaj(t, "dalej", TestWAucie.S_APL);
             ekran(a, pf + "05-aplikacje");
             l = (java.util.List<Sterowanie.Proba>) pole(t, "sProby");
@@ -674,10 +723,25 @@ public class NoweTest {
             ustaw(t, "etap", 1); ustaw(t, "telDo", System.currentTimeMillis() + 150_000);
             ekran(a, pf + "06-tel-czekam");
             wywolaj(t, "telStop");
+            org.robolectric.shadows.ShadowSettings.setCanDrawOverlays(true);
+            for (boolean rozm : new boolean[] { false, true }) {   // próbny ekran połączenia (nakładka na całe radio)
+                java.lang.reflect.Method mp = t.getClass().getDeclaredMethod("telPokaz", boolean.class); mp.setAccessible(true); mp.invoke(t, rozm);
+                android.view.View o = (android.view.View) pole(t, "telOkno");
+                assertTrue("nakładka jest", o != null);
+                o.measure(android.view.View.MeasureSpec.makeMeasureSpec(1280, android.view.View.MeasureSpec.EXACTLY), android.view.View.MeasureSpec.makeMeasureSpec(720, android.view.View.MeasureSpec.EXACTLY));
+                o.layout(0, 0, 1280, 720);
+                android.graphics.Bitmap bm = android.graphics.Bitmap.createBitmap(1280, 720, android.graphics.Bitmap.Config.ARGB_8888);
+                o.draw(new android.graphics.Canvas(bm));
+                new File("build/ekrany").mkdirs();
+                try (java.io.FileOutputStream fo = new java.io.FileOutputStream("build/ekrany/" + pf + "06-tel-pelny-" + rozm + ".png")) { bm.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, fo); }
+            }
+            wywolaj(t, "telStop");
             ustaw(t, "etap", 2); ustaw(t, "telDzwoni", true); ustaw(t, "telRozmowa", true);
             ekran(a, pf + "06-tel-wynik");
             ustaw(t, "etap", 3);
             ekran(a, pf + "06-tel-wynik2");
+            ustaw(t, "etap", 4);
+            ekran(a, pf + "06-tel-wynik3");
             wywolaj(t, "dalej", TestWAucie.S_IPHONE);
             ekran(a, pf + "07-iphone");
             ustaw(t, "etap", 1); ustaw(t, "sIphoneOd", System.currentTimeMillis());
@@ -701,7 +765,7 @@ public class NoweTest {
             ustaw(t, "etap", 4);
             ekran(a, pf + "08-mikro-mow");
             ustaw(t, "etap", 6); ekran(a, pf + "08-mikro-inny");
-            ustaw(t, "etap", 7); ekran(a, pf + "08-mikro-siri");
+            asystent(a, t, pf);
             ustaw(t, "etap", 5); ustaw(t, "sMowa", "jedziemy do domu");
             ekran(a, pf + "08-mikro-wynik");
             ustaw(t, "krok", TestWAucie.S_KONIEC); ustaw(t, "etap", 0);

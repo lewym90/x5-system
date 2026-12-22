@@ -60,7 +60,7 @@ public class SterowanieTest {
 
     /** Udawany korektor: bas, zakres, pasma, balans, loudness, głośność. */
     static final class Audio extends Binder {
-        int bas = 3, vol = 12; boolean loud = false; int[] eq = { 0, 1, 2, 3, 4, 5, 6, 7, 8 }; int[] bal = { 10, 10 };
+        int bas = 3, vol = 12, sub = 5, lpf = 80, sop = 1, navi = 5; boolean loud = false; int[] eq = { 0, 1, 2, 3, 4, 5, 6, 7, 8 }; int[] bal = { 10, 10 };
         @Override protected boolean onTransact(int code, Parcel d, Parcel r, int flags) {
             d.enforceInterface(Sterowanie.AUDIO);
             r.writeNoException();
@@ -79,6 +79,15 @@ public class SterowanieTest {
                 case 81: loud = d.readInt() != 0; break;
                 case 82: r.writeInt(loud ? 1 : 0); break;
                 case 84: r.writeInt(5); break;
+                case 21: navi = d.readInt(); break;
+                case 22: r.writeInt(navi); break;
+                case 74: r.writeInt(1); r.writeInt(-10); r.writeInt(10); break;
+                case 75: sop = d.readInt(); break;
+                case 76: r.writeInt(sop); break;
+                case 93: r.writeInt(sub); break;
+                case 94: sub = Math.min(7, d.readInt()); r.writeInt(1); break;
+                case 109: lpf = d.readInt(); r.writeInt(1); break;
+                case 110: r.writeInt(lpf); break;
                 default: r.writeInt(0);
             }
             return true;
@@ -377,5 +386,195 @@ public class SterowanieTest {
         assertTrue(OtwarteAplikacje.lista(c).isEmpty());
         assertEquals("Radio FM", OtwarteAplikacje.nazwa(c, Odtwarzacz.P_FM));
         assertTrue(OtwarteAplikacje.gb(3L * 1073741824 / 2).equals("1,5 GB"));
+    }
+
+    private static Sterowanie.Proba proba(List<Sterowanie.Proba> l, String tytul) { for (Sterowanie.Proba p : l) if (p.tytul.equals(tytul)) return p; throw new AssertionError("brak próby " + tytul); }
+
+    /** 1.14.2: nowe próby dźwięku zmieniają i wracają; powrót zapisany na wypadek awarii. */
+    @Test public void noweProbyDzwieku() throws Exception {
+        Audio a = new Audio();
+        Sterowanie.BINDERY.put(Sterowanie.U_AUDIO, a);
+        List<Sterowanie.Proba> l = Sterowanie.probyDzwiek(c);
+        String[] n = { "Subwoofer – poziom", "Subwoofer – granica basu", "Gdzie jest podpięty subwoofer", "Które brzmienie lepsze?", "Suwak na żywo" };
+        for (String x : n) {
+            Sterowanie.zapomnij(c);
+            Sterowanie.Proba p = proba(l, x);
+            String w = p.zrob.zrob();
+            assertFalse(x + ": " + w, w.contains("NIE UDAŁO"));
+            assertTrue(x, p.zmiana);
+            assertTrue(x, Motyw.prefs(c).getString(Sterowanie.P_COFNIJ, "").contains("set"));
+            p.cofnij.zrob();
+            assertEquals(x, 5, a.sub); assertEquals(x, 80, a.lpf); assertEquals(x, 3, a.bas); assertArrayEquals(x, new int[] { 10, 10 }, a.bal);
+        }
+        // zgaszenie auta: radio nie zasnęło i kierowca kończy – soprany wracają
+        Sterowanie.Proba q = proba(l, "Czy ustawienia przetrwają zgaszenie auta");
+        q.stop = true;
+        assertTrue(q.zrob.zrob().contains("nie zasnęło"));
+        assertEquals(3, a.sop);
+        q.cofnij.zrob();
+        assertEquals(1, a.sop);
+    }
+
+    @Test public void tonCzysty() {
+        short[] p = ProbyNowe.probkiTonu(40, 1000, 44100);
+        int max = 0; for (short x : p) max = Math.max(max, Math.abs(x));
+        assertTrue("najwyżej 1/3 skali: " + max, max > 9000 && max <= 10813);
+        assertTrue(Math.abs(p[0]) < 5 && Math.abs(p[p.length - 1]) < 5);
+    }
+
+    /** Błąd z 1.14/1.14.1: komentarz połknął trzy polecenia i nasłuch radia był zablokowany. */
+    @Test public void nasluchRadiaDozwolony() {
+        for (String n : new String[] { "registerCallback", "unregisterCallback", "saveFreqToBand", "setState", "setSubwooferLevel", "setSubwooferLPFValue", "setNaviAudioRate" }) assertTrue(n, Sterowanie.dozwolona(n));
+        for (String n : new String[] { "setSubwooferEnabled", "setMaxOutputPower", "setSpeakersState", "selectOutputDevice", "initAudioSettings" }) assertFalse(n, Sterowanie.dozwolona(n));
+    }
+
+    @Test public void hasloIPolecenia() {
+        assertTrue(ProbyNowe.haslo("hej bmw")); assertTrue(ProbyNowe.haslo("no hej bmw następna stacja"));
+        assertFalse(ProbyNowe.haslo("hej")); assertFalse(ProbyNowe.haslo("nowe bmw")); assertFalse(ProbyNowe.haslo("hej mam nowe bmw"));
+        assertTrue(ProbyNowe.trafione("głośniej", "hej bmw głośniej")); assertFalse(ProbyNowe.trafione("graj", "nie grają"));
+        assertEquals("hej bmw", Mowa.tekst("{\"partial\" : \"[unk] hej  bmw [unk]\"}", "partial"));
+        List<String> g = Arrays.asList(ProbyNowe.gramatyka());
+        for (String p : ProbyNowe.POLECENIA) assertTrue(p, g.contains(p));
+    }
+
+    /** Prawdziwe wyniki Voska (syntetyczne głosy, cisza / jazda / muzyka) → właściwy kontakt. */
+    @Test public void kontaktyZeSluchu() {
+        String[][] d = {
+                {"zadzwoń do anny nowak", "Anna Nowak"},
+                {"zadzwoń do tomasza kowalskiego", "Tomasz Kowalski"},
+                {"zadzwoń do krzysztofa wiśniewskiego", "Krzysztof Wiśniewski"},
+                {"zadzwoń do mamy", "Mama"},
+                {"zadzwoń do pawła zielińskiego", "Paweł Zieliński"},
+                {"zadzwoń do magdy szymański", "Magda Szymańska"},
+                {"zadzwoń do marcina brzęczyszczykiewicz i", "Marcin Brzęczyszczykiewicz"},
+                {"zadzwoń do grześka", "Grzesiek"},
+                {"zadzwoń do ewy przybylskiej", "Ewa Przybylska"},
+                {"zadzwoń do piotra mazura", "Piotr Mazur"},
+                {"zadzwoń do hydraulika", "Hydraulik"},
+                {"zadzwoń do kasi", "Kasia"},
+                {"zadzwoń do adama krawczyka", "Adam Krawczyk"},
+                {"zadzwoń do michała włoskiego", "Michał Górski"},
+                {"zadzwoń do roberta lewandowskiego", "Robert Lewicki"},
+                {"zadzwoń do wanny woźniak", "Joanna Woźniak"},
+                {"zadzwoń do anny nowak", "Anna Nowak"},
+                {"zadzwoń do tomasza kowalskiego", "Tomasz Kowalski"},
+                {"zadzwoń do krzysztofa wiśniewskiego", "Krzysztof Wiśniewski"},
+                {"zadzwoń do mamy", "Mama"},
+                {"zadzwoń do pawła zielińskiego", "Paweł Zieliński"},
+                {"zadzwoń do magdy szymański", "Magda Szymańska"},
+                {"zadzwoń do marcina brzęczyszczykiewicz i", "Marcin Brzęczyszczykiewicz"},
+                {"zadzwoń do grześka", "Grzesiek"},
+                {"zadzwoń do ewy przybylskiej", "Ewa Przybylska"},
+                {"zadzwoń do piotra mazura", "Piotr Mazur"},
+                {"zadzwoń do hydraulika", "Hydraulik"},
+                {"zadzwoń do kasi", "Kasia"},
+                {"zadzwoń do adama krawczyka", "Adam Krawczyk"},
+                {"zadzwoń do michała górskiego", "Michał Górski"},
+                {"zadzwoń do roberta lewandowskiego", "Robert Lewicki"},
+                {"zadzwoń do anne woźniak", "Joanna Woźniak"},
+                {"zadzwoń do anny nowa", "Anna Nowak"},
+                {"zadzwoń do tomasza kowalskiego", "Tomasz Kowalski"},
+                {"zadzwoń do krzysztofa wiśniewskiego", "Krzysztof Wiśniewski"},
+                {"zadzwoń do mamy", "Mama"},
+                {"zadzwoń do pawła zielińskiego", "Paweł Zieliński"},
+                {"zadzwoń do magdy szymański", "Magda Szymańska"},
+                {"zadzwoń do marcina brzęczyszczykiewicz m", "Marcin Brzęczyszczykiewicz"},
+                {"zadzwoń do grześka", "Grzesiek"},
+                {"zadzwoń do ewy przybylskiej", "Ewa Przybylska"},
+                {"zadzwoń do piotra mazurach", "Piotr Mazur"},
+                {"zadzwoń do hydraulika", "Hydraulik"},
+                {"zadzwoń do kasi", "Kasia"},
+                {"zadzwoń do adama krawczyka", "Adam Krawczyk"},
+                {"zadzwoń do michała włoskiego", "Michał Górski"},
+                {"zadzwoń do roberta lewandowskiego", "Robert Lewicki"},
+                {"zadzwoń do wanny woźniak", "Joanna Woźniak"},
+                {"zadzwoń do anny nowak", "Anna Nowak"},
+                {"zadzwoń do tomasza kowalskiego", "Tomasz Kowalski"},
+                {"zadzwoń do krzysztofa wiśniewskiego", "Krzysztof Wiśniewski"},
+                {"zadzwoń do mamy", "Mama"},
+                {"zadzwoń do pawła zielińskiego", "Paweł Zieliński"},
+                {"zadzwoń do magdy szymański", "Magda Szymańska"},
+                {"zadzwoń do marcina brzęczyszczykiewicz i", "Marcin Brzęczyszczykiewicz"},
+                {"zadzwoń do grześka", "Grzesiek"},
+                {"zadzwoń do ewy przybylskiej", "Ewa Przybylska"},
+                {"zadzwoń do piotra mazurach", "Piotr Mazur"},
+                {"zadzwoń do hydraulika", "Hydraulik"},
+                {"zadzwoń do kasi", "Kasia"},
+                {"zadzwoń do adama krawczyka", "Adam Krawczyk"},
+                {"zadzwoń do michała górskiego", "Michał Górski"},
+                {"zadzwoń do roberta lewandowskiego", "Robert Lewicki"},
+                {"zadzwoń do anny woźniak", "Joanna Woźniak"},
+                {"zadzwoń do anny nowak", "Anna Nowak"},
+                {"zadzwoń do tomasza kowalskiego", "Tomasz Kowalski"},
+                {"zadzwoń do krzysztofa wiśniewskiego", "Krzysztof Wiśniewski"},
+                {"zadzwoń do mamy", "Mama"},
+                {"zadzwoń do pawła zielińskiego", "Paweł Zieliński"},
+                {"zadzwoń do magdy szymański", "Magda Szymańska"},
+                {"zadzwoń do marcina brzęczyszczykiewicz", "Marcin Brzęczyszczykiewicz"},
+                {"zadzwoń dobrześ co", "Grzesiek"},
+                {"zadzwoń do ewy przybylskiej", "Ewa Przybylska"},
+                {"zadzwoń do piotra mazurach", "Piotr Mazur"},
+                {"zadzwoń do hydraulika", "Hydraulik"},
+                {"zadzwoń do kasi", "Kasia"},
+                {"zadzwoń do adama krawczyk", "Adam Krawczyk"},
+                {"zadzwoń do michała górskiego", "Michał Górski"},
+                {"zadzwoń do roberta lewandowskiego", "Robert Lewicki"},
+                {"zadzwoń do wanny woźniak", "Joanna Woźniak"},
+                {"zadzwoń do anny nowak", "Anna Nowak"},
+                {"zadzwoń do tomasza kowalskiego", "Tomasz Kowalski"},
+                {"zadzwoń do krzysztofa wiśniewskiego", "Krzysztof Wiśniewski"},
+                {"zadzwoń do mamy", "Mama"},
+                {"zadzwoń do pawła zielińskiego", "Paweł Zieliński"},
+                {"zadzwoń do magdy szymański", "Magda Szymańska"},
+                {"zadzwoń do marcina brzęczyszczykiewicz i", "Marcin Brzęczyszczykiewicz"},
+                {"zadzwoń do grześka", "Grzesiek"},
+                {"zadzwoń do ewy przybylskiej", "Ewa Przybylska"},
+                {"zadzwoń do piotra mazura", "Piotr Mazur"},
+                {"zadzwoń do hydraulika", "Hydraulik"},
+                {"zadzwoń do kasi", "Kasia"},
+                {"zadzwoń do adama krawczyka", "Adam Krawczyk"},
+                {"zadzwoń do michała górskiego", "Michał Górski"},
+                {"zadzwoń do roberta lewicki jego", "Robert Lewicki"},
+                {"zadzwoń do joanny woźniak", "Joanna Woźniak"},
+                {"zadzwoń do anny nowak", "Anna Nowak"},
+                {"zadzwoń do tomasza kowalskiego", "Tomasz Kowalski"},
+                {"zadzwoń do krzysztofowi śmierć w jego", "Krzysztof Wiśniewski"},
+                {"zadzwoń do mamy", "Mama"},
+                {"zadzwoń do pawła zielińskiego", "Paweł Zieliński"},
+                {"zadzwoń do magdy szymański", "Magda Szymańska"},
+                {"zadzwoń do marcina brzęczyszczykiewicz", "Marcin Brzęczyszczykiewicz"},
+                {"za złe dobrześ co", "Grzesiek"},
+                {"zadzwoń do ewy przybylski", "Ewa Przybylska"},
+                {"zadzwoń do piotra mazur", "Piotr Mazur"},
+                {"zadzwoń do hydraulika", "Hydraulik"},
+                {"zadzwoń do kasi", "Kasia"},
+                {"zadzwoń do adama krawczyk", "Adam Krawczyk"},
+                {"ze względu michała górskiego", "Michał Górski"},
+                {"zadzwoń do roberta lewickiej", "Robert Lewicki"},
+                {"zadzwoń do wanny woźniak", "Joanna Woźniak"},
+                {"zadzwoń do anny nowa", "Anna Nowak"},
+                {"zadzwoń do tomasza kowalskiego", "Tomasz Kowalski"},
+                {"zadzwoń do krzysztofa wiśniewskiego", "Krzysztof Wiśniewski"},
+                {"zadzwoń do mamy", "Mama"},
+                {"zadzwoń do pawła dziewięć", "Paweł Zieliński"},
+                {"zadzwoń do magdy szymański", "Magda Szymańska"},
+                {"zadzwoń do marcina brzęczyszczykiewicz", "Marcin Brzęczyszczykiewicz"},
+                {"zadzwoń do brześcia", "Grzesiek"},
+                {"zadzwoń do ewy przybylskiej", "Ewa Przybylska"},
+                {"zadzwoń do piotra mazur", "Piotr Mazur"},
+                {"zadzwoń do hydraulika", "Hydraulik"},
+                {"zadzwoń do kasi", "Kasia"},
+                {"zadzwoń do adama krawczyka", "Adam Krawczyk"},
+                {"zadzwoń do michała górskiego", "Michał Górski"},
+                {"zadzwoń do roberta lewandowskiego", "Robert Lewicki"},
+                {"zadzwoń do anny woźniak", "Joanna Woźniak"},
+        };
+        List<String> k = new ArrayList<>(new java.util.TreeSet<>(Arrays.asList("Anna Nowak", "Anna Woźniak", "Tomasz Kowalski", "Krzysztof Wiśniewski", "Mama", "Paweł Zieliński", "Magda Szymańska", "Marcin Brzęczyszczykiewicz",
+                "Grzesiek", "Ewa Przybylska", "Piotr Mazur", "Hydraulik", "Kasia", "Adam Krawczyk", "Michał Górski", "Robert Lewicki", "Joanna Woźniak", "Tata", "Marta Nowak", "Kasia Mazur", "Tomek Praca", "Adam Kowalczyk", "Paweł Wójcik", "Robert")));
+        k.remove("Anna Woźniak");   // z nią „Anny Woźniak” byłoby naprawdę niejednoznaczne
+        int ok = 0; StringBuilder zle = new StringBuilder();
+        for (String[] x : d) { int i = Mowa.kontakt(x[0], k); if (i >= 0 && k.get(i).equals(x[1])) ok++; else zle.append(x[0]).append(" → ").append(i < 0 ? "nic" : k.get(i)).append('\n'); }
+        assertTrue(ok + " z " + d.length + "\n" + zle, ok >= d.length * 9 / 10);
+        assertEquals(-1, Mowa.kontakt("włącz radio", k));
     }
 }

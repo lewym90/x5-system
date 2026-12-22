@@ -49,7 +49,7 @@ final class TestWAucie {
             "Wsteczny bieg", "Światła, drzwi, kierunkowskaz", "Raport", "Przyciski radia", "–",
             "Co zrobimy sami – start", "Czytam radio", "Radio FM", "DAB+", "Muzyka z iPhone'a", "AUX i AV IN", "Korektor", "Jasność ekranu",
             "Mikrofon", "Telefon", "Auto", "Raport", "–", "–", "–", "–", "–", "–", "–", "–",
-            "Sterowanie – start", "Czytam radio", "Radio FM", "Korektor i dźwięk", "Ekran", "Otwarte aplikacje", "Telefon", "iPhone wygrywa", "Mikrofon", "Raport" };
+            "Sterowanie – start", "Czytam radio", "Radio FM", "Korektor i dźwięk", "Ekran, głośność, wiadomości", "Otwarte aplikacje", "Telefon", "iPhone wygrywa", "Mikrofon i asystent", "Raport" };
     private static final String K2 = "2. Zgaś i odpal (X5 na ekranie)", K3 = "3. X5 wraca sam z tła", K4 = "4. Zgaś i odpal (X5 schowany)";
     private static final String[][] WSTECZ = {
             { "Wsteczny wrzucony", "Wciśnij hamulec i wrzuć „wsteczny” bieg.", "Wrzuciłem" },
@@ -110,11 +110,16 @@ final class TestWAucie {
     }
 
     // ------------------------------------------------------------------ zdarzenia z Glowna
-    boolean chceKlawisze() { return (krok == K_KIEROWNICA && klawNr < PRZYCISKI.length) || krok == K_RADIO; }
+    boolean chceKlawisze() { return ProbyNowe.przejmijGlosnosc || (krok == K_KIEROWNICA && klawNr < PRZYCISKI.length) || krok == K_RADIO; }
 
     boolean klawisz(KeyEvent e, boolean zUslugi) {
         int k = e.getKeyCode();
         boolean glosnosc = k == KeyEvent.KEYCODE_VOLUME_UP || k == KeyEvent.KEYCODE_VOLUME_DOWN || k == KeyEvent.KEYCODE_VOLUME_MUTE;
+        if (ProbyNowe.przejmijGlosnosc) {   // próba własnego paska: głośność z przycisków radia zmienia X5, reszta działa jak zawsze
+            if (k != KeyEvent.KEYCODE_VOLUME_UP && k != KeyEvent.KEYCODE_VOLUME_DOWN) return false;
+            if (e.getAction() == KeyEvent.ACTION_DOWN) ProbyNowe.glosnosc(k == KeyEvent.KEYCODE_VOLUME_UP ? 1 : -1);
+            return true;
+        }
         if (krok == K_RADIO) {
             // zapisuje każdy przycisk; głośność działa dalej jak zawsze, reszta nie przełącza niczego w czasie sprawdzania
             if (e.getAction() == KeyEvent.ACTION_DOWN && e.getRepeatCount() == 0) {
@@ -1347,19 +1352,8 @@ final class TestWAucie {
             android.view.WindowManager wm = (android.view.WindowManager) a.getSystemService(android.content.Context.WINDOW_SERVICE);
             LinearLayout r = Ui.poziom(a, 24);
             android.view.View okno = r;
-            if (krok == S_TEL) {   // od 1.14: kto dzwoni + wyciszenie i głośność rozmowy
-                LinearLayout k = Ui.pion(a, 14);
-                k.setPadding(24, 18, 24, 18);
-                k.setBackground(Ui.pelne(0xF0141618, 26, 0x40FFFFFF, 2));
-                sTelKto = Ui.tekst(a, (rozmowa ? "Rozmowa: " : "Dzwoni: ") + "sprawdzam kto…", 26, 0xFFFFFFFF, Ui.J500);
-                k.addView(sTelKto, Ui.lp(Ui.WRAP, Ui.WRAP));
-                k.addView(r, Ui.lp(Ui.WRAP, Ui.WRAP));
-                okno = k;
-                if (rozmowa) {
-                    r.addView(telPrzycisk(a, "Wycisz mnie 3 s", 0xFF3A4A66, () -> new Thread(() -> Sterowanie.log("  WYCISZENIE: " + Sterowanie.wyciszMnie(a)), "ster-wycisz").start()), Ui.lp(300, 96));
-                    r.addView(telPrzycisk(a, "Głośniej 3 s", 0xFF3A4A66, () -> new Thread(() -> Sterowanie.log("  GŁOŚNIEJ ROZMOWA: " + Sterowanie.glosniejRozmowa(a)), "ster-glosniej").start()), Ui.lp(260, 96));
-                }
-            } else {
+            if (krok == S_TEL) { telPelny(a, wm, rozmowa); return; }   // od 1.14.2: cały ekran, jak w przyszłym ekranie połączenia
+            {
                 r.setPadding(24, 18, 24, 18);
                 r.setBackground(Ui.pelne(0xF0141618, 26, 0x40FFFFFF, 2));
             }
@@ -1379,6 +1373,52 @@ final class TestWAucie {
         } catch (Throwable t) { Badanie.log("  nakładka: " + t); }
     }
 
+    /** Próbny ekran połączenia na cały ekran (test „Sterowanie radiem”): czy przykryje fabryczne okno i czy wszystko działa. */
+    private void telPelny(android.content.Context a, android.view.WindowManager wm, boolean rozmowa) {
+        LinearLayout k = Ui.pion(a, 0);
+        k.setPadding(40, 40, 40, 36);
+        k.setBackgroundColor(0xFF191715);
+        LinearLayout gora = Ui.poziom(a, 20);
+        gora.setGravity(Gravity.CENTER_VERTICAL);
+        sTelKto = Ui.auto(Ui.tekst(a, (rozmowa ? "Rozmowa: " : "Dzwoni: ") + "sprawdzam kto…", 46, 0xFFFFFFFF, Ui.J600), 24);
+        gora.addView(sTelKto, Ui.lpW(0, Ui.WRAP, 1));
+        gora.addView(telPrzycisk(a, "Schowaj X5", 0xFF3A3633, () -> { Sterowanie.log("  schowano ekran X5"); telUsun(); }), Ui.lp(230, 76));
+        k.addView(gora, Ui.lp(Ui.MATCH, Ui.WRAP));
+        TextView o = Ui.tekst(a, rozmowa ? "Sprawdź po kolei i pytaj rozmówcę, co słyszał." : "Próbny ekran X5. Czy widać spod niego okno radia?", 24, 0xB3FFFFFF, Ui.J400);
+        k.addView(o, Ui.lpM(Ui.MATCH, Ui.WRAP, 0, 10, 0, 0));
+        k.addView(new android.view.View(a), Ui.lpW(Ui.MATCH, 0, 1));
+        if (rozmowa) {
+            LinearLayout r = Ui.poziom(a, 16);
+            r.addView(telPrzycisk(a, "Wycisz mnie 3 s", 0xFF3A4A66, () -> telWTle("WYCISZENIE", () -> Sterowanie.wyciszMnie(a))), Ui.lpW(0, 130, 1));
+            r.addView(telPrzycisk(a, "Głośniej 3 s", 0xFF3A4A66, () -> telWTle("GŁOŚNIEJ ROZMOWA", () -> Sterowanie.glosniejRozmowa(a))), Ui.lpW(0, 130, 1));
+            r.addView(telPrzycisk(a, "Na telefon 8 s", 0xFF3A4A66, () -> telWTle("NA TELEFON", ProbyNowe::naTelefon)), Ui.lpW(0, 130, 1));
+            r.addView(telPrzycisk(a, "Klawisze 1 2 3", 0xFF3A4A66, () -> telWTle("KLAWISZE", ProbyNowe::klawisze)), Ui.lpW(0, 130, 1));
+            k.addView(r, Ui.lp(Ui.MATCH, 130));
+        }
+        LinearLayout d = Ui.poziom(a, 20);
+        if (rozmowa) d.addView(telPrzycisk(a, "Rozłącz", 0xFFB93A33, () -> Badanie.log("  stuknięto Rozłącz → " + Badanie.rozlaczRozmowe(g))), Ui.lpW(0, 170, 1));
+        else {
+            d.addView(telPrzycisk(a, "Odrzuć", 0xFFB93A33, () -> Badanie.log("  stuknięto Odrzuć → " + Badanie.rozlaczRozmowe(g))), Ui.lpW(0, 210, 1));
+            d.addView(telPrzycisk(a, "Odbierz", 0xFF2F8F57, () -> Badanie.log("  stuknięto Odbierz → " + Badanie.odbierz(g))), Ui.lpW(0, 210, 1));
+        }
+        k.addView(d, Ui.lpM(Ui.MATCH, rozmowa ? 170 : 210, 0, 20, 0, 0));
+        android.view.WindowManager.LayoutParams lp = new android.view.WindowManager.LayoutParams(1280, 720,
+                android.view.WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY, android.view.WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE
+                | android.view.WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN | android.view.WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS, android.graphics.PixelFormat.OPAQUE);
+        lp.gravity = Gravity.TOP | Gravity.START;
+        wm.addView(k, lp);
+        telOkno = k;
+        Sterowanie.log("  ekran połączenia X5 na całym ekranie (" + (rozmowa ? "rozmowa" : "dzwoni") + ")");
+        new Thread(() -> { try { Thread.sleep(1500); } catch (InterruptedException e) { return; } ProbyNowe.opiszOkno(); }, "ster-okno").start();
+    }
+
+    private volatile boolean telZajete = false;
+    private void telWTle(String co, java.util.concurrent.Callable<String> z) {
+        if (telZajete) return;   // jedna rzecz naraz
+        telZajete = true;
+        new Thread(() -> { String w; try { w = z.call(); } catch (Throwable t) { w = "błąd: " + t; } Sterowanie.log("  " + Sterowanie.czas() + "  " + co + ": " + w); telZajete = false; }, "ster-tel").start();
+    }
+
     /** Kto dzwoni (w tle) – na nakładkę. */
     private void telKto() {
         final android.content.Context a = g.getApplicationContext();
@@ -1393,6 +1433,7 @@ final class TestWAucie {
 
     private TextView telPrzycisk(android.content.Context a, String t, int kolor, Runnable r) {
         TextView v = Ui.tekst(a, t, 28, 0xFFFFFFFF, Ui.J600);
+        v.setSingleLine(false);
         v.setGravity(Gravity.CENTER);
         v.setBackground(Ui.pelne(kolor, 22, 0, 0));
         v.setOnClickListener(x -> r.run());
@@ -1424,9 +1465,9 @@ final class TestWAucie {
         if (etap == 0) {
             tytul("Telefon – odbieranie przez X5");
             if (krok == S_TEL) instrukcja("Poproś kogoś, żeby do Ciebie zadzwonił, i stuknij „Czekam na telefon”.",
-                    "Gdy zadzwoni – NIE odbieraj na iPhonie. U góry radia X5 pokaże, kto dzwoni.",
-                    "Stuknij „Odbierz (X5)”. W rozmowie stuknij „Wycisz mnie 3 s” i „Głośniej 3 s”, zapytaj rozmówcę, czy Cię słyszał.",
-                    "Na koniec „Rozłącz (X5)”.");
+                    "Gdy zadzwoni – NIE odbieraj na iPhonie. X5 zakryje cały ekran i pokaże, kto dzwoni. Stuknij „Odbierz”.",
+                    "W rozmowie stukaj po kolei 4 niebieskie przyciski i za każdym razem pytaj rozmówcę, co słyszał.",
+                    "Na koniec „Rozłącz”. Coś nie działa? „Schowaj X5” pokaże okno radia.");
             else instrukcja("Poproś kogoś, żeby do Ciebie zadzwonił, i stuknij „Czekam na telefon”.",
                     "Gdy zadzwoni – NIE odbieraj na iPhonie. U góry radia pojawią się przyciski X5.",
                     "Stuknij „Odbierz (X5)”, powiedz kilka słów, potem „Rozłącz (X5)”.");
@@ -1441,7 +1482,7 @@ final class TestWAucie {
         }
         if (etap == 1) {
             tytul("Czekam na telefon…");
-            opis("Gdy zadzwoni, u góry radia pojawią się przyciski X5. Nie odbieraj na iPhonie.", 24);
+            opis(krok == S_TEL ? "Gdy zadzwoni, X5 zakryje cały ekran. Nie odbieraj na iPhonie." : "Gdy zadzwoni, u góry radia pojawią się przyciski X5. Nie odbieraj na iPhonie.", 24);
             tvCzas = Ui.tekst(g, "", 26, g.m.akcent, Ui.J400);
             tresc.addView(tvCzas, Ui.lpM(Ui.WRAP, Ui.WRAP, 0, 18, 0, 0));
             przycisk(dol, "Pomiń", false, () -> { telStop(); odp.put("Telefon", "pominięty"); dalej(nast); });
@@ -1454,6 +1495,14 @@ final class TestWAucie {
             pytanie("Telefon – X5 pokazał kto dzwoni", "X5 pokazał, kto dzwoni?", "Tak, nazwę", "Tak, numer", "Nie");
             pytanie("Telefon – przyciski X5 działały", "Czy przyciski Odbierz i Rozłącz działały?", "Oba", "Tylko Odbierz", "Tylko Rozłącz", "Żaden");
             przycisk(dol, "Dalej", true, () -> { etap = 3; g.zbuduj(); });
+            return;
+        }
+        if (krok == S_TEL && etap == 3) {
+            tytul("Telefon – ekran, telefon, klawisze");
+            pytanie("Telefon – cały ekran", "Ekran X5 zakrył okno radia?", "Tak, całe", "Częściowo", "Nie było go widać");
+            pytanie("Telefon – na telefon", "Po „Na telefon” rozmowa przeszła do iPhone'a i wróciła?", "Tak", "Tylko przeszła", "Nie");
+            pytanie("Telefon – klawisze", "Po „Klawisze” rozmówca słyszał piknięcia?", "Tak", "Nie", "Nie sprawdzałem");
+            przycisk(dol, "Dalej", true, () -> { etap = 4; g.zbuduj(); });
             return;
         }
         if (krok == S_TEL) {
@@ -1498,19 +1547,21 @@ final class TestWAucie {
     private String sMowa = null;
     private android.widget.TextView sTelKto;
 
-    private static final String[] S_SEKCJE = { "", "", "Radio FM", "Korektor i dźwięk", "Ekran", "Otwarte aplikacje", "", "", "", "" };
+    private static final String[] S_SEKCJE = { "", "", "Radio FM", "Korektor i dźwięk", "Ekran, głośność, wiadomości", "Otwarte aplikacje", "", "", "", "" };
 
-    private boolean tylkoFm = false;   // od 1.14.1: samo radio FM (odbiór)
+    /** Od 1.14.2: test można zrobić na raty – wybrane części. */
+    private final java.util.Set<Integer> czesci = new java.util.TreeSet<>(java.util.Arrays.asList(S_FM, S_EQ, S_EKRAN, S_APL, S_TEL, S_IPHONE, S_MIKRO));
 
     private void sDalej() {
-        if (tylkoFm && krok > S_FM && krok < S_KONIEC) krok = S_KONIEC;
+        while (krok > S_AUTO && krok < S_KONIEC && !czesci.contains(krok)) krok++;
+        Mowa.stop(); aSlucha = false;
         sProby = null; czekamDo = 0;
         telStop();
         g.dopiszDiag("── KROK: " + NAZWY[krok] + " ──");
         Sterowanie.log("\n--- KROK: " + NAZWY[krok] + " ---");
         if (krok == S_FM) sProby = Sterowanie.probyFm(g);
         else if (krok == S_EQ) sProby = Sterowanie.probyDzwiek(g);
-        else if (krok == S_EKRAN) { sProby = new ArrayList<>(); sProby.add(Sterowanie.probaJasnosc(g)); sProby.add(Sterowanie.probaJasnoscOkna(g)); sProby.add(sOdczytEkranu()); }
+        else if (krok == S_EKRAN) { sProby = new ArrayList<>(); sProby.add(Sterowanie.probaJasnosc(g)); sProby.add(Sterowanie.probaJasnoscOkna(g)); sProby.add(sOdczytEkranu()); ProbyNowe.ekran(g, sProby); }
         else if (krok == S_APL) sProby = Sterowanie.probyAplikacje(g);
         else if (krok == S_TEL || krok == S_MIKRO) Sterowanie.przygotujTelefon(g);
         if (krok == S_KONIEC) { sKoniec(false); return; }
@@ -1524,7 +1575,7 @@ final class TestWAucie {
     }
 
     private void sKoniec(boolean przerwane) {
-        telStop();
+        telStop(); Mowa.stop(); aSlucha = false;
         if (sPauza) { sPauza = false; g.odt.graj(); }
         if (przerwane) { odp.put("Przerwano na kroku", NAZWY[krok]); Sterowanie.log("\nPRZERWANO na kroku: " + NAZWY[krok]); }
         Sterowanie.log("\n=== ODPOWIEDZI ===\n" + odpowiedzi());
@@ -1536,7 +1587,7 @@ final class TestWAucie {
             Motyw.prefs(g).edit().putString(Sterowanie.P_MIKRO, n.zrodlo + "|" + n.hz + "|" + n.kanaly + "|" + (n.urz == null ? "" : n.urz.getType())).apply();
             Sterowanie.log("Mikrofon do asystenta: " + n.opis);
         }
-        if (!przerwane && !tylkoFm) Motyw.prefs(g).edit().putLong(Sterowanie.P_ZROBIONE, System.currentTimeMillis()).apply();
+        if (!przerwane && czesci.size() == S_CZESCI.length) Motyw.prefs(g).edit().putLong(Sterowanie.P_ZROBIONE, System.currentTimeMillis()).apply();
         StringBuilder r = new StringBuilder(Sterowanie.raport());
         try { r.append(IphonePierwszy.raport(g)); } catch (Throwable t) { r.append("IPHONE: ").append(t).append('\n'); }
         try { r.append(OtwarteAplikacje.raport(g)); } catch (Throwable t) { r.append("OTWARTE APLIKACJE: ").append(t).append('\n'); }
@@ -1547,15 +1598,55 @@ final class TestWAucie {
     }
 
     private void sStart() {
+        if (etap == 1) { sCzesci(); return; }
         tytul("Sterowanie radiem – czym X5 może sterować");
         instrukcja(
-                "Stań w bezpiecznym miejscu. Silnik pracuje, iPhone połączony z radiem.",
+                "Stań w bezpiecznym miejscu. Silnik pracuje, iPhone połączony z radiem, hotspot włączony.",
                 "Najpierw X5 sam czyta radio (ok. 3 min) – niczego nie dotykaj.",
-                "Potem po kolei: radio FM, korektor, ekran, zamykanie aplikacji, telefon, iPhone, mikrofon.",
-                "Każda zmiana trwa kilka sekund, potem X5 sam wraca do tego, co było. Słuchasz i odpowiadasz.");
-        uwaga("Ok. 60 minut, samo radio FM ok. 30. Gdy coś nie zadziała, X5 od razu sprawdzi inną drogę. Każdą próbę możesz pominąć. Przycisków kierownicy X5 nie rusza.");
-        przycisk(dol, "Tylko radio FM", false, () -> { tylkoFm = true; Sterowanie.start(g); Jazda.start(g); dalej(S_AUTO); });
-        przycisk(dol, "Zaczynam", true, () -> { tylkoFm = false; Sterowanie.start(g); Jazda.start(g); dalej(S_AUTO); });
+                "Potem po kolei próby. Każda zmiana trwa kilka sekund i X5 sam wraca do tego, co było.",
+                "Słuchasz i odpowiadasz. Na końcu jest jeden raport do wysłania.");
+        uwaga("Całość ok. 90 minut. Nie musisz naraz: „Wybierz części”. Każdą próbę możesz pominąć. Przycisków kierownicy X5 nie rusza.");
+        przycisk(dol, "Wybierz części", false, () -> { etap = 1; g.zbuduj(); });
+        przycisk(dol, "Zaczynam", true, this::sZaczynam);
+    }
+
+    private void sZaczynam() {
+        Sterowanie.start(g); Jazda.start(g);
+        if (czesci.contains(S_MIKRO)) Mowa.pobierz(g);   // 50 MB – do kroku z asystentem zdąży
+        dalej(S_AUTO);
+    }
+
+    private static final String[][] S_CZESCI = { { "42", "Radio FM", "ok. 30 min" }, { "43", "Korektor i subwoofer", "ok. 20 min" }, { "44", "Ekran, głośność, SMS-y", "ok. 10 min" },
+            { "45", "Zamykanie aplikacji", "ok. 3 min" }, { "46", "Telefon", "ok. 8 min, ktoś musi zadzwonić" }, { "47", "iPhone wygrywa", "ok. 3 min" }, { "48", "Mikrofon i asystent", "ok. 15 min" } };
+
+    private void sCzesci() {
+        tytul("Co sprawdzamy dzisiaj?");
+        opis("Stuknij części, które chcesz zrobić. Resztę zrobisz innym razem.", 22);
+        LinearLayout r = null;
+        for (int i = 0; i < S_CZESCI.length; i++) {
+            if (i % 2 == 0) { r = Ui.poziom(g, 14); tresc.addView(r, Ui.lpM(Ui.MATCH, 68, 0, i == 0 ? 14 : 10, 0, 0)); }
+            final int k = Integer.parseInt(S_CZESCI[i][0]);
+            boolean jest = czesci.contains(k);
+            LinearLayout w = Ui.poziom(g, 14);
+            w.setGravity(Gravity.CENTER_VERTICAL); w.setPadding(24, 0, 20, 0);
+            w.setBackground(jest ? Ui.kafelAkcent(g.m) : Ui.kafel(g.m));
+            int kol = jest ? g.m.naAkc : g.m.txt;
+            w.addView(Ui.tekst(g, jest ? "✓" : "–", 24, kol, Ui.J600), Ui.lp(28, Ui.WRAP));
+            LinearLayout t = Ui.pion(g, 0);
+            t.addView(Ui.auto(Ui.tekst(g, S_CZESCI[i][1], 22, kol, Ui.J500), 15), Ui.lp(Ui.MATCH, Ui.WRAP));
+            t.addView(Ui.auto(Ui.tekst(g, S_CZESCI[i][2], 16, jest ? g.m.naAkc : g.m.sub, Ui.J400), 13), Ui.lp(Ui.MATCH, Ui.WRAP));
+            w.addView(t, Ui.lpW(0, Ui.WRAP, 1));
+            w.setOnClickListener(v -> { if (!czesci.remove(k)) czesci.add(k); g.zbuduj(); });
+            r.addView(w, Ui.lpW(0, 68, 1));
+        }
+        if (S_CZESCI.length % 2 == 1) r.addView(new android.view.View(g), Ui.lpW(0, 68, 1));
+        final boolean pelne = czesci.size() == S_CZESCI.length;
+        przycisk(dol, pelne ? "Odznacz wszystkie" : "Zaznacz wszystkie", false, () -> {
+            czesci.clear();
+            if (!pelne) for (String[] x : S_CZESCI) czesci.add(Integer.parseInt(x[0]));
+            g.zbuduj();
+        });
+        przycisk(dol, "Zaczynam", true, () -> { if (czesci.isEmpty()) g.toast("Zaznacz chociaż jedną część"); else sZaczynam(); });
     }
 
     private void sAuto() {
@@ -1591,7 +1682,7 @@ final class TestWAucie {
         TextView sek = Ui.tekst(g, S_SEKCJE[krok - S_START] + (p.zapas != null ? "  ·  próba zapasowa: " + p.zapas : "  ·  próba " + etap + " z " + sProby.size()), 18, m.dim, Ui.J400);
         tresc.addView(sek, Ui.lpM(Ui.MATCH, Ui.WRAP, 0, 0, 0, 4));
         tytul(p.tytul);
-        opis(p.opis, 22);
+        if (p.stan < 4 || p.klucz2 == null) opis(p.opis, 22);   // przy dwóch pytaniach opis już niepotrzebny, a miejsca mało
         if (p.stan == 0) {
             przycisk(dol, "Pomiń", false, () -> { odp.put(p.tytul, "pominięte"); Sterowanie.log("  POMINIĘTE: " + p.tytul); sNastepna(); });
             przycisk(dol, p.potwierdz ? "Zapisz tę samą" : p.cofnij == null ? "Sprawdź" : "Zrób", true, () -> Sterowanie.uruchom(g, p, this::sOdswiez));
@@ -1609,7 +1700,10 @@ final class TestWAucie {
             return;
         }
         sWynik(p.wynik + (p.powrot == null ? "" : "\n" + p.powrot));
-        if (p.klucz != null && p.wynik != null && !p.wynik.startsWith("pominięte")) pytanie(p.klucz, p.pytanie, p.opcje);
+        if (p.klucz != null && p.wynik != null && !p.wynik.startsWith("pominięte")) {
+            pytanie(p.klucz, p.pytanie, p.opcje);
+            if (p.klucz2 != null) pytanie(p.klucz2, p.pytanie2, p.opcje2);
+        }
         przycisk(dol, "Jeszcze raz", false, () -> { p.stan = 0; g.zbuduj(); });
         przycisk(dol, "Dalej", true, this::sNastepna);
     }
@@ -1664,7 +1758,7 @@ final class TestWAucie {
                     przycisk(dol, "Dalej", true, () -> { odp.put("Ekran – zgoda", "brak"); etap = 1; g.zbuduj(); });
                     return;
                 }
-                instrukcja("X5 przyciemni ekran na 3 s i wróci.", "Potem odczyta ustawienia ekranu z usługi radia.");
+                instrukcja("Najpierw jasność i wygaszenie ekranu.", "Potem własny pasek głośności: poproszę, żebyś ponaciskał głośniej i ciszej.", "Na końcu SMS-y z iPhone'a oraz przełączniki Wi-Fi i Bluetooth.");
                 przycisk(dol, "Pomiń ekran", false, () -> { odp.put("Ekran", "pominięty"); dalej(S_APL); });
                 break;
             case S_APL:
@@ -1740,9 +1834,9 @@ final class TestWAucie {
     static final int KOD_MOWY = 43;
     private boolean sInnyMikro = false;
 
-    /** Po nagraniach: nic wyraźnego → inny rodzaj mikrofonu radia (raz), potem Siri, potem Google. */
+    /** Po nagraniach: nic wyraźnego → inny rodzaj mikrofonu radia (raz), potem asystent. */
     private void sPoNagraniach(boolean nic) {
-        if (nic && !sInnyMikro) { sInnyMikro = true; odp.remove("Mikrofon – najlepsze nagranie"); etap = 6; } else etap = 7;
+        if (nic && !sInnyMikro) { sInnyMikro = true; odp.remove("Mikrofon – najlepsze nagranie"); etap = 6; } else etap = 10;
         g.zbuduj();
     }
 
@@ -1791,7 +1885,7 @@ final class TestWAucie {
                 instrukcja("Stuknij „Nagrywaj” – X5 zatrzyma muzykę na czas nagrań.",
                         "Mów głośno i wyraźnie, cały czas: „raz, dwa, trzy, cztery…” – aż X5 skończy (ok. 1,5 min).",
                         "X5 nagra Cię w różnych ustawieniach mikrofonu i odtworzy 3 najlepsze.");
-                przycisk(dol, "Pomiń", false, () -> { odp.put("Mikrofon", "pominięty"); etap = 3; g.zbuduj(); });
+                przycisk(dol, "Pomiń", false, () -> { odp.put("Mikrofon", "pominięty"); etap = 10; g.zbuduj(); });
                 przycisk(dol, "Nagrywaj", true, () -> {
                     if (g.odt.jest() && g.odt.gra() && !g.odt.radio()) { g.odt.pauza(); sPauza = true; }
                     etap = 1; g.zbuduj();
@@ -1850,15 +1944,11 @@ final class TestWAucie {
             case 6:
                 tytul("Inny mikrofon radia");
                 instrukcja("Nic nie było wyraźne – X5 przełączy na chwilę radio na inny rodzaj mikrofonu.", "Stuknij „Nagrywaj” i mów cały czas: „raz, dwa, trzy…” (ok. 15 s).", "Potem X5 wróci do poprzedniego mikrofonu i odtworzy nagrania.");
-                przycisk(dol, "Pomiń", false, () -> { etap = 7; g.zbuduj(); });
+                przycisk(dol, "Pomiń", false, () -> { etap = 10; g.zbuduj(); });
                 przycisk(dol, "Nagrywaj", true, this::sNagrajInny);
                 return;
-            case 7:
-                tytul("Siri przez radio");
-                instrukcja("Stuknij „Wywołaj Siri” – X5 poprosi iPhone'a o Siri przez mikrofon od rozmów.", "Zapytaj: „Która jest godzina?” i posłuchaj głośników auta.");
-                pytanie("Siri przez radio", "Siri Cię usłyszała i odpowiedziała?", "Tak", "Włączyła się, nie słyszała", "Nic");
-                przycisk(dol, "Wywołaj Siri", false, () -> Sterowanie.log("  " + Sterowanie.czas() + "  SIRI: " + Sterowanie.siri(true)));
-                przycisk(dol, "Dalej", true, () -> { Sterowanie.log("  SIRI stop: " + Sterowanie.siri(false)); etap = 3; g.zbuduj(); });
+            case 10: case 11: case 12: case 13: case 14: case 15: case 16: case 17:
+                asystent();
                 return;
             default:
                 tytul("X5 usłyszał:");
@@ -1872,6 +1962,246 @@ final class TestWAucie {
                 przycisk(dol, "Jeszcze raz", false, () -> { etap = 3; g.zbuduj(); });
                 przycisk(dol, "Dalej", true, this::sMikroKoniec);
         }
+    }
+
+    // ------------------------------------------------------------------ asystent „Hej BMW” (od 1.14.2) – Vosk, bez internetu
+    private boolean aSlucha = false;
+    private int aNr = 0, aLicz = 0, aInny = 0;
+    private long aDo = 0, aOst = 0, aPrzerwa = 0, aTikOst = 0;
+    private String aSlysz = "", aStan = "";
+    private final List<String> aWyniki = new ArrayList<>();
+    private final Map<String, String> aPodsum = new LinkedHashMap<>();
+    private List<String> aKontakty, aPytane;
+    private static final String[] A_NAZWY = { "", "Hej BMW w ciszy", "Hej BMW przy muzyce", "Polecenia", "Nazwiska", "Fałszywe włączenia", "Hej BMW w jeździe" };
+
+    private Mowa.Mikro aMikro() {
+        List<Sterowanie.Nagranie> n = Sterowanie.najlepsze();
+        if (n.isEmpty()) return new Mowa.Mikro();
+        int i = 0;
+        String o = odp.get("Mikrofon – najlepsze nagranie");
+        if (o != null && o.matches("[123]")) i = Integer.parseInt(o) - 1;
+        return Mowa.Mikro.z(n.get((i + aInny) % n.size()));
+    }
+
+    private void aEtap(int e) { Mowa.stop(); aSlucha = false; aLicz = 0; aNr = 0; aSlysz = ""; aStan = ""; aWyniki.clear(); etap = e; g.zbuduj(); }
+
+    private void aStart(String[] gram, long ms) {
+        aLicz = 0; aNr = 0; aSlysz = ""; aOst = 0; aPrzerwa = 0; aWyniki.clear();
+        aTikOst = System.currentTimeMillis();
+        aDo = aTikOst + ms;
+        Mowa.Mikro m = aMikro();
+        Sterowanie.log("\n--- ASYSTENT, " + A_NAZWY[etap - 10] + ": " + m + " ---");
+        Mowa.sluchaj(g, m, gram, this::aUslyszal);
+        aSlucha = true;
+        g.zbuduj();
+    }
+
+    private void aUslyszal(String t, boolean koniec) {
+        if (g.test != this || krok != S_MIKRO || !aSlucha) return;
+        long teraz = System.currentTimeMillis();
+        if (etap == 13 || etap == 14) {
+            if (teraz < aPrzerwa) return;   // reszta poprzedniego zdania
+            aSlysz = t;
+            if (etap == 13) {
+                String p = ProbyNowe.POLECENIA[aNr];
+                boolean ok = ProbyNowe.trafione(p, t);
+                if (ok || koniec) aNastepne((ok ? "✓ " : "✕ ") + p + (ok ? "" : " (usłyszał: " + t + ")"));
+            } else if (koniec) {
+                int i = Mowa.kontakt(t, aKontakty);
+                boolean ok = i >= 0 && aKontakty.get(i).equals(aPytane.get(aNr));
+                aNastepne((ok ? "✓ " : "✕ ") + aPytane.get(aNr));
+            }
+            return;
+        }
+        aSlysz = t;
+        if (ProbyNowe.haslo(t) && teraz - aOst > 2500) {
+            aOst = teraz; aLicz++;
+            Sterowanie.log("  " + Sterowanie.czas() + "  „Hej BMW” nr " + aLicz);
+            if (etap != 15) g.nawi.powiedz("Słucham");
+        }
+    }
+
+    /** Wynik jednego polecenia i następne; do raportu bez nazwisk. */
+    private void aNastepne(String w) {
+        aWyniki.add(w);
+        Sterowanie.log("  " + (etap == 14 ? "kontakt " + (aNr + 1) + ": " + w.charAt(0) : w));
+        aNr++; aSlysz = "";
+        long t = System.currentTimeMillis();
+        aPrzerwa = t + 900; aDo = t + 9000;
+        if (aNr >= (etap == 13 ? ProbyNowe.POLECENIA.length : aPytane.size())) aGotowe();
+        else g.zbuduj();
+    }
+
+    private int aTrafione() { int n = 0; for (String x : aWyniki) if (x.startsWith("✓")) n++; return n; }
+
+    private void aGotowe() {
+        Mowa.Sesja s = Mowa.sesja();
+        String n = A_NAZWY[etap - 10];
+        String w = etap == 13 || etap == 14 ? aTrafione() + " z " + (etap == 13 ? ProbyNowe.POLECENIA.length : aPytane.size()) : etap == 15 || etap == 16 ? String.valueOf(aLicz) : aLicz + " z 5";
+        String ob = s == null ? "brak nasłuchu" : s.blad != null ? s.blad : "rozpoznawanie zajmuje " + s.obciazenie() + "% czasu, cały X5 " + s.procesor() + "% rdzenia";
+        if (etap == 15) { android.os.Debug.MemoryInfo mi = new android.os.Debug.MemoryInfo(); android.os.Debug.getMemoryInfo(mi); ob += ", pamięć X5 " + mi.getTotalPss() / 1024 + " MB"; }
+        aPodsum.put(n, w);
+        odp.put("Asystent – " + n, w + "; " + ob);
+        Sterowanie.log("  WYNIK " + n + ": " + w + "; " + ob);
+        Mowa.stop(); aSlucha = false; aSlysz = s != null && s.blad != null ? s.blad : "";
+        aNr = -1;   // pokaż wynik
+        g.zbuduj();
+    }
+
+    private void aTik(long t) {
+        if (etap == 10) {
+            String st = Mowa.jest(g) + "|" + Mowa.pobiera + "|" + Mowa.procent + "|" + Mowa.blad;
+            if (!st.equals(aStan)) { boolean p = aStan.isEmpty(); aStan = st; if (!p) g.zbuduj(); }
+            return;
+        }
+        if (etap == 14 && !aSlucha && aKontakty != null && aStan.equals("kontakty")) { aStan = ""; g.zbuduj(); return; }
+        if (!aSlucha) return;
+        Mowa.Sesja s = Mowa.sesja();
+        if (s != null && s.blad != null) { aGotowe(); return; }
+        long minelo = Math.max(0, t - aTikOst);
+        aTikOst = t;
+        if (s == null || s.gotowaMs < 0) {   // pierwszy raz radio wczytuje model kilka sekund – czas jeszcze nie leci
+            aDo += minelo;
+            if (tvCzas != null) tvCzas.setText("Chwila, wczytuję… jeszcze nie mów");
+            return;
+        }
+        if (t > aDo) {
+            if (etap == 13) aNastepne("✕ " + ProbyNowe.POLECENIA[aNr] + " (nic nie usłyszał)");
+            else if (etap == 14) aNastepne("✕ " + aPytane.get(aNr));
+            else aGotowe();
+            return;
+        }
+        if (etap <= 12 && aLicz >= 5 && t - aOst > 2000) { aGotowe(); return; }
+        if (tvCzas == null) return;
+        int n = Math.min(16, s.poziom / 300);
+        StringBuilder b = new StringBuilder();
+        for (int i = 0; i < 16; i++) b.append(i < n ? '█' : '·');
+        String c = etap == 13 || etap == 14 ? "" : "Usłyszałem: " + aLicz + (etap <= 12 ? " z 5" : "") + ", " + (etap == 16 ? "" : "zostało " + (aDo - t + 999) / 1000 + " s   ");
+        tvCzas.setText(c + b + (aSlysz.isEmpty() ? "" : "   „" + aSlysz + "”"));
+    }
+
+    private void aPasek() {
+        tvCzas = Ui.auto(Ui.tekst(g, "Chwila, wczytuję… jeszcze nie mów", 26, g.m.akcent, Ui.J400), 16);
+        tresc.addView(tvCzas, Ui.lpM(Ui.MATCH, Ui.WRAP, 0, 30, 0, 0));
+        sTik();
+    }
+
+    private String aProblem() { return aSlysz.isEmpty() ? "" : " Problem: " + aSlysz; }
+
+    private void asystent() {
+        final boolean wynik = aNr == -1;
+        final int e = etap;
+        final boolean kilka = Sterowanie.najlepsze().size() > 1;
+        switch (e) {
+            case 10:
+                tytul("Asystent „Hej BMW”");
+                przycisk(dol, "Pomiń asystenta", false, () -> { odp.put("Asystent", "pominięty"); aEtap(3); });
+                if (Mowa.jest(g)) {
+                    instrukcja("Sprawdzimy, czy radio słyszy „Hej BMW” i rozumie polecenia. Bez internetu.", "Mów normalnie, siedząc jak do jazdy.", "X5 tylko pokazuje, co zrozumiał. Niczego nie włącza i do nikogo nie dzwoni.");
+                    przycisk(dol, "Dalej", true, () -> aEtap(11));
+                } else {
+                    opis(Mowa.pobiera ? "Pobieram polską mowę (50 MB): " + Math.max(0, Mowa.procent) + "%. Poczekaj chwilę."
+                            : Mowa.blad != null ? "Nie udało się pobrać: " + Mowa.blad + ". Sprawdź hotspot i stuknij „Pobierz”." : "Trzeba raz pobrać polską mowę (50 MB). Włącz hotspot i stuknij „Pobierz”.", 24);
+                    if (!Mowa.pobiera) przycisk(dol, "Pobierz", true, () -> { Mowa.pobierz(g); g.zbuduj(); });
+                }
+                sTik();
+                return;
+            case 11: case 12: {
+                final boolean muz = e == 12;
+                tytul(muz ? "„Hej BMW” przy muzyce" : "„Hej BMW” w ciszy");
+                if (wynik) {
+                    opis("Usłyszałem: " + aPodsum.get(A_NAZWY[e - 10]) + "." + aProblem(), 28);
+                    if (aLicz < 4 && kilka) uwaga("Słabo? „Inny mikrofon” powtórzy to z następnym ustawieniem.");
+                    if (kilka) przycisk(dol, "Inny mikrofon", false, () -> { aInny++; aEtap(e); });
+                    przycisk(dol, "Jeszcze raz", false, () -> aEtap(e));
+                    final boolean gluche = aLicz == 0 && !muz;
+                    przycisk(dol, "Dalej", true, () -> aEtap(gluche ? 17 : e + 1));
+                } else if (!aSlucha) {
+                    instrukcja(muz ? "Stuknij „Włącz muzykę” i ustaw głośność jak w czasie jazdy." : "Zamknij szyby. Muzykę X5 zatrzyma sam.",
+                            "Stuknij „Słuchaj” i powiedz 5 razy „Hej BMW”, za każdym razem poczekaj na „Słucham”.", "Masz na to 40 sekund.");
+                    przycisk(dol, "Pomiń", false, () -> aEtap(e + 1));
+                    if (muz) przycisk(dol, "Włącz muzykę", false, () -> { sPauza = false; if (g.odt.jest()) g.odt.graj(); else g.zrodla.wlacz(Zrodla.LISTA[0]); });
+                    przycisk(dol, "Słuchaj", true, () -> { if (!muz && g.odt.jest() && g.odt.gra()) { g.odt.pauza(); sPauza = true; } aStart(Mowa.GRAM_HASLO, 40_000); });
+                } else { opis("Mów: „Hej BMW”, poczekaj na „Słucham” i znowu.", 26); aPasek(); przycisk(dol, "Zakończ", false, this::aGotowe); }
+                return;
+            }
+            case 13: case 14: {
+                final boolean pol = e == 13;
+                tytul(pol ? "Polecenia" : "Nazwiska z kontaktów");
+                if (wynik) {
+                    opis("Zrozumiałem " + aPodsum.get(A_NAZWY[e - 10]) + "." + aProblem(), 26);
+                    LinearLayout r = null;
+                    for (int i = 0; i < aWyniki.size(); i++) {
+                        if (i % 2 == 0) { r = Ui.poziom(g, 20); tresc.addView(r, Ui.lpM(Ui.MATCH, Ui.WRAP, 0, i == 0 ? 16 : 8, 0, 0)); }
+                        r.addView(Ui.auto(Ui.tekst(g, aWyniki.get(i), 20, aWyniki.get(i).startsWith("✓") ? g.m.txt : g.m.akcent, Ui.J400), 13), Ui.lpW(0, Ui.WRAP, 1));
+                    }
+                    if (r != null && aWyniki.size() % 2 == 1) r.addView(new android.view.View(g), Ui.lpW(0, 1, 1));
+                    przycisk(dol, "Jeszcze raz", false, () -> aEtap(e));
+                    przycisk(dol, "Dalej", true, () -> aEtap(e + 1));
+                } else if (!aSlucha) {
+                    if (pol) instrukcja("Możesz zostawić cichą muzykę.", "Stuknij „Słuchaj”. X5 pokaże " + ProbyNowe.POLECENIA.length + " poleceń po kolei.", "Przeczytaj każde na głos. Następne pokaże się samo.");
+                    else if (aKontakty == null) { opis("Wczytuję kontakty…", 24); if (!aStan.equals("kontakty")) { aStan = "kontakty"; aWczytajKontakty(); } }
+                    else if (aPytane.isEmpty()) opis("Radio nie ma kontaktów z iPhone'a albo X5 nie ma do nich zgody.", 24);
+                    else instrukcja("Stuknij „Słuchaj”. X5 pokaże kilka osób z Twoich kontaktów.", "Mów pełnym zdaniem, np. „Zadzwoń do Anny Nowak”.", "Nigdzie nie zadzwoni, a nazwisk nie ma w raporcie.");
+                    przycisk(dol, "Pomiń", false, () -> aEtap(e + 1));
+                    if (pol || aPytane != null && !aPytane.isEmpty()) przycisk(dol, "Słuchaj", true, () -> aStart(pol ? ProbyNowe.gramatyka() : null, 9000));
+                    if (!pol) sTik();
+                } else {
+                    opis((aNr + 1) + " z " + (pol ? ProbyNowe.POLECENIA.length : aPytane.size()) + ". Powiedz:", 22);
+                    TextView t = Ui.auto(Ui.tekst(g, pol ? "„" + ProbyNowe.POLECENIA[aNr] + "”" : "„Zadzwoń do…”  " + aPytane.get(aNr), 48, g.m.txt, Ui.J600), 22);
+                    tresc.addView(t, Ui.lpM(Ui.MATCH, Ui.WRAP, 0, 26, 0, 0));
+                    aPasek();
+                    if (!aWyniki.isEmpty()) opis("Poprzednie: " + aWyniki.get(aWyniki.size() - 1), 20);
+                }
+                return;
+            }
+            case 15:
+                tytul("Czy włącza się bez wołania?");
+                if (wynik) {
+                    opis("Tyle razy włączył się bez wołania: " + aPodsum.get(A_NAZWY[5]) + "." + aProblem(), 28);
+                    pytanie("Asystent – płynność radia", "Radio działało w tym czasie normalnie?", "Tak", "Trochę wolniej", "Zacinało się");
+                    przycisk(dol, "Dalej", true, () -> aEtap(16));
+                } else if (!aSlucha) {
+                    instrukcja("Włącz muzykę albo radio, w którym gadają.", "Stuknij „Słuchaj” i przez 2 minuty gadaj normalnie, ale NIE mów „Hej BMW”.");
+                    przycisk(dol, "Pomiń", false, () -> aEtap(16));
+                    przycisk(dol, "Słuchaj", true, () -> aStart(Mowa.GRAM_HASLO, 120_000));
+                } else { opis("Mów o czymkolwiek, tylko nie „Hej BMW”.", 26); aPasek(); przycisk(dol, "Zakończ", true, this::aGotowe); }
+                return;
+            case 16:
+                tytul("„Hej BMW” w czasie jazdy");
+                if (wynik) {
+                    opis("Tyle razy usłyszałem „Hej BMW”: " + aPodsum.get(A_NAZWY[6]) + "." + aProblem(), 28);
+                    pytanie("Asystent – jazda", "Odpowiadał, gdy wołałeś?", "Prawie zawsze", "Co drugi raz", "Rzadko");
+                    przycisk(dol, "Dalej", true, () -> aEtap(17));
+                } else if (!aSlucha) {
+                    instrukcja("To możesz pominąć i zrobić kiedy indziej.", "Stuknij „Słuchaj” i dopiero potem rusz. Jedź 5–10 minut, muzyka jak zwykle.",
+                            "Co jakiś czas powiedz „Hej BMW” i posłuchaj, czy odpowie „Słucham”. NIE dotykaj ekranu.", "Zatrzymaj się i stuknij „Zakończ”.");
+                    przycisk(dol, "Pomiń", false, () -> aEtap(17));
+                    przycisk(dol, "Słuchaj", true, () -> aStart(Mowa.GRAM_HASLO, 20 * 60_000L));
+                } else { opis("Jedź i co jakiś czas mów „Hej BMW”.", 26); aPasek(); przycisk(dol, "Zakończ", true, this::aGotowe); }
+                return;
+            default:
+                tytul("Asystent – podsumowanie");
+                if (aPodsum.isEmpty()) opis("Nic nie sprawdzone.", 24);
+                for (Map.Entry<String, String> x : aPodsum.entrySet()) opis(x.getKey() + ": " + x.getValue(), 24);
+                final boolean slabo = !aPodsum.containsKey("Polecenia") || String.valueOf(aPodsum.get(A_NAZWY[1])).startsWith("0");
+                if (slabo) uwaga("„Dalej” sprawdzi drugą drogę: rozpoznawanie mowy Google.");
+                przycisk(dol, "Dalej", true, () -> { if (slabo) aEtap(3); else sMikroKoniec(); });
+        }
+    }
+
+    private void aWczytajKontakty() {
+        final android.content.Context a = g.getApplicationContext();
+        new Thread(() -> {
+            java.util.Set<String> l = new java.util.LinkedHashSet<>();
+            try (android.database.Cursor k = a.getContentResolver().query(android.provider.ContactsContract.Contacts.CONTENT_URI, new String[] { android.provider.ContactsContract.Contacts.DISPLAY_NAME }, null, null, null)) {
+                while (k != null && k.moveToNext()) { String n = k.getString(0); if (n != null && !n.trim().isEmpty()) l.add(n.trim()); }
+            } catch (Throwable t) { Sterowanie.log("  kontakty: " + t.getClass().getSimpleName()); }
+            List<String> w = new ArrayList<>(l), p = new ArrayList<>(), los = new ArrayList<>(w);
+            java.util.Collections.shuffle(los);
+            for (String n : los) if (p.size() < 6 && n.matches("\\p{L}{3,14}( \\p{L}{3,16})?")) p.add(n);
+            g.h.post(() -> { aPytane = p; aKontakty = w; });
+        }, "asystent-kontakty").start();
     }
 
     private void sMikroKoniec() {
@@ -1903,6 +2233,7 @@ final class TestWAucie {
             }
             return;
         }
+        if (krok == S_MIKRO && etap >= 10) { aTik(t); return; }
         if (tvCzas == null) return;
         if (krok == S_MIKRO) {
             int n = Math.min(20, Sterowanie.poziom / 500);
@@ -1914,6 +2245,7 @@ final class TestWAucie {
         if (krok == S_TEL && etap == 1) { tvCzas.setText("Czekam jeszcze " + Math.max(0, (telDo - t + 999) / 1000) + " s"); return; }
         if (sProby != null && etap >= 1 && etap <= sProby.size()) {
             Sterowanie.Proba p = sProby.get(etap - 1);
+            if (p.stan == 1 && p.postep != null) tvCzas.setText(p.postep);
             if (p.stan == 2) tvCzas.setText("Słuchaj – wracam za " + Math.max(0, (p.trzymaDo - t + 999) / 1000) + " s");
         }
     }

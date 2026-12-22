@@ -79,7 +79,9 @@ final class Sterowanie {
     /** Jedyne polecenia zmieniające coś, które X5 w ogóle wyśle. Reszta: tylko get/is/has/support. */
     static final Set<String> DOZWOLONE = new HashSet<>(Arrays.asList(
             "playRadio", "radioCmd", "stopSeek", "setFMSeekSensitivity", "setRdsEnabled", "setRadioANT",
-            "setState",   // tylko przez przelacznikRadia: numer stanu ze stałej w kodzie radia (AF, mono, LOC) i powrót "saveFreqToBand", "registerCallback", "unregisterCallback",
+            "setState",   // tylko przez przelacznikRadia: numer stanu ze stałej w kodzie radia (AF, mono, LOC) i powrót
+            "saveFreqToBand", "registerCallback", "unregisterCallback",
+            "setSubwooferLevel", "setSubwooferLPFValue", "setNaviAudioRate",   // od 1.14.2 (ProbyNowe)
             "setBass", "setMiddle", "setTreble", "setMicType", "setMicVolume", "setEqValues", "setBalance", "setLoudnessOn", "setMasterVolume", "setMicMuted",
             "registerVolumeCallback", "unregisterVolumeCallback", "registerAppStateCallback", "unregisterAppStateCallback", "killApp",
             "registerSignalListener", "unregisterSignalListener"));
@@ -193,12 +195,12 @@ final class Sterowanie {
                     "playRadio:5:I:I,I", "getArea:7:I:", "getFMSeekSensitivity:9:I:", "setFMSeekSensitivity:10:I:I", "getAMSeekSensitivity:11:I:", "getRadioImplType:13:I:", "stopSeek:14:I:",
                     "saveFreqToBand:16:I:I,I,I", "isRdsEnabled:18:Z:", "setRdsEnabled:19:I:Z", "setState:23:I:I,I", "isBandModeValid:21:Z:I", "getState:22:I:I", "getBandTypeInfo:24:O:I" },
             { AUDIO, "isMuted:5:Z:", "getMasterVolumeRange:8:O:", "setMasterVolume:9:V:I", "getMasterVolume:11:I:", "setMicMuted:12:V:Z", "isMicMuted:13:Z:",
-                    "setMicVolume:14:V:I", "getMicVolume:16:I:", "getNaviAudioRate:22:I:", "getSpeedCompLevel:26:I:", "registerVolumeCallback:33:Z:@", "unregisterVolumeCallback:34:Z:@",
+                    "setMicVolume:14:V:I", "getMicVolume:16:I:", "setNaviAudioRate:21:V:I", "getNaviAudioRate:22:I:", "getSpeedCompLevel:26:I:", "registerVolumeCallback:33:Z:@", "unregisterVolumeCallback:34:Z:@",
                     "getBalanceRectWidthHeight:36:[I:", "getBalancePos:37:[I:", "getSpeakersInfos:38:[Ljava/lang/String;:", "setBalance:39:[Ljava/lang/String;:I,I",
                     "getEqItemHzs:40:[Ljava/lang/String;:", "getEqStyles:41:[I:", "getEqItemRange:42:O:", "getCurrentEqStyle:43:I:", "getDefaultEqStyle:44:I:",
                     "setEqValues:45:V:I,[I", "getEqValues:46:[I:I", "getEqQValues:47:[I:I", "getBassRange:54:O:", "setBass:55:V:I", "getBass:56:I:",
                     "getMiddleRange:65:O:", "setMiddle:66:V:I", "getMiddle:67:I:", "getTrebleRange:74:O:", "setTreble:75:V:I", "getTreble:76:I:", "getLoudnessRange:80:O:", "setLoudnessOn:81:V:Z",
-                    "isLoudnessOn:82:Z:", "getLoudness:84:I:", "isSubwooferEnabled:91:Z:", "getSubwooferLevel:93:I:", "getTopAudioFocusPkg:103:Ljava/lang/String;:",
+                    "isLoudnessOn:82:Z:", "getLoudness:84:I:", "isSubwooferEnabled:91:Z:", "getSubwooferLevel:93:I:", "setSubwooferLevel:94:Z:I", "getDefaultSubwooferLevel:95:I:", "setSubwooferLPFValue:109:Z:I", "getSubwooferLPFValue:110:I:", "getDefaultSubwooferLPFValue:111:I:", "getTopAudioFocusPkg:103:Ljava/lang/String;:",
                     "getAudioFocusStack:104:Ljava/util/List;:", "getOutputDevice:116:I:", "getRadioState:118:I:", "getStreamVolumeOffset:120:I:I",
                     "getStreamVolumeOffsetRange:121:O:I" },
             { SPRZET, "isBacklightOn:4:Z:", "getLcdBacklightRange:7:O:", "getLcdBacklight:8:I:", "getDisplayType:20:I:", "setRadioANT:32:Z:Z", "isRadioANT:33:Z:", "setMicType:35:Z:I", "getMicType:36:I:",
@@ -399,6 +401,10 @@ final class Sterowanie {
                 try { Settings.System.putInt(c.getContentResolver(), j.getString("s"), j.getInt("v")); } catch (Throwable ignored) { }
             } else if (j.has("g")) {
                 try { ((AudioManager) c.getSystemService(Context.AUDIO_SERVICE)).setStreamVolume(j.getInt("g"), j.getInt("v"), 0); } catch (Throwable ignored) { }
+            } else if (j.has("bt")) {
+                try { BluetoothAdapter b = BluetoothAdapter.getDefaultAdapter(); if (!b.isEnabled()) b.enable(); } catch (Throwable ignored) { }
+            } else if (j.has("wf")) {
+                try { ((android.net.wifi.WifiManager) c.getApplicationContext().getSystemService(Context.WIFI_SERVICE)).setWifiEnabled(true); } catch (Throwable ignored) { }
             } else if (j.has("mik")) {
                 try { ((AudioManager) c.getSystemService(Context.AUDIO_SERVICE)).setMicrophoneMute(j.getBoolean("mik")); } catch (Throwable ignored) { }
             }
@@ -623,6 +629,8 @@ final class Sterowanie {
         log("  tryb " + am.getMode() + ", mikrofon wyciszony: " + am.isMicrophoneMute());
         for (AudioDeviceInfo d : am.getDevices(AudioManager.GET_DEVICES_INPUTS))
             log("  wejście: typ " + d.getType() + " „" + d.getProductName() + "” adres " + d.getAddress() + " częstotliwości " + Arrays.toString(d.getSampleRates()) + " kanały " + Arrays.toString(d.getChannelCounts()));
+        log("\n=== KONTAKTY (zdjęcia do ekranu połączenia) ===\n  " + ProbyNowe.zdjecia(c));
+        log("  SMS-y po Bluetooth w radiu: " + DiagDodatki.mapKlient(c));
         postep("Włączam nasłuch radia i dźwięku");
         log("\n=== NASŁUCH (od teraz do końca testu) ===");
         sluchaj(c);
@@ -753,6 +761,8 @@ final class Sterowanie {
     static final class Proba {
         final String tytul, opis;
         String klucz, pytanie; String[] opcje;
+        String klucz2, pytanie2; String[] opcje2;
+        volatile String postep;    // co się właśnie dzieje (duży napis w czasie próby)
         int sek;
         Zadanie zrob, cofnij;
         volatile int stan;   // 0 czeka, 1 robi, 2 trzyma, 3 wraca, 4 gotowe
@@ -768,6 +778,7 @@ final class Sterowanie {
         volatile boolean zmiana;   // zrob już coś zmienił – tylko wtedy wracamy
         Proba(String tytul, String opis, int sek) { this.tytul = tytul; this.opis = opis; this.sek = sek; }
         Proba pyt(String klucz, String pytanie, String... opcje) { this.klucz = klucz; this.pytanie = pytanie; this.opcje = opcje; return this; }
+        Proba pyt2(String klucz, String pytanie, String... opcje) { klucz2 = klucz; pytanie2 = pytanie; opcje2 = opcje; return this; }
     }
 
     private static volatile Thread watek;
@@ -775,7 +786,7 @@ final class Sterowanie {
     /** Próba w tle: zrób → trzymaj sek → wróć. Odśwież woła się na wątku ekranu po każdej zmianie stanu. */
     static void uruchom(Context c, Proba p, Runnable odswiez) {
         if (watek != null && watek.isAlive()) return;
-        p.stan = 1; p.wynik = null; p.powrot = null; p.zmiana = false; p.stop = false;
+        p.stan = 1; p.wynik = null; p.powrot = null; p.zmiana = false; p.stop = false; p.postep = null;
         H.post(odswiez);
         final Context a = c.getApplicationContext();
         watek = new Thread(() -> {
@@ -1027,6 +1038,7 @@ final class Sterowanie {
         a.cofnij = () -> { try { eq[0].setEnabled(false); eq[0].release(); } catch (Throwable ignored) { } eq[0] = null; return "korektor Androida wyłączony"; };
         l.add(a);
         zapasyDzwiek(c, l);
+        ProbyNowe.dzwiek(c, l);
         return l;
     }
 
@@ -1588,17 +1600,6 @@ final class Sterowanie {
         synchronized (NAGRANIA) { NAGRANIA.clear(); NAGRANIA.addAll(l); }
     }
 
-    /** Siri przez zestaw głośnomówiący radia (mikrofon od rozmów) – droga do asystenta, gdy Android nie słyszy mikrofonu. */
-    static String siri(boolean wl) {
-        Object h = hfp;
-        if (h == null) return "radio nie udostępnia profilu telefonu";
-        try {
-            List<?> u = (List<?>) h.getClass().getMethod("getConnectedDevices").invoke(h);
-            if (u == null || u.isEmpty()) return "iPhone nie jest połączony jako telefon";
-            return String.valueOf(h.getClass().getMethod(wl ? "startVoiceRecognition" : "stopVoiceRecognition", BluetoothDevice.class).invoke(h, u.get(0)));
-        } catch (Throwable t) { Throwable p = t.getCause() != null ? t.getCause() : t; return p.getClass().getSimpleName() + ": " + p.getMessage(); }
-    }
-
     /** Po rozmowie: czy numer jest w historii radia (ostatnia droga, gdy w czasie dzwonienia go nie było). */
     static void poRozmowie(Context c) {
         if (c.checkSelfPermission(Manifest.permission.READ_CALL_LOG) != PackageManager.PERMISSION_GRANTED) return;
@@ -1692,6 +1693,7 @@ final class Sterowanie {
     }
 
     // ------------------------------------------------------------------ telefon
+    static Object hfp() { return hfp; }
     private static Object hfp;   // BluetoothHeadsetClient (ukryty w SDK – przez refleksję)
 
     static void przygotujTelefon(Context c) {
@@ -1906,6 +1908,7 @@ final class Sterowanie {
         wrocTeraz();
         przestan(c);
         Badanie.koniecMowy();
+        Mowa.zwolnij();
         trwa = false;
         synchronized (NAGRANIA) { for (Nagranie n : NAGRANIA) n.probki = null; }
         log("\n=== ZDARZENIA Z NASŁUCHU: " + ZDARZENIA.size() + " (w dzienniku wyżej, znak »)");
@@ -1913,6 +1916,7 @@ final class Sterowanie {
 
     /** Sprzątanie przy zamykaniu X5 (Glowna.onDestroy): słuchacze precz, przerwana próba wraca. */
     static void sprzatnij(Context c) {
+        Mowa.stop();
         if (!trwa && SLUCHACZE.isEmpty()) return;
         wrocTeraz();
         przestan(c);

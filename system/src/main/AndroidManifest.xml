@@ -26,6 +26,9 @@
     <!-- od 1.10: sprawdzenie, czy przejściówka OBD po Bluetooth podłączy się obok iPhone'a -->
     <!-- od 1.13: „Co zrobimy sami” – mikrofon (nagranie próbne, rozpoznawanie mowy), odbieranie i rozłączanie połączeń przez X5 -->
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
+    <uses-permission android:name="android.permission.READ_SMS" />
+    <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />
+    <uses-permission android:name="android.permission.CHANGE_WIFI_STATE" />
     <uses-permission android:name="android.permission.ANSWER_PHONE_CALLS" />
     <uses-permission android:name="android.permission.KILL_BACKGROUND_PROCESSES" />
     <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />

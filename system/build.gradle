@@ -7,10 +7,12 @@ android {
         applicationId 'pl.lewym90.x5system'
         minSdk 24
         targetSdk 34
-        versionCode 28
-        versionName '1.14.1'
+        versionCode 29
+        versionName '1.14.2'
+        ndk { abiFilters 'armeabi-v7a' }   // radio (RK3326) ma Androida 32-bitowego
     }
     buildFeatures { buildConfig true }
+    packagingOptions { jniLibs { useLegacyPackaging true } }   // biblioteka mowy spakowana – mniejszy plik do pobrania
     signingConfigs {
         x5 {
             storeFile rootProject.file('klucz/x5.jks')
@@ -34,6 +36,7 @@ android {
 
 dependencies {
     implementation 'com.google.zxing:core:3.5.3'
+    implementation files('libs/vosk-android-0.3.47.jar', 'libs/jna-5.13.0-android.jar')   // mowa bez internetu (Apache 2.0)
     testImplementation 'junit:junit:4.13.2'
     testImplementation 'org.robolectric:robolectric:4.10.3'
 }
