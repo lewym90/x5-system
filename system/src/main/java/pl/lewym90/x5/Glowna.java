@@ -1122,7 +1122,7 @@ public class Glowna extends Activity {
         zad(l, Motyw.prefs(this).getLong(Badanie.P_ZROBIONE, 0) > 0, "badanie radia", "Sprawdź, co zrobimy sami w radiu",
                 "FM, muzyka, AUX, korektor, ekran, mikrofon, telefon, auto · ok. 25 min, X5 tylko patrzy", "Sprawdź", () -> startTestu(TestWAucie.B_START), false);
         zad(l, Motyw.prefs(this).getLong(Sterowanie.P_ZROBIONE, 0) > 0, "sterowanie radiem", "Sprawdź sterowanie radiem",
-                "FM, korektor, ekran, aplikacje, telefon, iPhone, mikrofon · ok. 50 min", "Sprawdź", () -> startTestu(TestWAucie.S_START), false);
+                "FM, korektor, ekran, aplikacje, telefon, iPhone, mikrofon · ok. 60 min", "Sprawdź", () -> startTestu(TestWAucie.S_START), false);
         boolean lok = zgoda(Manifest.permission.ACCESS_FINE_LOCATION);
         zad(l, lok, "lokalizacja", "Zezwól na lokalizację", "mapa, prędkość, pogoda i fotoradary", "Zezwól",
                 () -> requestPermissions(new String[] { Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION }, 1), false);
@@ -1590,7 +1590,7 @@ public class Glowna extends Activity {
         wiersz(p, "Co zrobimy sami – sprawdź radio", bad ? "sprawdzone – możesz powtórzyć" : "FM, muzyka, AUX, korektor, ekran, mikrofon, telefon, auto · ok. 25 min, tylko odczyt",
                 bad ? OK : INFO, "Sprawdź", () -> startTestu(TestWAucie.B_START));
         boolean ster = Motyw.prefs(this).getLong(Sterowanie.P_ZROBIONE, 0) > 0;
-        wiersz(p, "Sterowanie radiem – sprawdź", ster ? "sprawdzone – możesz powtórzyć" : "FM, korektor, ekran, aplikacje, telefon, iPhone, mikrofon · ok. 50 min, zmiana na chwilę i powrót",
+        wiersz(p, "Sterowanie radiem – sprawdź", ster ? "sprawdzone – możesz powtórzyć" : "FM, korektor, ekran, aplikacje, telefon, iPhone, mikrofon · ok. 60 min, zmiana na chwilę i powrót",
                 ster ? OK : INFO, "Sprawdź", () -> startTestu(TestWAucie.S_START));
         if (SerwerX5.polaczony(this)) {
             LinearLayout r2 = Ui.poziom(this, 14);

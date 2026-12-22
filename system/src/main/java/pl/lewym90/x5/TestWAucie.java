@@ -1500,7 +1500,10 @@ final class TestWAucie {
 
     private static final String[] S_SEKCJE = { "", "", "Radio FM", "Korektor i dźwięk", "Ekran", "Otwarte aplikacje", "", "", "", "" };
 
+    private boolean tylkoFm = false;   // od 1.14.1: samo radio FM (odbiór)
+
     private void sDalej() {
+        if (tylkoFm && krok > S_FM && krok < S_KONIEC) krok = S_KONIEC;
         sProby = null; czekamDo = 0;
         telStop();
         g.dopiszDiag("── KROK: " + NAZWY[krok] + " ──");
@@ -1533,7 +1536,7 @@ final class TestWAucie {
             Motyw.prefs(g).edit().putString(Sterowanie.P_MIKRO, n.zrodlo + "|" + n.hz + "|" + n.kanaly + "|" + (n.urz == null ? "" : n.urz.getType())).apply();
             Sterowanie.log("Mikrofon do asystenta: " + n.opis);
         }
-        if (!przerwane) Motyw.prefs(g).edit().putLong(Sterowanie.P_ZROBIONE, System.currentTimeMillis()).apply();
+        if (!przerwane && !tylkoFm) Motyw.prefs(g).edit().putLong(Sterowanie.P_ZROBIONE, System.currentTimeMillis()).apply();
         StringBuilder r = new StringBuilder(Sterowanie.raport());
         try { r.append(IphonePierwszy.raport(g)); } catch (Throwable t) { r.append("IPHONE: ").append(t).append('\n'); }
         try { r.append(OtwarteAplikacje.raport(g)); } catch (Throwable t) { r.append("OTWARTE APLIKACJE: ").append(t).append('\n'); }
@@ -1550,8 +1553,9 @@ final class TestWAucie {
                 "Najpierw X5 sam czyta radio (ok. 3 min) – niczego nie dotykaj.",
                 "Potem po kolei: radio FM, korektor, ekran, zamykanie aplikacji, telefon, iPhone, mikrofon.",
                 "Każda zmiana trwa kilka sekund, potem X5 sam wraca do tego, co było. Słuchasz i odpowiadasz.");
-        uwaga("Ok. 50 minut. Gdy coś nie zadziała, X5 od razu sprawdzi inną drogę. Każdą próbę możesz pominąć. Przycisków kierownicy X5 nie rusza.");
-        przycisk(dol, "Zaczynam", true, () -> { Sterowanie.start(g); Jazda.start(g); dalej(S_AUTO); });
+        uwaga("Ok. 60 minut, samo radio FM ok. 30. Gdy coś nie zadziała, X5 od razu sprawdzi inną drogę. Każdą próbę możesz pominąć. Przycisków kierownicy X5 nie rusza.");
+        przycisk(dol, "Tylko radio FM", false, () -> { tylkoFm = true; Sterowanie.start(g); Jazda.start(g); dalej(S_AUTO); });
+        przycisk(dol, "Zaczynam", true, () -> { tylkoFm = false; Sterowanie.start(g); Jazda.start(g); dalej(S_AUTO); });
     }
 
     private void sAuto() {
@@ -1596,6 +1600,7 @@ final class TestWAucie {
         if (p.stan < 4) {
             tvCzas = Ui.tekst(g, p.stan == 1 ? "Robię…" : p.stan == 3 ? "Wracam do tego, co było…" : "", 30, m.akcent, Ui.J500);
             tresc.addView(tvCzas, Ui.lpM(Ui.MATCH, Ui.WRAP, 0, 22, 0, 0));
+            if (p.stan == 1 && p.mozeStop) przycisk(dol, "Zakończ", true, () -> p.stop = true);
             if (p.stan == 2) {
                 if (p.wynik != null) sWynik(p.wynik);
                 przycisk(dol, "Wróć teraz", false, Sterowanie::wrocTeraz);

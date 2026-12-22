@@ -78,7 +78,8 @@ final class Sterowanie {
 
     /** Jedyne polecenia zmieniające coś, które X5 w ogóle wyśle. Reszta: tylko get/is/has/support. */
     static final Set<String> DOZWOLONE = new HashSet<>(Arrays.asList(
-            "playRadio", "radioCmd", "stopSeek", "saveFreqToBand", "registerCallback", "unregisterCallback",
+            "playRadio", "radioCmd", "stopSeek", "setFMSeekSensitivity", "setRdsEnabled", "setRadioANT",
+            "setState",   // tylko przez przelacznikRadia: numer stanu ze stałej w kodzie radia (AF, mono, LOC) i powrót "saveFreqToBand", "registerCallback", "unregisterCallback",
             "setBass", "setMiddle", "setTreble", "setMicType", "setMicVolume", "setEqValues", "setBalance", "setLoudnessOn", "setMasterVolume", "setMicMuted",
             "registerVolumeCallback", "unregisterVolumeCallback", "registerAppStateCallback", "unregisterAppStateCallback", "killApp",
             "registerSignalListener", "unregisterSignalListener"));
@@ -189,8 +190,8 @@ final class Sterowanie {
     /** Tabela z raportu 1.13.1 (com.imotor.framework.jar) – gdy w radiu nie uda się przeczytać kodu. nazwa:kod:zwraca:parametry */
     private static final String[][] ZNANE = {
             { RADIO, "registerCallback:1:I:Ljava/lang/String;,@", "unregisterCallback:2:I:Ljava/lang/String;,@", "radioCmd:3:I:I", "getPlayingFreq:4:I:",
-                    "playRadio:5:I:I,I", "getArea:7:I:", "getFMSeekSensitivity:9:I:", "getAMSeekSensitivity:11:I:", "getRadioImplType:13:I:", "stopSeek:14:I:",
-                    "saveFreqToBand:16:I:I,I,I", "isRdsEnabled:18:Z:", "isBandModeValid:21:Z:I", "getState:22:I:I", "getBandTypeInfo:24:O:I" },
+                    "playRadio:5:I:I,I", "getArea:7:I:", "getFMSeekSensitivity:9:I:", "setFMSeekSensitivity:10:I:I", "getAMSeekSensitivity:11:I:", "getRadioImplType:13:I:", "stopSeek:14:I:",
+                    "saveFreqToBand:16:I:I,I,I", "isRdsEnabled:18:Z:", "setRdsEnabled:19:I:Z", "setState:23:I:I,I", "isBandModeValid:21:Z:I", "getState:22:I:I", "getBandTypeInfo:24:O:I" },
             { AUDIO, "isMuted:5:Z:", "getMasterVolumeRange:8:O:", "setMasterVolume:9:V:I", "getMasterVolume:11:I:", "setMicMuted:12:V:Z", "isMicMuted:13:Z:",
                     "setMicVolume:14:V:I", "getMicVolume:16:I:", "getNaviAudioRate:22:I:", "getSpeedCompLevel:26:I:", "registerVolumeCallback:33:Z:@", "unregisterVolumeCallback:34:Z:@",
                     "getBalanceRectWidthHeight:36:[I:", "getBalancePos:37:[I:", "getSpeakersInfos:38:[Ljava/lang/String;:", "setBalance:39:[Ljava/lang/String;:I,I",
@@ -200,7 +201,7 @@ final class Sterowanie {
                     "isLoudnessOn:82:Z:", "getLoudness:84:I:", "isSubwooferEnabled:91:Z:", "getSubwooferLevel:93:I:", "getTopAudioFocusPkg:103:Ljava/lang/String;:",
                     "getAudioFocusStack:104:Ljava/util/List;:", "getOutputDevice:116:I:", "getRadioState:118:I:", "getStreamVolumeOffset:120:I:I",
                     "getStreamVolumeOffsetRange:121:O:I" },
-            { SPRZET, "isBacklightOn:4:Z:", "getLcdBacklightRange:7:O:", "getLcdBacklight:8:I:", "getDisplayType:20:I:", "isRadioANT:33:Z:", "setMicType:35:Z:I", "getMicType:36:I:",
+            { SPRZET, "isBacklightOn:4:Z:", "getLcdBacklightRange:7:O:", "getLcdBacklight:8:I:", "getDisplayType:20:I:", "setRadioANT:32:Z:Z", "isRadioANT:33:Z:", "setMicType:35:Z:I", "getMicType:36:I:",
                     "getBrightnessRange:37:O:", "getDefaultBrightness:38:I:", "getBrightness:39:I:", "getSaturationRange:41:O:", "getSaturation:43:I:",
                     "getContrastRange:45:O:", "getContrast:47:I:", "getHueRange:49:O:", "getHue:51:I:", "getColorTempRange:53:O:", "getColorTemp:55:I:",
                     "getCpuTemperature:67:I:" },
@@ -758,6 +759,8 @@ final class Sterowanie {
         volatile String wynik, powrot;
         volatile long trzymaDo;
         boolean potwierdz;
+        boolean mozeStop;          // długa próba (jazda) – przycisk „Zakończ”
+        volatile boolean stop;
         String zapas;              // próba zapasowa: czego dotyczy (na ekranie)
         Potrzebna potrzebna;       // null = zawsze; inaczej tylko, gdy poprzednia droga zawiodła
         Proba zapas(String czego, Potrzebna p) { zapas = czego; potrzebna = p; return this; }
@@ -772,7 +775,7 @@ final class Sterowanie {
     /** Próba w tle: zrób → trzymaj sek → wróć. Odśwież woła się na wątku ekranu po każdej zmianie stanu. */
     static void uruchom(Context c, Proba p, Runnable odswiez) {
         if (watek != null && watek.isAlive()) return;
-        p.stan = 1; p.wynik = null; p.powrot = null; p.zmiana = false;
+        p.stan = 1; p.wynik = null; p.powrot = null; p.zmiana = false; p.stop = false;
         H.post(odswiez);
         final Context a = c.getApplicationContext();
         watek = new Thread(() -> {
@@ -911,6 +914,7 @@ final class Sterowanie {
         };
         l.add(r);
         zapasyFm(c, l, st);
+        for (Proba x : l) if (x.mozeStop) { l.remove(x); l.add(x); break; }   // jazda na końcu – reszta na postoju
         return l;
     }
 
@@ -1110,6 +1114,7 @@ final class Sterowanie {
         l.add(u);
 
         l.add(korektorAndroida("Korektor Androida na radiu FM", "FM – korektor Androida", c));
+        odbior(c, l);
 
         if (c instanceof Glowna) {
             final Glowna g = (Glowna) c;
@@ -1127,6 +1132,278 @@ final class Sterowanie {
             };
             l.add(p);
         }
+    }
+
+    // ------------------------------------------------------------------ odbiór FM (od 1.14.1): antena, sygnał, przeskakiwanie
+    /** Stacje w Lublinie (wykazy z 22.12.2026) – do rozpoznania w przeglądzie pasma. */
+    static final double[] LUBLIN = { 87.9, 89.3, 89.9, 90.8, 91.8, 92.9, 93.8, 95.6, 97.0, 98.2, 99.0, 101.1, 102.2, 103.6, 104.2, 106.1, 107.0, 107.6 };
+
+    static int[] stany() {
+        int[] w = new int[32];
+        for (int i = 0; i < 32; i++) { Integer v = wolaj(U_RADIO, RADIO, "getState", i).liczba(); w[i] = v == null ? Integer.MIN_VALUE : v; }
+        return w;
+    }
+
+    private static String opisStanow(int[] s) {
+        StringBuilder b = new StringBuilder();
+        for (int i = 0; i < s.length; i++) if (s[i] != Integer.MIN_VALUE && s[i] != 0) b.append(b.length() > 0 ? " " : "").append(i).append('=').append(s[i]);
+        return b.length() == 0 ? "same zera" : b.toString();
+    }
+
+    private static String roznicaStanow(int[] a, int[] b) {
+        StringBuilder s = new StringBuilder();
+        for (int i = 0; i < a.length; i++) if (a[i] != b[i]) s.append(s.length() > 0 ? ", " : "").append(i).append(": ").append(a[i]).append(" → ").append(b[i]);
+        return s.length() == 0 ? "bez zmian" : s.toString();
+    }
+
+    /** Strojenie bez czekania na potwierdzenie (przegląd pasma). */
+    private static void szybko(int pasmo, int f) {
+        if (pasmoStrojenia != null) pasmo = pasmoStrojenia;
+        boolean k = kolejnosc == null || kolejnosc;
+        wolaj(U_RADIO, RADIO, "playRadio", k ? pasmo : f, k ? f : pasmo);
+    }
+
+    private static void zapiszPowrot(Context c, int[] st) throws Pomin {
+        Integer f0 = czestotliwosc();
+        if (f0 == null) throw new Pomin("radio nie podaje częstotliwości – czy gra radio FM?");
+        st[0] = f0; st[1] = pasmo(); st[2] = skala(f0);
+        boolean k = kolejnosc == null || kolejnosc;
+        zapamietaj(c, usl(U_RADIO, RADIO, "playRadio", k ? st[1] : f0, k ? f0 : st[1]));
+    }
+
+    /** Numer stanu, który w przeglądzie zmieniał się najbardziej – najpewniej siła sygnału; -1, gdy żaden. */
+    static int stanSygnalu(List<int[]> przeglad) {
+        int naj = -1, ile = 3;
+        for (int i = 0; i < 32; i++) {
+            Set<Integer> r = new HashSet<>();
+            for (int[] p : przeglad) if (p[i] != Integer.MIN_VALUE && p[i] >= -130 && p[i] <= 255) r.add(p[i]);
+            if (r.size() > ile) { ile = r.size(); naj = i; }
+        }
+        return naj;
+    }
+
+    private static void odbior(Context c, List<Proba> l) {
+        final int[] st = new int[3];
+
+        Proba a = new Proba("Zasilanie anteny", "X5 włączy radio na słabszą stację (Eska 103,6), a potem na 8 s przełączy zasilanie anteny. Dźwięk może na chwilę zniknąć – to normalne.", 8)
+                .pyt("Odbiór – zasilanie anteny", "Co się stało po przełączeniu?", "Lepiej", "Gorzej", "Bez zmian", "Zniknął dźwięk");
+        final Boolean[] ant = new Boolean[1];
+        a.zrob = () -> {
+            ant[0] = sprzet("isRadioANT").tak();
+            if (ant[0] == null) throw new Pomin("radio nie podaje, czy zasila antenę");
+            zapiszPowrot(c, st);
+            zapamietaj(c, usl(U_SPRZET, SPRZET, "setRadioANT", ant[0]));
+            a.zmiana = true;
+            nastaw(st[1], (int) Math.round(103.6 * st[2]));
+            Thread.sleep(4000);
+            int[] przed = stany();
+            Odp o = sprzet("setRadioANT", !ant[0]);
+            Thread.sleep(2500);
+            return "zasilanie anteny było " + (ant[0] ? "WŁĄCZONE" : "WYŁĄCZONE") + ", teraz " + (ant[0] ? "wyłączam" : "włączam") + ": " + o + ", radio podaje " + sprzet("isRadioANT") + "\nstany: " + roznicaStanow(przed, stany());
+        };
+        a.cofnij = () -> { sprzet("setRadioANT", ant[0]); return "zasilanie anteny z powrotem: " + sprzet("isRadioANT") + "; " + wroc(st); };
+        l.add(a);
+
+        String[][] moje = { { "RMF FM", "89.3" }, { "Radio ZET", "107.0" }, { "ESKA", "103.6" }, { "Radio Freee", "89.9" } };
+        for (String[] m : moje) {
+            Proba p = new Proba("Odbiór: " + m[0] + " " + m[1].replace('.', ','), "X5 nastawi tę stację na 10 s i zmierzy odbiór. Posłuchaj, czy gra czysto.", 1)
+                    .pyt("Odbiór – " + m[0], "Jak grała?", "Czysto", "Trochę szumi", "Trzeszczy", "Nie słychać", "To inna stacja");
+            p.zrob = () -> {
+                zapiszPowrot(c, st);
+                p.zmiana = true;
+                int cel = (int) Math.round(Double.parseDouble(m[1]) * st[2]);
+                String w = nastaw(st[1], cel);
+                int skoki = 0;
+                for (int i = 0; i < 9; i++) {
+                    Thread.sleep(1000);
+                    Integer f = freq();
+                    if (f != null && f != cel) { skoki++; log("  SKOK na " + mhz(f, st[2])); }
+                    log("  " + (i + 1) + " s: " + opisStanow(stany()));
+                }
+                return w + ", nazwa: " + stacja() + ", przeskoków: " + skoki;
+            };
+            p.cofnij = () -> wroc(st);
+            l.add(p);
+        }
+
+        Proba s = new Proba("Przegląd całego pasma", "X5 przejdzie po kolei od 87,5 do 108 MHz i zapisze siłę sygnału (ok. 3 min, będzie szumieć – ścisz). Tak powstanie lista „Wszystkie stacje”.", 1);
+        s.zrob = () -> {
+            zapiszPowrot(c, st);
+            s.zmiana = true;
+            List<int[]> stany = new ArrayList<>();
+            List<Integer> cz = new ArrayList<>();
+            log("  PRZEGLĄD co 0,1 MHz:");
+            for (int d = 875; d <= 1080; d++) {
+                int f = Math.round(d * (st[2] / 10f));
+                szybko(st[1], f);
+                Thread.sleep(300);
+                Integer jest = freq();
+                int[] x = stany();
+                stany.add(x); cz.add(jest);
+                log("  " + d / 10 + "," + d % 10 + (jest != null && jest == f ? "" : " (radio: " + jest + ")") + "  " + opisStanow(x));
+                if (d == 885) { int dobre = 0; for (int i = 0; i < cz.size(); i++) if (cz.get(i) != null && cz.get(i) == Math.round((875 + i) * (st[2] / 10f))) dobre++; if (dobre == 0) throw new Pomin("radio nie przyjmuje strojenia"); }
+            }
+            int nr = stanSygnalu(stany);
+            log("  STACJE (po 5 s na nazwę):");
+            StringBuilder n = new StringBuilder();
+            for (double x : LUBLIN) {
+                int f = (int) Math.round(x * st[2]);
+                szybko(st[1], f);
+                Set<String> nazwy = new java.util.LinkedHashSet<>();
+                for (int i = 0; i < 10; i++) { Thread.sleep(500); Bundle b = fm; if (i > 2 && b != null) nazwy.add(String.valueOf(b.get("Media_PsName")).trim()); }
+                log("  " + x + ": " + nazwy + "  " + opisStanow(stany()));
+                nazwy.remove(""); nazwy.remove("null");
+                if (!nazwy.isEmpty()) n.append(n.length() > 0 ? ", " : "").append(nazwy.iterator().next());
+            }
+            return "zmierzone 206 miejsc; " + (nr < 0 ? "żaden odczyt nie wygląda na siłę sygnału" : "siła sygnału to najpewniej odczyt nr " + nr) + "\nnazwy: " + (n.length() == 0 ? "brak" : n);
+        };
+        s.cofnij = () -> wroc(st);
+        l.add(s);
+
+        final Proba af = przelacznikRadia(c, "Skakanie po częstotliwościach", "Radio samo szuka innej częstotliwości, gdy stacja słabnie (skrót AF). X5 przełączy to na 6 s i wróci.", "AF", "(?i)(.*_)?AF(_.*)?");
+        l.add(af);
+        Proba r = new Proba("Skakanie – inna droga", "X5 wyłączy na 6 s odczyt RDS (nazwy stacji i skakanie), potem włączy.", 6)
+                .pyt("Odbiór – bez RDS", "Radio grało dalej tę samą stację?", "Tak", "Nie").zapas("w radiu nie ma osobnego przełącznika skakania", o -> !af.udana());
+        final Boolean[] rds = new Boolean[1];
+        r.zrob = () -> {
+            rds[0] = radio("isRdsEnabled").tak();
+            if (rds[0] == null) throw new Pomin("radio nie podaje, czy RDS działa");
+            zapamietaj(c, usl(U_RADIO, RADIO, "setRdsEnabled", rds[0]));
+            int[] przed = stany();
+            r.zmiana = true;
+            radio("setRdsEnabled", !rds[0]);
+            Thread.sleep(500);
+            return "RDS " + (rds[0] ? "działał" : "był wyłączony") + ", teraz " + radio("isRdsEnabled") + "; stany: " + roznicaStanow(przed, stany());
+        };
+        r.cofnij = () -> { radio("setRdsEnabled", rds[0]); return "RDS z powrotem: " + radio("isRdsEnabled"); };
+        l.add(r);
+        final Proba mono = przelacznikRadia(c, "Mono zamiast stereo", "Mono zwykle mniej szumi na słabej stacji. X5 przełączy na 6 s i wróci. Słuchaj szumu.", "mono", "(?i)(.*_)?(MONO|STEREO|ST)(_.*)?");
+        l.add(mono);
+        final Proba loc = przelacznikRadia(c, "Tylko mocne stacje", "Szukanie zatrzymuje się tylko na mocnych stacjach (skrót LOC). X5 przełączy na 6 s i wróci.", "tylko mocne", "(?i)(.*_)?(LOC|LOCAL|DX|LOC_?DX)(_.*)?");
+        l.add(loc);
+
+        Proba q = new Proba("Czułość szukania", "X5 trzy razy zmieni czułość i za każdym razem poszuka 4 stacji (ok. 1 min), potem wróci.", 1);
+        final Integer[] cz0 = new Integer[1];
+        q.zrob = () -> {
+            cz0[0] = radio("getFMSeekSensitivity").liczba();
+            if (cz0[0] == null) throw new Pomin("radio nie podaje czułości");
+            Map.Entry<String, Integer> k = stala("\\.radio\\.", "(?i).*SEEK.*(UP|NEXT|FORWARD|INC|ADD).*|(?i).*(NEXT|UP)_?SEEK.*");
+            zapiszPowrot(c, st);
+            zapamietaj(c, usl(U_RADIO, RADIO, "setFMSeekSensitivity", cz0[0]));
+            q.zmiana = true;
+            StringBuilder w = new StringBuilder();
+            for (int v : new int[] { cz0[0], cz0[0] + 1, Math.max(0, cz0[0] - 1) }) {
+                radio("setFMSeekSensitivity", v);
+                Integer jest = radio("getFMSeekSensitivity").liczba();
+                w.append("czułość ").append(v).append(jest != null && jest == v ? "" : " (radio nie przyjęło)").append(": ");
+                nastaw(st[1], Math.round(875 * (st[2] / 10f)));
+                for (int i = 0; i < 4; i++) {
+                    Integer f = freq();
+                    if (k != null) radio("radioCmd", k.getValue());
+                    else if (c instanceof Glowna) ((Glowna) c).odt.nastepnyPrzez(Odtwarzacz.P_FM);
+                    else break;
+                    Thread.sleep(400);
+                    Integer n = czekajNa(null, f, 6000), po;
+                    for (int j = 0; j < 12 && n != null; j++) { Thread.sleep(400); po = freq(); if (n.equals(po)) break; n = po; }   // aż przestanie szukać
+                    w.append(n == null ? "?" : mhz(n, st[2])).append(' ');
+                }
+                w.append('\n');
+            }
+            return w.toString().trim();
+        };
+        q.cofnij = () -> { radio("stopSeek"); radio("setFMSeekSensitivity", cz0[0]); return "czułość z powrotem: " + radio("getFMSeekSensitivity") + "; " + wroc(st); };
+        l.add(q);
+
+        if (c instanceof Glowna) {
+            final Glowna g = (Glowna) c;
+            Proba p = new Proba("Podgląd przycisków w fabrycznym radiu", "X5 otworzy radio i będzie patrzył. Stuknij po kolei każdy przycisk ze skrótem (AF, TA, LOC, ST, PTY…) – dwa razy, żeby wrócił. Potem „domek”.", 0)
+                    .pyt("Odbiór – podgląd skrótów", "Jakie skróty tam były?", "AF, TA i inne", "Tylko kilka", "Nie było żadnych")
+                    .zapas("X5 nie znalazł w radiu któregoś przełącznika", o -> !af.udana() || !mono.udana() || !loc.udana());
+            p.zrob = () -> {
+                Map<String, java.util.concurrent.Callable<String>> o = new LinkedHashMap<>();
+                for (int i = 0; i <= 31; i++) { final int k = i; o.put("stan " + k, () -> wolaj(U_RADIO, RADIO, "getState", k).tekst); }
+                o.put("RDS", () -> wolaj(U_RADIO, RADIO, "isRdsEnabled").tekst);
+                return podgladaj(g, () -> g.uruchomCicho(Odtwarzacz.P_FM), 90, o);
+            };
+            l.add(p);
+        }
+
+        Proba j = new Proba("Jazda próbna", "X5 włączy słabszą stację (Eska 103,6). Stuknij „Zrób” i dopiero potem rusz. Jedź 5–10 minut i NIE dotykaj ekranu. X5 zapisze, kiedy radio gubi stację i przeskakuje. Zatrzymaj się i stuknij „Zakończ”.", 0)
+                .pyt("Odbiór – jazda", "Radio samo zmieniło stację w czasie jazdy?", "Tak", "Nie", "Tylko trzeszczało");
+        j.mozeStop = true;
+        j.zrob = () -> {
+            zapiszPowrot(c, st);
+            j.zmiana = true;
+            String w = nastaw(st[1], (int) Math.round(103.6 * st[2]));
+            int sk = st[2], skoki = 0, s0 = 0;
+            Integer ost = freq();
+            int[] x0 = stany();
+            for (; s0 < 20 * 60 && !j.stop; s0++) {
+                Thread.sleep(1000);
+                Integer f = freq();
+                int[] x = stany();
+                if (f != null && !f.equals(ost)) { skoki++; log("  " + czas() + "  SKOK " + mhz(ost, sk) + " → " + mhz(f, sk) + "  „" + stacja() + "”, stany przed: " + opisStanow(x0)); ost = f; }
+                if (!Arrays.equals(x, x0)) log("  " + czas() + "  " + roznicaStanow(x0, x));
+                x0 = x;
+            }
+            return "strojenie: " + w + "; zapisane " + s0 / 60 + " min " + s0 % 60 + " s, przeskoków: " + skoki;
+        };
+        j.cofnij = () -> wroc(st);
+        l.add(j);
+    }
+
+    /**
+     * Przełącznik radia (AF, mono, LOC): numer TYLKO ze stałej w kodzie radia – nic nie zgadujemy, bo nieznane polecenie
+     * mogłoby np. nadpisać ulubione. Stała polecenia → radioCmd (drugi raz = powrót), stała stanu → setState z powrotem.
+     */
+    static Proba przelacznikRadia(Context c, String tytul, String opis, String krotko, String wzor) {
+        Proba p = new Proba(tytul, opis, 6).pyt("Odbiór – " + krotko, "Jak grało po przełączeniu?", "Lepiej", "Gorzej", "Bez różnicy");
+        final Runnable[] powrot = new Runnable[1];
+        final int[][] przed = new int[1][];
+        p.zrob = () -> {
+            Map.Entry<String, Integer> cmd = null, stan = null;
+            synchronized (STALE) {
+                for (Map.Entry<String, Map<String, Object>> e : STALE.entrySet()) {
+                    if (!e.getKey().matches("(?i).*radio.*")) continue;
+                    for (Map.Entry<String, Object> f : e.getValue().entrySet()) {
+                        String n = f.getKey();
+                        if (!(f.getValue() instanceof Integer) || !n.matches(wzor) || n.matches("(?i).*(STORE|SAVE|SCAN|AUTO|SEEK|AREA|FREQ|BAND).*")) continue;
+                        Map.Entry<String, Integer> x = new java.util.AbstractMap.SimpleEntry<>(n, (Integer) f.getValue());
+                        log("  stała: " + e.getKey() + "." + n + " = " + f.getValue());
+                        if (n.matches("(?i).*(CMD|COMMAND|KEY).*")) { if (cmd == null) cmd = x; }
+                        else if (n.matches("(?i).*(STATE|STATUS).*") && x.getValue() >= 0 && x.getValue() < 64) { if (stan == null) stan = x; }
+                    }
+                }
+            }
+            if (cmd == null && stan == null) throw new Pomin("w kodzie radia nie ma takiego przełącznika pod czytelną nazwą");
+            przed[0] = stany();
+            if (stan != null) {
+                Integer v = radio("getState", stan.getValue()).liczba();
+                if (v != null && (v == 0 || v == 1)) {
+                    final int nr = stan.getValue(), v0 = v;
+                    zapamietaj(c, usl(U_RADIO, RADIO, "setState", nr, v0));
+                    p.zmiana = true;
+                    powrot[0] = () -> radio("setState", nr, v0);
+                    radio("setState", nr, 1 - v0);
+                    Thread.sleep(500);
+                    Integer t = radio("getState", nr).liczba();
+                    if (t != null && t == 1 - v0) return stan.getKey() + ": " + v0 + " → " + t;
+                    powrot[0].run();
+                    if (cmd == null) return stan.getKey() + ": NIE UDAŁO SIĘ, radio zostaje przy " + t;
+                }
+            }
+            if (cmd == null) throw new Pomin("przełącznik jest, ale radio nie podaje jego stanu");
+            final int k = cmd.getValue();
+            p.zmiana = true;
+            radio("radioCmd", k);
+            Thread.sleep(700);
+            int[] po = stany();
+            boolean zmienil = !Arrays.equals(przed[0], po);
+            powrot[0] = () -> { if (zmienil) radio("radioCmd", k); };
+            return cmd.getKey() + ": stany " + roznicaStanow(przed[0], po) + (zmienil ? "" : " – NIE UDAŁO SIĘ");
+        };
+        p.cofnij = () -> { if (powrot[0] != null) powrot[0].run(); Thread.sleep(500); return "z powrotem: " + roznicaStanow(przed[0], stany()); };
+        return p;
     }
 
     private static Proba korektorAndroida(String tytul, String klucz, Context c) {

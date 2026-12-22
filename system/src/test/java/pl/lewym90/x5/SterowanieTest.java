@@ -134,7 +134,7 @@ public class SterowanieTest {
         Radio r = new Radio(true);
         Sterowanie.BINDERY.put(Sterowanie.U_RADIO, r);
         List<Sterowanie.Proba> l = Sterowanie.probyFm(c);
-        assertEquals("7 prób + zapasowa, ulubione X5, korektor na FM", 10, l.size());
+        assertEquals("7 prób + zapasowa, ulubione X5, korektor na FM, 12 prób odbioru", 22, l.size());
 
         Sterowanie.Proba p = l.get(0);
         String w = p.zrob.zrob();
@@ -242,13 +242,63 @@ public class SterowanieTest {
         assertNull(Motyw.prefs(c).getString(Sterowanie.P_COFNIJ, null));
     }
 
+    /** Odbiór: zasilanie anteny wraca, przełącznik tylko ze stałej z kodu, siła sygnału rozpoznana. */
+    @Test public void odbiorFm() throws Exception {
+        final List<String> w = new ArrayList<>();
+        final boolean[] ant = { false };
+        final int[] stan = new int[32]; stan[7] = 1;
+        final int[] freq = { 9560 };
+        Sterowanie.BINDERY.put(Sterowanie.U_SPRZET, new Binder() {
+            @Override protected boolean onTransact(int code, Parcel d, Parcel r, int f) {
+                d.enforceInterface(Sterowanie.SPRZET);
+                if (code == 32) { ant[0] = d.readInt() != 0; w.add("ant " + ant[0]); }
+                r.writeNoException(); r.writeInt(ant[0] ? 1 : 0); return true;
+            }
+        });
+        Sterowanie.BINDERY.put(Sterowanie.U_RADIO, new Binder() {
+            @Override protected boolean onTransact(int code, Parcel d, Parcel r, int f) {
+                d.enforceInterface(Sterowanie.RADIO);
+                int o = 0;
+                if (code == 4) o = freq[0]; else if (code == 5) { d.readInt(); freq[0] = d.readInt(); }
+                else if (code == 22) o = stan[d.readInt()]; else if (code == 23) { int n = d.readInt(); stan[n] = d.readInt(); w.add("stan " + n + "=" + stan[n]); }
+                else if (code == 3) w.add("cmd " + d.readInt());
+                r.writeNoException(); r.writeInt(o); return true;
+            }
+        });
+        Sterowanie.kolejnosc = true;
+        List<Sterowanie.Proba> l = Sterowanie.probyFm(c);
+        Sterowanie.Proba a = l.get(10);
+        String x = a.zrob.zrob();
+        assertTrue(x, x.contains("WYŁĄCZONE") && ant[0]);
+        assertEquals(10360, freq[0]);
+        a.cofnij.zrob();
+        assertFalse(ant[0]);
+        assertEquals(9560, freq[0]);
+
+        Sterowanie.Proba af = Sterowanie.przelacznikRadia(c, "t", "o", "AF", "(?i)(.*_)?AF(_.*)?");
+        w.clear();
+        try { af.zrob.zrob(); fail(); } catch (Sterowanie.Pomin e) { assertTrue("bez stałej nic nie wysyłamy", w.isEmpty()); }
+        java.util.Map<String, Object> st = new java.util.HashMap<>();
+        st.put("STATE_AF", 7); st.put("CMD_AUTO_STORE_AF", 99);
+        Sterowanie.STALE.put("com.imotor.framework.radio.RadioConst", st);
+        af.zrob.zrob();
+        assertEquals(0, stan[7]);
+        af.cofnij.zrob();
+        assertEquals(1, stan[7]);
+        assertEquals(Arrays.asList("stan 7=0", "stan 7=1"), w);
+
+        List<int[]> p = new ArrayList<>();
+        for (int i = 0; i < 40; i++) { int[] s = new int[32]; s[3] = i % 2; s[12] = 20 + i; s[4] = 8750 + i * 10; p.add(s); }
+        assertEquals(12, Sterowanie.stanSygnalu(p));
+    }
+
     @Test public void poleceniaSpozaListyZablokowane() {
         Sterowanie.BINDERY.put(Sterowanie.U_SPRZET, new Binder() {
             @Override protected boolean onTransact(int code, Parcel d, Parcel r, int f) { fail("nie wolno nic wysłać: " + code); return true; }
         });
         assertTrue(Sterowanie.wolaj(Sterowanie.U_SPRZET, Sterowanie.SPRZET, "setVcom", 1).tekst.startsWith("ZABLOKOWANE"));
         for (String n : new String[] { "setAvdd", "saveLcdConfig", "writePersistentBytes", "setDispPlayResolution", "setArea", "switchWaveband",
-                "setFanMode", "setSource", "setSignalState", "setCanData", "setOuterAMPMute", "setRadioMode", "setState", "hardwareInit", "setRdsEnabled" })
+                "setFanMode", "setSource", "setSignalState", "setCanData", "setOuterAMPMute", "setRadioMode", "hardwareInit", "setIntAMPMute" })
             assertFalse(n, Sterowanie.dozwolona(n));
         assertTrue(Sterowanie.dozwolona("getVcom"));
         assertTrue(Sterowanie.dozwolona("playRadio"));

@@ -15,6 +15,7 @@ import java.io.FileWriter;
 import java.util.List;
 import java.util.concurrent.TimeUnit;
 
+import static org.junit.Assert.assertTrue;
 import static pl.lewym90.x5.EkranyTest.ustaw;
 import static pl.lewym90.x5.EkranyTest.wywolaj;
 import static pl.lewym90.x5.EkranyTest.pole;
@@ -636,7 +637,10 @@ public class NoweTest {
             ekran(a, pf + "02-fm-7-odczyt");
             r.stan = 0; r.wynik = null;
             ustaw(t, "etap", 8); ekran(a, pf + "02-fm-8-zapasowa");
-            ustaw(t, "etap", 11); ekran(a, pf + "02-fm-11-podglad");
+            for (int i = 0; i < l.size(); i++) if (i >= 10) { ustaw(t, "etap", i + 1); ekran(a, pf + "02-fm-" + (i + 1)); }
+            Sterowanie.Proba jz = l.get(l.size() - 2); if (!jz.mozeStop) jz = l.get(l.size() - 1);
+            assertTrue(jz.mozeStop);
+            ustaw(t, "etap", l.indexOf(jz) + 1); jz.stan = 1; ekran(a, pf + "02-fm-jazda"); jz.stan = 0;
             wywolaj(t, "dalej", TestWAucie.S_EQ);
             ekran(a, pf + "03-eq");
             l = (java.util.List<Sterowanie.Proba>) pole(t, "sProby");
