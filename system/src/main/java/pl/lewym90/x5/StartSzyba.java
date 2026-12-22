@@ -123,6 +123,7 @@ final class StartSzyba extends StartNowy {
         vPred = t("", 96, LOD, e2);
         predk.addView(vPred);
         predk.addView(t("km/h", 16, SUB, e4), Ui.lpM(Ui.WRAP, Ui.WRAP, 0, 0, 0, 8));
+        predk.setOnClickListener(x -> g.otworzKomputer());
         Ui.w(e, predk, 40, H - 104 - 128, 520, 128);
 
         // prawy dół: przyjazd albo „Dokąd jedziemy?”

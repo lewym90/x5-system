@@ -317,6 +317,7 @@ final class StartCeramika extends StartNowy {
         v.addView(vPred);
         vJedn = t("km/h", 20, SUB, Ui.J400);
         v.addView(vJedn, Ui.lpM(Ui.WRAP, Ui.WRAP, 0, 2, 0, 0));
+        k.setOnClickListener(x -> g.otworzKomputer());   // karta prędkości otwiera Komputer
         k.addView(v, Ui.lpW(0, Ui.WRAP, 1));
         kreskaPred = Ui.kreska(g, LINIA);
         k.addView(kreskaPred, Ui.lp(2, 84));

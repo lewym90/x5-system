@@ -829,6 +829,83 @@ public class NoweTest {
         c.pause().stop().destroy();
     }
 
+    /** 1.16: Komputer – cztery karty z danymi i puste, wpisywanie (tankowanie, uwaga, serwis, data), pasek „Tankujesz?”. */
+    @Test public void komputer116() throws Exception {
+        SkrajneTest.RAPORT.clear();
+        ActivityController<Glowna> c = Robolectric.buildActivity(Glowna.class).create();
+        Glowna a = StyleEkranowTest.przygotuj(c, false);
+        android.content.SharedPreferences p = a.getSharedPreferences("x5", 0);
+        File wf = new File("/tmp/x5-nowe.txt");
+        String[] style = StartNowy.STYLE, tryby = { "ciemny", "jasny" };
+        if (wf.exists()) { String[] ln = new String(java.nio.file.Files.readAllBytes(wf.toPath()), "UTF-8").split("\n"); if (ln.length > 0 && !ln[0].trim().isEmpty()) style = ln[0].trim().split(","); if (ln.length > 1 && !ln[1].trim().isEmpty()) tryby = ln[1].trim().split(","); }
+        String[] pliki = { "komputer.json", "komputer-stan.json" };
+        for (String tr : tryby) for (String s : style) {
+            p.edit().putString("tryb", tr).putString("styl_startu", s).commit();
+            String pf = "n116-" + s + "-" + tr + "-";
+            for (String n : pliki) new File(a.getFilesDir(), n).delete();
+            Komputer.odNowa(); KomputerEkran.form = null; KomputerEkran.wyborZrobione = false; KomputerEkran.etap = 0; KomputerEkran.okres = 1;
+            for (int k = 0; k < 4; k++) komp(a, k, pf + "pusty" + k);
+            long d = 86_400_000L, t = System.currentTimeMillis();
+            for (int i = 330; i > 0; i--) {   // rok jazd: po jednym odcinku dziennie
+                android.location.Location l = new android.location.Location("gps"); l.setLatitude(51); l.setLongitude(22);
+                l.setTime(t - i * d); Komputer.pozycja(a, l, 60, 0); l.setTime(t - i * d + 1000); Komputer.pozycja(a, l, 60, 1000 * (18 + 260 * Math.pow(Math.abs(Math.sin(i * 0.7)), 9) + i % 23));
+            }
+            double[][] tk = { { 120, 71.2, 7.31, 236100 }, { 100, 68.4, 7.38, 236790 }, { 81, 73, 7.35, 237510 }, { 60, 66.05, 7.49, 238170 }, { 42, 71.5, 7.55, 238880 }, { 25, 64.2, 7.52, 239520 }, { 4, 70, 7.62, 240210 } };
+            for (double[] x : tk) { Komputer.Tank n = new Komputer.Tank(); n.t = t - (long) (x[0] * d); n.l = x[1]; n.cena = x[2]; n.km = x[3]; n.pelno = x[0] != 60; n.gdzie = "Orlen, Kraśnicka 5, Lublin"; Komputer.zapiszTank(a, n, null); }
+            for (int i = 0; i < 1500; i++) { android.location.Location l = new android.location.Location("gps"); l.setLatitude(51.240136); l.setLongitude(22.548792); l.setTime(t - 1500_000L + i * 1000L); Komputer.pozycja(a, l, i % 300 < 60 && i > 60 ? 0 : i == 900 ? 112 : 86, i % 300 < 60 && i > 60 ? 0 : 28.4); }
+            Komputer.naj100 = 10.4; Komputer.wysokosc = 197.4;
+            for (Komputer.Serwis x : Komputer.serwis(a)) {
+                if (x.id.equals("olej")) { x.ostKm = 226900; x.ostT = t - 90 * d; }
+                if (x.id.equals("przeglad")) x.doT = t + 74 * d;
+                if (x.id.equals("oc")) x.doT = t - 2 * d;
+                if (x.id.equals("opony")) { x.zimowe = true; x.ostT = t - 43 * d; }
+                if (x.id.equals("fpaliwa")) x.ostKm = 232000;
+                Komputer.zapiszSerwis(a, x);
+            }
+            Komputer.koszt(a, t, "serwis", "Olej", 1846); Komputer.koszt(a, t, "oplaty", "OC", 940);
+            for (int k = 0; k < 4; k++) komp(a, k, pf + "karta" + k);
+            KomputerEkran.etap = 2; komp(a, 0, pf + "od-tankowania");
+            KomputerEkran.okres = 0; komp(a, 3, pf + "miesiac");
+            KomputerEkran.wyborZrobione = true; komp(a, 2, pf + "zrobione"); KomputerEkran.wyborZrobione = false;
+            wywolaj(a, "tankuje");
+            for (String z : new String[] { "7", "0" }) KomputerEkran.form.pola.get(0).klawisz(z);
+            KomputerEkran.form.akt = 1;
+            komp(a, 1, pf + "tankuje");
+            KomputerEkran.form.uwaga = "Według GPS powinno być ok. 240 240 km. Sprawdź licznik. Dobrze jest? Stuknij Zapisz jeszcze raz.";
+            komp(a, 1, pf + "uwaga");
+            KomputerEkran.form = null;
+            new KomputerEkran(a).tankuje(Komputer.tankowania(a).get(2)); komp(a, 1, pf + "popraw"); KomputerEkran.form = null;
+            java.lang.reflect.Method us = KomputerEkran.class.getDeclaredMethod("ustawSerwis", Komputer.Serwis.class); us.setAccessible(true);
+            for (Komputer.Serwis x : Komputer.serwis(a)) if (x.id.equals("olej") || x.id.equals("opony")) { us.invoke(new KomputerEkran(a), x); komp(a, 2, pf + "form-" + x.id); KomputerEkran.form = null; }
+            // pasek przy stacji
+            Punkty.ustawStacje(Punkty.rozpakuj(new org.json.JSONObject("{n:['Orlen'],a:['Kraśnicka 5, Lublin'],h:[''],la:[5124020],lo:[2254880],ni:[0],ai:[0],hi:[0],f:[0]}")));
+            for (int i = 0; i < 70; i++) { android.location.Location l = new android.location.Location("gps"); l.setLatitude(51.240136); l.setLongitude(22.548792); l.setTime(t + i * 1000L); Komputer.pozycja(a, l, 0, 0); }
+            assertTrue("pasek", Komputer.naStacji() != null);
+            wywolaj(a, "pokaz", "start"); ShadowLooper.idleMainLooper(100, TimeUnit.MILLISECONDS); WygladyTest.zrzut(a, pf + "pasek");
+            Komputer.zalatwione(a, false); Punkty.ustawStacje(null);
+            wywolaj(a, "pokaz", "aplikacje"); ShadowLooper.idleMainLooper(100, TimeUnit.MILLISECONDS); SkrajneTest.zrob(a, pf + "aplikacje", false);
+        }
+        for (String n : pliki) new File(a.getFilesDir(), n).delete();
+        Komputer.odNowa(); Komputer.wysokosc = Double.NaN;
+        p.edit().putString("styl_startu", "klasyczny").putString("tryb", "auto").commit();
+        sprawdzRaport("116");
+        c.pause().stop().destroy();
+    }
+
+    private static void komp(Glowna a, int karta, String zrzut) throws Exception {
+        KomputerEkran.karta = karta;
+        wywolaj(a, "pokaz", "komputer");
+        ShadowLooper.idleMainLooper(100, TimeUnit.MILLISECONDS);
+        SkrajneTest.zrob(a, zrzut, false);
+    }
+
+    private static void sprawdzRaport(String n) throws Exception {
+        try (FileWriter w = new FileWriter("build/ekrany/nowe-" + n + ".txt")) { for (String x : SkrajneTest.RAPORT) w.write(x + "\n"); }
+        List<String> zle = new java.util.ArrayList<>();
+        for (String x : SkrajneTest.RAPORT) for (String w : x.split("\n")) if (!w.trim().isEmpty() && !w.startsWith("==") && !w.contains("[524") && !w.contains("[525")) zle.add(x.split("\n")[0] + w);
+        assertTrue("Problemy na ekranach:\n" + String.join("\n", zle), zle.isEmpty());
+    }
+
     private static void poblize(Glowna a, String zrzut) throws Exception {
         wywolaj(a, "pokaz", "poblize");
         for (int i = 0; i < 40; i++) {   // szukanie idzie w tle

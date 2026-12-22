@@ -514,6 +514,7 @@ abstract class StartNowy {
             pv.addView(vPred);
             pv.addView(t("km/h", 16, SUB, Ui.J400), Ui.lpM(Ui.WRAP, Ui.WRAP, 0, 0, 0, 6));
             predk.addView(pv);
+            predk.setOnClickListener(x -> g.otworzKomputer());
             Ui.w(e, predk, 28, H - 26 - 76, Ui.WRAP, 76);
 
             budujDok();

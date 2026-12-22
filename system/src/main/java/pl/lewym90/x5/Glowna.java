@@ -183,6 +183,7 @@ public class Glowna extends Activity {
         Zagrozenia.pobierzWTle(this, false);
         Punkty.pobierzWTle(this, false, null);
         Jazda.odbiorca = (kto, nr, tekst) -> h.post(() -> { if (wierzch != null) wierzch.sms(kto, nr, tekst); });
+        Komputer.sluchacz = () -> h.post(() -> { if (ekran != null) pasekStacji(); });
         Kilometrowka.sluchacz = () -> h.post(() -> {
             if (status != null) status.odswiez();
             if ("ustawienia".equals(biezacy) && "kilometrowka".equals(sekcja) && !Okna.otwarte(this)) zbuduj();
@@ -280,7 +281,7 @@ public class Glowna extends Activity {
         if (lm != null) try { lm.removeUpdates(lokalizacja); } catch (Throwable ignored) { }
         Sluchacz.zmiana = null;
         Aktualizacja.sluchacz = null; Fotoradary.ekran = null; Jazda.odbiorca = null; Komunikaty.glos = null; MapaView.dlugie = null;
-        Kilometrowka.sluchacz = null;
+        Kilometrowka.sluchacz = null; Komputer.sluchacz = null;
         if (siec != null) try { ((android.net.ConnectivityManager) getSystemService(CONNECTIVITY_SERVICE)).unregisterNetworkCallback(siec); } catch (Throwable ignored) { }
         zakonczNasluch();
     }
@@ -307,6 +308,7 @@ public class Glowna extends Activity {
         if (telefon != null && telefon.otwartaNakladka()) { telefon.zamknijNakladke(); return; }
         if (biezacy.equals("test") && test != null) { test.przerwij(); return; }
         if (biezacy.equals("nawigacja")) { wrocZNawigacji(); return; }
+        if (biezacy.equals("komputer") && KomputerEkran.form != null) { KomputerEkran.form = null; zbuduj(); return; }
         if (!biezacy.equals("start")) { pokaz("start"); return; }
         // na Starcie przycisk Wstecz nic nie robi – to jest ekran główny
     }
@@ -360,7 +362,7 @@ public class Glowna extends Activity {
     }
 
     // ================================================================== budowa ekranów
-    void pokaz(String co) { if (!co.equals("start")) kalOtwarty = false; biezacy = co; zbuduj(); }
+    void pokaz(String co) { if (!co.equals("komputer")) KomputerEkran.form = null; if (!co.equals("start")) kalOtwarty = false; biezacy = co; zbuduj(); }
 
     /** Czy jest noc – ze wschodu i zachodu słońca (pogoda), a zanim przyjdzie – z kalendarza. Niezależne od motywu. */
     boolean nocTeraz() { return pogoda != null && pogoda.wschod > 0 ? pogoda.noc(System.currentTimeMillis()) : Motyw.nocZegar(); }
@@ -377,7 +379,7 @@ public class Glowna extends Activity {
         ekran.removeAllViews();
         ekran.setClipChildren(true); ekran.setClipToPadding(true);   // „Ceramika” to wyłącza (cienie) – po zmianie wyglądu przewijane listy wychodziły poza swoje pole
         status = new StatusIkony(this);
-        start = null; karta = null; telefon = null; tarczaMuz = null; otwarte = null; poblize = null;
+        start = null; karta = null; telefon = null; tarczaMuz = null; otwarte = null; poblize = null; komputer = null;
         ekran.setVisibility(naw ? View.GONE : View.VISIBLE);
         nawi.pokaz(naw);
         tvZegar = tvData = tvTemp = tvMiasto = tvStatus = tvL2 = tvL3 = tvZegarMaly = null;
@@ -391,6 +393,7 @@ public class Glowna extends Activity {
             case "aplikacje": ekranAplikacje(); break;
             case "telefon": ekranTelefon(); break;
             case "poblize": ekranPoblize(); break;
+            case "komputer": ekranKomputer(); break;
             case "ustawienia": ekranUstawienia(); break;
             case "nawigacja": break;   // cały ekran to strona nawigacji (warstwa pod spodem)
             default: ekranStart();
@@ -398,6 +401,7 @@ public class Glowna extends Activity {
         odswiezZegar(); odswiezPogode(); odswiezKalendarz(); odswiezMuzyke(); odswiezNawigacje(); odswiezPozycje();
         if (m.styl.equals(StartNowy.CERAMIKA)) Ceramika.bezPrzycinania(ekran);   // cienie kart wychodzą poza ich obrys
         status.dodaj();
+        pasekStacji();
         if (aplOtwarte && !naw) pokazOtwarte();
         if (wierzch == null) wierzch = new Wierzch(this);
         wierzch.doEkranu();
@@ -562,6 +566,7 @@ public class Glowna extends Activity {
         tvPredkosc.setBackground(Ui.pelne(m.nakladka, 14, m.ramka, 1));
         FrameLayout.LayoutParams lpk = new FrameLayout.LayoutParams(Ui.WRAP, 48);
         lpk.leftMargin = 14; lpk.topMargin = hh - 62;
+        tvPredkosc.setOnClickListener(v -> otworzKomputer());
         k.addView(tvPredkosc, lpk);
 
         TextView atr = Ui.tekst(this, MapaView.zrodlo(this), 11, m.dim, Ui.J400);
@@ -928,6 +933,32 @@ public class Glowna extends Activity {
         dok("Telefon");
     }
 
+    // ------------------------------------------------------------------ KOMPUTER
+    KomputerEkran komputer;
+    private void ekranKomputer() {
+        naglowek(KomputerEkran.tytul());
+        int mx = m.klasyczny() ? 20 : wyglad.margines();
+        komputer = new KomputerEkran(this);
+        komputer.buduj(ekran, mx, 92, W - 2 * mx, Math.min(594, dolTresci()) - 92);
+        dok(null);
+    }
+    /** Stuknięcie prędkości na Starcie. */
+    void otworzKomputer() { KomputerEkran.form = null; KomputerEkran.karta = 0; pokaz("komputer"); }
+    /** „Tankuję” z paska przy stacji. */
+    void tankuje() { KomputerEkran.karta = 1; KomputerEkran.form = null; biezacy = "komputer"; new KomputerEkran(this).tankuje(null); }
+    /** km/h; na postoju 0 (GPS „pływa”), bez sygnału -1. */
+    float predkoscTeraz() { return !maFix ? -1 : predkosc * 3.6f < 3 ? 0 : predkosc * 3.6f; }
+
+    private View wPasekStacji;
+    void pasekStacji() {
+        if (wPasekStacji != null && wPasekStacji.getParent() != null) ((android.view.ViewGroup) wPasekStacji.getParent()).removeView(wPasekStacji);
+        wPasekStacji = biezacy.equals("test") ? null : KomputerEkran.pasek(this);
+        if (wPasekStacji == null) return;
+        FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(W, 144, Gravity.TOP);
+        lp.topMargin = H - 144;
+        (biezacy.equals("nawigacja") ? root : ekran).addView(wPasekStacji, lp);
+    }
+
     // ------------------------------------------------------------------ W POBLIŻU
     WPoblizu poblize;
     private void ekranPoblize() {
@@ -962,6 +993,7 @@ public class Glowna extends Activity {
         naglowek("Aplikacje");
         Object[][] a = {
                 { R.drawable.ic_pin, "W pobliżu", "stacje, parkingi", "#poblize" },
+                { R.drawable.ic_predkosc, "Komputer", "jazda i paliwo", "#komputer" },
                 { R.drawable.ic_carplay, "Apple CarPlay", "iPhone na ekranie", "#carplay" },
                 { R.drawable.ic_maps, "Mapy Google", "nawigacja Google", P_GMAPS },
                 { R.drawable.ic_nav, "OsmAnd", "nawigacja bez internetu", "#osmand" },
@@ -1000,6 +1032,7 @@ public class Glowna extends Activity {
             t.setOnClickListener(v -> {
                 switch (cel) {
                     case "#poblize": pokaz("poblize"); break;
+                    case "#komputer": KomputerEkran.form = null; pokaz("komputer"); break;
                     case "#carplay": carPlay(); break;
                     case "#osmand": if (!uruchomCicho(osmand())) sklep("net.osmand"); break;
                     case "#ustawienia": pokaz("ustawienia"); break;
@@ -1157,6 +1190,10 @@ public class Glowna extends Activity {
                 "FM, muzyka, AUX, korektor, ekran, mikrofon, telefon, auto · ok. 25 min, X5 tylko patrzy", "Sprawdź", () -> startTestu(TestWAucie.B_START), false);
         zad(l, Motyw.prefs(this).getLong(Sterowanie.P_ZROBIONE, 0) > 0, "sterowanie radiem", "Sprawdź sterowanie radiem",
                 "FM, dźwięk, ekran, wiadomości, telefon, iPhone, asystent · ok. 90 min, można na raty", "Sprawdź", () -> startTestu(TestWAucie.S_START), false);
+        for (Komputer.Serwis s : Komputer.serwis(this)) {   // zbliżający się albo spóźniony serwis z Komputera
+            Komputer.Termin t = Komputer.termin(s, Komputer.przebieg(this), System.currentTimeMillis());
+            if (t.alarm > 0) zad(l, false, "", s.nazwa + ": " + t.kiedy, t.opis, "Otwórz", () -> { KomputerEkran.karta = 2; pokaz("komputer"); }, false);
+        }
         boolean lok = zgoda(Manifest.permission.ACCESS_FINE_LOCATION);
         zad(l, lok, "lokalizacja", "Zezwól na lokalizację", "mapa, prędkość, pogoda i fotoradary", "Zezwól",
                 () -> requestPermissions(new String[] { Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION }, 1), false);
@@ -2050,6 +2087,7 @@ public class Glowna extends Activity {
     private void odswiezPozycje() {
         if (start != null) start.odswiez(StartNowy.POZ);
         if (poblize != null && maFix) poblize.odswiez();
+        if (komputer != null) komputer.odswiez();
         if (mapa != null && !Double.isNaN(lat) && maFix) { mapa.pozycja(lat, lon, kurs); if (tvGps != null) tvGps.setVisibility(View.GONE); }
         if (tvPredkosc != null) {
             // na postoju GPS „pływa” (0–2 km/h) – prędkość pokazujemy dopiero w ruchu

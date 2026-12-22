@@ -95,7 +95,7 @@ final class StartZegary extends StartNowy {
 
         predk = new Tarcza(g, b5, jasny);
         Ui.w(e, predk, 40, 150, 352, 352);
-        predk.setOnClickListener(v -> g.otworzNawigacje());
+        predk.setOnClickListener(v -> g.otworzKomputer());
         lA = Ui.auto(t("", 25, TXT, b5), 17); lA.setGravity(Gravity.CENTER);
         lB = Ui.auto(t("", 18, SUB, b4), 14); lB.setGravity(Gravity.CENTER);
         Ui.w(e, lA, 40, 510, 352, 30);

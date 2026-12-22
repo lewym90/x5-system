@@ -81,7 +81,7 @@ public class Jazda extends Service implements LocationListener {
 
     /** Usługa ma sens, gdy coś z niej korzysta: Serwer X5, fotoradary, jazda służbowa, SMS-y albo test możliwości radia. */
     static boolean potrzebna(Context c) {
-        return SerwerX5.polaczony(c) || Fotoradary.wlaczone(c) || Kilometrowka.trwa(c) || Mozliwosci.trwa(c) || KameraCofania.blokada(c) || PoOdpaleniu.wlaczone(c)
+        return Komputer.wlaczony(c) || SerwerX5.polaczony(c) || Fotoradary.wlaczone(c) || Kilometrowka.trwa(c) || Mozliwosci.trwa(c) || KameraCofania.blokada(c) || PoOdpaleniu.wlaczone(c)
                 || c.checkSelfPermission(Manifest.permission.RECEIVE_SMS) == PackageManager.PERMISSION_GRANTED;
     }
 
@@ -131,12 +131,14 @@ public class Jazda extends Service implements LocationListener {
         if (gpsWlaczony || lm == null || checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) != PackageManager.PERMISSION_GRANTED) return;
         try { lm.requestLocationUpdates(LocationManager.GPS_PROVIDER, 1000, 0, this, Looper.getMainLooper()); gpsWlaczony = true; }
         catch (Throwable t) { ostatniBlad = "GPS: " + SerwerX5.opis(t); }
+        try { nmea = (z, kiedy) -> Komputer.nmea(z); lm.addNmeaListener(nmea, h); } catch (Throwable ignored) { }   // wysokość n.p.m.
     }
+    private android.location.OnNmeaMessageListener nmea;
 
     @Override public void onDestroy() {
         dziala = false;
         h.removeCallbacksAndMessages(null);
-        try { if (lm != null) lm.removeUpdates(this); } catch (Throwable ignored) { }
+        try { if (lm != null) { lm.removeUpdates(this); if (nmea != null) lm.removeNmeaListener(nmea); } } catch (Throwable ignored) { }
         try { unregisterReceiver(sms); } catch (Throwable ignored) { }
         try { if (wylaczenie != null) unregisterReceiver(wylaczenie); } catch (Throwable ignored) { }
         if (rejestrator != null) rejestrator.stop();
@@ -170,15 +172,17 @@ public class Jazda extends Service implements LocationListener {
         float v = l.hasSpeed() ? l.getSpeed() * 3.6f : 0;
         if (l.hasBearing() && v > 5) kurs = l.getBearing();
         if (dokladna) {
+            double metry = 0;
             if (ostatnia != null) {
                 float d = ostatnia.distanceTo(l);
                 float dt = Math.max(0.001f, (l.getTime() - ostatnia.getTime()) / 1000f);
                 // stojąc GPS „pływa” o kilka metrów – liczymy tylko w ruchu i bez skoków (> 250 km/h)
-                if (d / dt < 70 && (v >= 3 || d > 25)) { kmLicznik += d / 1000.0; Kilometrowka.metry(this, d); }
+                if (d / dt < 70 && (v >= 3 || d > 25)) { metry = d; kmLicznik += d / 1000.0; Kilometrowka.metry(this, d); }
             }
             ostatnia = l;
             Kilometrowka.pozycja(this, l, v);
             Mozliwosci.gps(this, l);
+            Komputer.pozycja(this, l, v, metry);
         }
         if (v >= 3) {
             stoiOd = 0;
