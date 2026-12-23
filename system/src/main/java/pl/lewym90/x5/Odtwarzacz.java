@@ -70,7 +70,7 @@ final class Odtwarzacz {
             try { lista = msm.getActiveSessions(new ComponentName(c, Sluchacz.class)); } catch (Throwable t) { lista = null; }
         }
         List<MediaController> nowe = new ArrayList<>();
-        if (lista != null) for (MediaController m : lista) if (!m.getPackageName().equals(c.getPackageName()) && !m.getPackageName().equals(P_DAB)) nowe.add(m);
+        if (lista != null) for (MediaController m : lista) if (!m.getPackageName().equals(P_DAB)) nowe.add(m);   // nasza sesja = radio przez internet
         // odpinamy tych, których już nie ma
         for (MediaController s : wszystkie) {
             boolean jest = false;
@@ -132,12 +132,14 @@ final class Odtwarzacz {
         return kontroler.getMetadata() != null || graStan(s) || s == PlaybackState.STATE_PAUSED;
     }
     String pakiet() { return kontroler == null ? "" : kontroler.getPackageName(); }
-    boolean radio() { return pakiet().equals(P_FM); }
+    boolean radio() { return fm() || kontroler != null && pakiet().equals(c.getPackageName()); }
+    private boolean fm() { return pakiet().equals(P_FM); }
 
     /** Nazwa źródła do pokazania nad tytułem, albo null (wtedy nazwa aplikacji). */
     static String zrodlo(String pkg) {
         if (pkg.equals(P_BT) || pkg.equals(P_BT_APL)) return "iPhone · Bluetooth";
-        if (pkg.equals(P_FM)) return "Radio FM";
+        if (pkg.equals(P_FM)) { Stacje.Stacja s = RadioFm.stacja(); return s != null && RadioInternet.maTytul(s) ? s.nazwa : "Radio FM"; }   // przy tytule utworu – stacja
+        if (pkg.equals(BuildConfig.APPLICATION_ID)) { Stacje.Stacja s = RadioInternet.stacja; return s != null && RadioInternet.maTytul(s) ? s.nazwa : "Radio przez internet"; }
         if (pkg.equals(P_SPOTIFY)) return "Spotify";
         if (pkg.equals(P_YT)) return "YouTube";
         if (pkg.equals("com.spotify.music")) return "Spotify";
@@ -151,6 +153,10 @@ final class Odtwarzacz {
     private String[] opisNa = { "", "" };
     /** Tytuł i wykonawca; z YouTube (np. przez Bluetooth z iPhone'a) uporządkowane przez Utwor.czysc. */
     private String[] opis() {
+        if (fm()) {   // fabryczne radio nie podaje opisu – nazwa stacji z RDS i utwór z jej strumienia
+            Stacje.Stacja s = RadioFm.stacja();
+            if (s != null) return RadioInternet.maTytul(s) ? new String[] { RadioInternet.tytul, RadioInternet.wykonawca } : new String[] { s.nazwa, Stacje.mhz(s.f) + " MHz" };
+        }
         String t = tekst(MediaMetadata.METADATA_KEY_TITLE);
         if (t.isEmpty()) t = tekst(MediaMetadata.METADATA_KEY_DISPLAY_TITLE);
         String a = tekst(MediaMetadata.METADATA_KEY_ARTIST);
@@ -229,15 +235,18 @@ final class Odtwarzacz {
     }
     void przelacz() { if (gra()) pauza(); else graj(); }
 
+    /** W radiu strzałki chodzą po ulubionych X5 (na każdym ekranie tak samo). */
+    private boolean ulubiona(int o) { RadioInternet.Skok s = RadioInternet.skok; if (!radio() || s == null || RadioFm.f == 0 && !RadioInternet.aktywne()) return false; s.skok(o); return true; }
+
     /** Radio FM nie zawsze obsługuje „następny” przez odtwarzacz – wtedy wysyłamy polecenie do usługi radia (jak jego przycisk). */
     void nastepny() {
-        if (kontroler == null) return;
+        if (kontroler == null || ulubiona(1)) return;
         if (pakiet().equals(P_BT)) IphonePierwszy.x5Steruje();
         if (pakiet().equals(P_FM) && (akcje() & PlaybackState.ACTION_SKIP_TO_NEXT) == 0) { radio("com.imotor.radio.ACITON_NEXT_STATION"); return; }
         kontroler.getTransportControls().skipToNext();
     }
     void poprzedni() {
-        if (kontroler == null) return;
+        if (kontroler == null || ulubiona(-1)) return;
         if (pakiet().equals(P_BT)) IphonePierwszy.x5Steruje();
         if (pakiet().equals(P_FM) && (akcje() & PlaybackState.ACTION_SKIP_TO_PREVIOUS) == 0) { radio("com.imotor.radio.ACTION_PREV_STATION"); return; }
         kontroler.getTransportControls().skipToPrevious();

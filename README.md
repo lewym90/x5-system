@@ -1,8 +1,8 @@
 # X5 System
 
-## ⬇️ [POBIERZ X5 SYSTEM 1.21 (stuknij tutaj)](https://github.com/lewym90/x5-system/raw/main/pobierz/x5-system.apk)
+## ⬇️ [POBIERZ X5 SYSTEM 1.22 (stuknij tutaj)](https://github.com/lewym90/x5-system/raw/main/pobierz/x5-system.apk)
 
-**Aktualna wersja: 1.21** (23.12.2026). Numer wersji widać w X5 System: Ustawienia → System. Od 1.10 kolejne wersje instalują się jednym stuknięciem w pigułkę „Nowa wersja” na ekranie.
+**Aktualna wersja: 1.22** (23.12.2026). Numer wersji widać w X5 System: Ustawienia → System. Od 1.10 kolejne wersje instalują się jednym stuknięciem w pigułkę „Nowa wersja” na ekranie.
 
 **Mapa Polski bez internetu:** [wydanie „mapa-polska”](https://github.com/lewym90/x5-system/releases/tag/mapa-polska) – pobierasz ją w X5 System: Ustawienia → Mapa → Mapa Polski w radiu → Pobierz (ok. 0,9 GB, najlepiej przez Wi-Fi). GitHub odświeża ją co miesiąc.
 
@@ -25,6 +25,8 @@ Działa jak zwykła aplikacja (nie zastępuje ekranu fabrycznego). Radio, telefo
 **Wersja 1.4.3:** mapa Polski bez internetu na kafelku mapy na Starcie – pozycja i okolica widać bez zasięgu (ulice z nazwami, budynki, lasy, woda, tory). Poza Polską mapa dalej z internetu.
 
 **Wersja 1.5:** głos nawigacji już nie wyłącza radia ani muzyki z iPhone'a – na czas komunikatu muzyka się ścisza, a jeśli mimo to stanie, X5 System sam włącza ją z powrotem (Ustawienia → Nawigacja → „Głos nawigacji a muzyka”: ściszaj / zatrzymaj i wznów / mów na muzykę, przycisk „Posłuchaj”). Nawigacja płynniejsza: na radiu jakość „Radio” (ok. 5 razy więcej klatek w pomiarze). Mapa na Starcie obraca się w kierunku jazdy – droga przed autem zawsze u góry, płynny obrót i przesuw, nazwy ulic zawsze czytelne; kompas usunięty. Ustawienia przewijają się palcem.
+
+**Wersja 1.22:** własny ekran Radio FM pod przyciskiem „Radio”. 7 ulubionych z logo (serduszko dodaje i usuwa, z „Cofnij”), nazwa stacji, tytuł i wykonawca, odbiór w pięciu kreskach, wszystkie stacje w okolicy (Lublin, Kraków, a w trasie to, co radio usłyszy). Ulubiona to stacja, nie częstotliwość: w Krakowie to samo stuknięcie włączy właściwą. Gdy odbiór słabnie, pojawia się „Słuchaj przez internet”. X5 sam dobiera wzmocnienie anteny i wraca, gdy radio przeskoczy na inną stację. Strumienie i logo: [Radio Browser](https://www.radio-browser.info) (domena publiczna).
 
 **Wersja 1.21:** nowe rozumienie mowy. X5 nie szuka już dowolnych słów, tylko poleceń, które mają sens w aucie (90 poleceń, ponad 3000 zwrotów), filtruje szum dmuchawy, sam wybiera lepszy kanał mikrofonu i liczy już w trakcie mówienia. Gdy nie jest pewny, prosi o powtórzenie, zamiast zgadywać. Test: Ustawienia → Diagnostyka → Sprawdź w aucie → Mikrofon. Nagrania trafiają do raportu tylko za zgodą. Lista poleceń: `narzedzia/mowa/polecenia.txt`.
 

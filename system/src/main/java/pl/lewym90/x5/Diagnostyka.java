@@ -166,6 +166,7 @@ final class Diagnostyka {
                 try { String v = am.getParameters(k); if (v != null && !v.isEmpty()) s.append("parametr ").append(k).append(": ").append(v).append('\n'); } catch (Throwable ignored) { }
         } catch (Throwable t) { s.append("błąd: ").append(t).append('\n'); }
 
+        try { s.append(RadioFm.raport()); } catch (Throwable t) { s.append("RADIO FM: błąd ").append(t).append('\n'); }
         try { s.append(KameraCofania.raport(c)); } catch (Throwable t) { s.append("KAMERA COFANIA: błąd ").append(t).append('\n'); }
         try { s.append(PoOdpaleniu.raport(c)); } catch (Throwable t) { s.append("PO ODPALENIU: błąd ").append(t).append('\n'); }
         try { s.append(EkranGlowny.raport(c)); } catch (Throwable t) { s.append("EKRAN GŁÓWNY: błąd ").append(t).append('\n'); }

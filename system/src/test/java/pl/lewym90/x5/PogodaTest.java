@@ -191,7 +191,7 @@ public class PogodaTest {
         java.lang.reflect.Field fg = StatusIkony.class.getDeclaredField("grupa"), fa = StatusIkony.class.getDeclaredField("aktywna"); fg.setAccessible(true); fa.setAccessible(true);
         for (String s : StartNowy.STYLE) {
             p.edit().putString("tryb", "ciemny").putString("styl_startu", s).commit();
-            for (String ek : new String[] { "start", "start-prowadzi", "muzyka", "telefon", "poblize", "komputer", "pogoda", "aplikacje", "ustawienia" }) {
+            for (String ek : new String[] { "start", "start-prowadzi", "muzyka", "telefon", "poblize", "komputer", "pogoda", "radio", "aplikacje", "ustawienia" }) {
                 a.nawi.prowadzi = ek.endsWith("prowadzi"); a.nawi.eta = "23:48";
                 KomputerEkran.karta = 3; KomputerEkran.form = null;
                 wywolaj(a, "pokaz", ek.split("-")[0]); ShadowLooper.idleMainLooper(120, TimeUnit.MILLISECONDS);

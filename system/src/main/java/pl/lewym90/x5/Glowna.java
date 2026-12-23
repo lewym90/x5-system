@@ -170,6 +170,10 @@ public class Glowna extends Activity {
         });
         serwer.start();
         Sluch.posprzataj(this);
+        RadioFm.zmiana = this::radioZmiana;
+        RadioInternet.skok = o -> RadioEkran.skok(this, o);
+        RadioInternet.powrot = f -> RadioEkran.naFm(this, f);
+        RadioFm.start(this);
         Sluchacz.zmiana = () -> h.post(this::odswiezNawigacje);
         // od 1.4 domyślnie moja nawigacja (raz przestawiamy także wcześniejszy wybór OsmAnd / HERE / Google)
         if (!p.getBoolean("nawi_14", false)) p.edit().putString("nawi", NAWI_WLASNA).putBoolean("nawi_14", true).apply();
@@ -275,6 +279,7 @@ public class Glowna extends Activity {
     @Override protected void onDestroy() {
         super.onDestroy();
         try { Sterowanie.sprzatnij(this); } catch (Throwable ignored) { }
+        RadioInternet.zatrzymaj(); RadioFm.zmiana = null; RadioInternet.skok = null; RadioInternet.powrot = null; RadioFm.stop();
         serwer.stop();
         odt.stop();
         ukryjPowrot();
@@ -312,6 +317,7 @@ public class Glowna extends Activity {
         if (biezacy.equals("sprawdzian") && sprawdzian != null) { sprawdzian.wstecz(); return; }
         if (biezacy.equals("nawigacja")) { wrocZNawigacji(); return; }
         if (biezacy.equals("komputer") && KomputerEkran.form != null) { KomputerEkran.form = null; zbuduj(); return; }
+        if (biezacy.equals("radio") && RadioEkran.wstecz()) { zbuduj(); return; }
         if (!biezacy.equals("start")) { pokaz("start"); return; }
         // na Starcie przycisk Wstecz nic nie robi – to jest ekran główny
     }
@@ -353,6 +359,11 @@ public class Glowna extends Activity {
             }
             odswiezPostep();
             if (szybkie != null && szybkie.wygaszony() && rozmowa()) szybkie.obudz();   // dzwoni telefon
+            if (RadioInternet.stan == RadioInternet.PAUZA && odt.graPakiet(Odtwarzacz.P_FM)) RadioInternet.zatrzymaj();
+            boolean fm = odt.graPakiet(Odtwarzacz.P_FM) && !RadioInternet.aktywne();
+            RadioFm.tik(fm);
+            if (biezacy.equals("radio") || biezacy.equals("start") || biezacy.equals("muzyka")) RadioInternet.tytuly(Glowna.this, fm || RadioInternet.aktywne() ? RadioEkran.teraz() : null);
+            if (radioEkran != null) radioEkran.odswiez();
             if (sprawdzian != null) sprawdzian.tik();
             h.postDelayed(this, 1000 - (t % 1000) + 5);
         }
@@ -385,7 +396,7 @@ public class Glowna extends Activity {
         ekran.removeAllViews();
         ekran.setClipChildren(true); ekran.setClipToPadding(true);   // „Ceramika” to wyłącza (cienie) – po zmianie wyglądu przewijane listy wychodziły poza swoje pole
         status = new StatusIkony(this);
-        start = null; karta = null; telefon = null; tarczaMuz = null; otwarte = null; poblize = null; pogodaEkran = null; komputer = null; sprawdzian = null;
+        start = null; karta = null; telefon = null; tarczaMuz = null; otwarte = null; poblize = null; pogodaEkran = null; komputer = null; sprawdzian = null; radioEkran = null;
         ekran.setVisibility(naw ? View.GONE : View.VISIBLE);
         nawi.pokaz(naw);
         tvZegar = tvData = tvTemp = tvMiasto = tvStatus = tvL2 = tvL3 = tvZegarMaly = null;
@@ -401,6 +412,7 @@ public class Glowna extends Activity {
             case "poblize": ekranPoblize(); break;
             case "komputer": ekranKomputer(); break;
             case "pogoda": ekranPogoda(); break;
+            case "radio": ekranRadio(); break;
             case "sprawdzian": sprawdzian = new Sprawdzian(this); sprawdzian.buduj(ekran); break;
             case "ustawienia": ekranUstawienia(); break;
             case "nawigacja": break;   // cały ekran to strona nawigacji (warstwa pod spodem)
@@ -758,7 +770,7 @@ public class Glowna extends Activity {
         return b;
     }
 
-    private ImageView przyciskOkragly(int ikona, int rozm, boolean glowny) {
+    ImageView przyciskOkragly(int ikona, int rozm, boolean glowny) {
         if (!m.klasyczny()) return (ImageView) wyglad.guzik(ikona, rozm, glowny);
         ImageView v = new ImageView(this);
         v.setImageResource(ikona);
@@ -811,7 +823,7 @@ public class Glowna extends Activity {
         switch (i) {
             case 0: doDomu(); break;
             case 1: pokaz(biezacy.equals("telefon") ? "start" : "telefon"); break;
-            case 2: uruchom("com.imotor.fmam", "Radio"); break;
+            case 2: otworzRadio(); break;
             case 3: korektor(); break;
             case 4: pokazKalendarz(); break;
             case 5: aplStrona = 0; pokaz(biezacy.equals("aplikacje") ? "start" : "aplikacje"); break;
@@ -943,6 +955,28 @@ public class Glowna extends Activity {
         telefon.buduj(ekran, mx, 92, W - 2 * mx, dolT - 92);
         dok("Telefon");
     }
+
+    // ------------------------------------------------------------------ RADIO FM
+    RadioEkran radioEkran;
+    private void ekranRadio() {
+        naglowek("Radio FM");
+        radioEkran = new RadioEkran(this);
+        radioEkran.buduj(ekran);
+        dok("Radio");
+    }
+    /** „Radio” w doku: ekran radia; jak fabryczne – od razu gra. */
+    void otworzRadio() {
+        if (biezacy.equals("radio")) { pokaz("start"); return; }
+        RadioEkran.widok = RadioEkran.GLOWNY;
+        if (!odt.graPakiet(Odtwarzacz.P_FM) && !RadioInternet.aktywne()) { IphonePierwszy.wybrano(this, Odtwarzacz.P_FM, "X5: Radio FM"); zrodla.wlacz(Zrodla.LISTA[1]); }
+        pokaz("radio");
+    }
+    private void radioZmiana() {
+        if (radioEkran != null) radioEkran.odswiez();
+        String k = RadioInternet.aktywne() + "|" + RadioFm.f + "|" + RadioInternet.tytul + "|" + (RadioFm.stacja() == null ? "" : RadioFm.stacja().nazwa);
+        if (!k.equals(radioKlucz)) { radioKlucz = k; odswiezMuzyke(); }
+    }
+    private String radioKlucz = "";
 
     // ------------------------------------------------------------------ KOMPUTER
     KomputerEkran komputer;
@@ -2095,7 +2129,7 @@ public class Glowna extends Activity {
         Bitmap b = odt.okladka();
         if (b == null && !radio) b = Dane.okladkaZPamieci(wyk + "|" + tyt);
         if (b != null) ivOkladka.setImageBitmap(b);
-        else if (radio) ivOkladka.setImageBitmap(okladkaRadia(zr));
+        else if (radio) ivOkladka.setImageBitmap(RadioEkran.teraz() != null ? Stacje.okladka(this, RadioEkran.teraz(), m) : okladkaRadia(zr));
         else {
             ivOkladka.setImageBitmap(obraz("tla/winyl.jpg"));
             // jedno szukanie okładki na utwór (bez tego każde odświeżenie – pauza, postęp – zaczynało nowe pobieranie)
@@ -2155,7 +2189,7 @@ public class Glowna extends Activity {
         s.klucz = s.pakiet + "|" + wyk + "|" + tyt;
         Bitmap b = odt.okladka();
         if (b == null && !s.radio) b = Dane.okladkaZPamieci(wyk + "|" + tyt);
-        if (b == null && s.radio) { b = okladkaRadia(zr); s.zastepcza = true; }
+        if (b == null && s.radio) { Stacje.Stacja st = RadioEkran.teraz(); b = st != null ? Stacje.okladka(this, st, m) : okladkaRadia(zr); s.zastepcza = true; }
         if (b == null) {
             s.zastepcza = true;
             final String kw = wyk, kt = tyt;
@@ -2280,6 +2314,7 @@ public class Glowna extends Activity {
     private void nowaPozycja(Location l) {
         nawi.pozycja(l);
         lat = l.getLatitude(); lon = l.getLongitude();
+        if (Stacje.pozycja(this, lat, lon)) radioZmiana();
         maFix = true;
         predkosc = l.hasSpeed() ? l.getSpeed() : 0;
         if (l.hasBearing() && predkosc > 1.5f) kurs = l.getBearing();
@@ -2415,6 +2450,7 @@ public class Glowna extends Activity {
      * Ten sam klawisz może przyjść obiema drogami – liczy się raz.
      */
     boolean obsluzKlawisz(KeyEvent e, boolean zUslugi) {
+        RadioFm.klawisz = System.currentTimeMillis();
         int k = e.getKeyCode();
         if (e.getDownTime() == ostDown && k == ostKod) {
             if (e.getAction() == KeyEvent.ACTION_UP) ostDown = -1;
