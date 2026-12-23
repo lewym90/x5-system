@@ -366,7 +366,7 @@ final class KomputerEkran {
         int lw = Math.round(w * 0.61f), px = lw + ODS, pw = w - px;
         wybor(new String[] { "Miesiąc", "Rok", "Od początku" }, okres, 0, 0, Math.min(lw - 180, 570), 54, i -> okres = i);
         int[] nt = Komputer.doWyslania(g);
-        if (nt[0] + nt[1] > 0) przycisk(lw - 168, 0, 168, 54, "Na telefon", R.drawable.ic_qr, false, 19, () -> Okna.kodyKomputera(g));
+        if (nt[0] + nt[1] + nt[2] > 0) przycisk(lw - 168, 0, 168, 54, "Na telefon", R.drawable.ic_qr, false, 19, () -> Okna.kodyKomputera(g));
         FrameLayout k = pole(0, 54 + ODS, lw, hh - 54 - ODS, false);
         LinearLayout n = Ui.poziom(g, 0);
         n.addView(Ui.tekst(g, "Kilometry", 20, m.sub, Ui.J400), Ui.lpW(0, Ui.WRAP, 1));

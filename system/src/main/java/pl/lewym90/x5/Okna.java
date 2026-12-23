@@ -196,11 +196,12 @@ final class Okna {
                 tras + " " + Komputer.odmiana(tras, "jazda", "jazdy", "jazd") + ", " + String.format(Glowna.PL, "%.1f km", km), kody, "Kilometrówka → „Skanuj z radia”", "jazdy same trafią");
     }
 
-    /** Tankowania i wydatki z Komputera (od 1.19). */
+    /** Tankowania i wydatki z Komputera (od 1.19), terminy z Serwisu (od 1.20). */
     static void kodyKomputera(Glowna g) {
         int[] n = Komputer.doWyslania(g);
         String o = n[0] == 0 ? "" : n[0] + " " + Komputer.odmiana(n[0], "tankowanie", "tankowania", "tankowań");
         if (n[1] > 0) o += (o.isEmpty() ? "" : ", ") + n[1] + " " + Komputer.odmiana(n[1], "wydatek", "wydatki", "wydatków");
+        if (n[2] > 0) o += (o.isEmpty() ? "" : ", ") + n[2] + " " + Komputer.odmiana(n[2], "termin", "terminy", "terminów");
         kodyNaTelefon(g, "Komputer na telefon", o, Kilometrowka.kody(Komputer.eksport(g)), "Paliwo → „Z radia”", "wpisy same trafią");
     }
 

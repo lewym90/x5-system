@@ -190,14 +190,20 @@ public class KomputerTest {
         for (int i = 0; i < 60; i++) { Komputer.Tank n = new Komputer.Tank(); n.t = t - (60 - i) * 6L * 86_400_000L; n.l = 58 + i % 13 * 1.17; n.cena = 7.09 + i % 9 * 0.07; n.km = 210000 + i * 690; n.pelno = i % 11 != 5; n.gdzie = i % 3 == 0 ? "Orlen, Kraśnicka 5, Lublin" : i % 3 == 1 ? "BP, al. Solidarności 12, Lublin" : ""; Komputer.zapiszTank(c, n, null); }
         Komputer.zrobione(c, Komputer.serwis(c).get(0), 250000, t, 640.5);
         for (Komputer.Serwis x : Komputer.serwis(c)) if (x.id.equals("oc")) Komputer.zrobione(c, x, -1, t + 300L * 86_400_000L, 940);
+        for (Komputer.Serwis x : Komputer.serwis(c)) { if (x.id.equals("opony")) { x.zimowe = true; x.ostT = t; Komputer.zapiszSerwis(c, x); } if (x.id.equals("fpaliwa")) { x.ostKm = 231000; Komputer.zapiszSerwis(c, x); } }
         Komputer.koszt(c, t, "serwis", "Opony", 160); Komputer.koszt(c, t, "serwis", "Opony", 160);
         zgas(1000);   // km przy wydatku przeżywa zgaszenie radia
-        assertEquals(60, Komputer.doWyslania(c)[0]); assertEquals(4, Komputer.doWyslania(c)[1]);
+        assertEquals(60, Komputer.doWyslania(c)[0]); assertEquals(4, Komputer.doWyslania(c)[1]); assertEquals(4, Komputer.doWyslania(c)[2]);
         String js = Komputer.eksport(c);
         org.json.JSONObject j = new org.json.JSONObject(js);
         assertEquals("LU 12345", j.getString("nr")); assertEquals(1, j.getInt("k"));
         assertEquals(5800, j.getJSONArray("f").getJSONArray(0).getInt(1)); assertEquals(7090, j.getJSONArray("f").getJSONArray(0).getInt(2)); assertEquals(0, j.getJSONArray("f").getJSONArray(5).getInt(4));
         assertEquals(250000, j.getJSONArray("w").getJSONArray(0).getInt(4)); assertEquals(1, j.getJSONArray("w").getJSONArray(1).getInt(1));
+        java.util.Map<String, org.json.JSONArray> te = new java.util.HashMap<>();
+        for (int i = 0; i < 4; i++) te.put(j.getJSONArray("s").getJSONArray(i).getString(0), j.getJSONArray("s").getJSONArray(i));
+        assertEquals(265000, te.get("olej").getInt(3)); assertEquals("2027-12-22", Komputer.data(te.get("olej").getLong(2) * 1000));
+        assertEquals("2027-10-18", Komputer.data(te.get("oc").getLong(2) * 1000)); assertEquals("2027-03-20", Komputer.data(te.get("opony").getLong(2) * 1000));
+        assertEquals("Zmiana opon na letnie", te.get("opony").getString(1)); assertEquals(261000, te.get("fpaliwa").getInt(3)); assertEquals(0, te.get("fpaliwa").getLong(2));
         java.util.List<String> kody = Kilometrowka.kody(js);
         System.out.println("KODY KOMPUTERA: " + kody.size());
         assertTrue(kody.size() <= 5);

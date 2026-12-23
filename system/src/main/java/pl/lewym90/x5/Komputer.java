@@ -274,20 +274,24 @@ final class Komputer {
 
     static final class Termin { String kiedy = "wpisz", opis = "Stuknij i podaj, kiedy było ostatnio"; double ile = 0; int alarm = 0; }   // alarm: 1 = niedługo, 2 = po terminie
 
+    /** Najbliższa zmiana opon: zimowe → 20 marca, letnie → 1 listopada. */
+    private static long zmianaOpon(Serwis s) {
+        Calendar n = Calendar.getInstance(); n.setTimeInMillis(s.ostT);
+        n.set(Calendar.DAY_OF_MONTH, s.zimowe ? 20 : 1); n.set(Calendar.MONTH, s.zimowe ? Calendar.MARCH : Calendar.NOVEMBER);
+        if (n.getTimeInMillis() <= s.ostT + 14 * DOBA) n.add(Calendar.YEAR, 1);
+        return n.getTimeInMillis();
+    }
+
     static Termin termin(Serwis s, double przebieg, long teraz) {
         Termin w = new Termin();
         if (s.typ == DATA) w.opis = "Stuknij i podaj, do kiedy ważne";
         if (s.typ == OPONY) w.opis = "Stuknij i podaj, które są założone";
         if (!s.ustawiony()) return w;
         if (s.typ == OPONY) {
-            Calendar k = Calendar.getInstance(); k.setTimeInMillis(s.ostT);
-            Calendar n = Calendar.getInstance(); n.setTimeInMillis(s.ostT);
-            n.set(Calendar.DAY_OF_MONTH, s.zimowe ? 20 : 1); n.set(Calendar.MONTH, s.zimowe ? Calendar.MARCH : Calendar.NOVEMBER);
-            if (n.getTimeInMillis() <= k.getTimeInMillis() + 14 * DOBA) n.add(Calendar.YEAR, 1);
-            long zost = n.getTimeInMillis() - teraz;
+            long nast = zmianaOpon(s), zost = nast - teraz;
             w.kiedy = (zost < 0 ? "czas na " + (s.zimowe ? "letnie" : "zimowe") : s.zimowe ? "letnie w marcu" : "zimowe w listopadzie");
             w.opis = (s.zimowe ? "zimowe" : "letnie") + " od " + dataSlownie(s.ostT);
-            w.ile = 1 - zost / (double) Math.max(DOBA, n.getTimeInMillis() - s.ostT);
+            w.ile = 1 - zost / (double) Math.max(DOBA, nast - s.ostT);
             w.alarm = zost < 0 ? 2 : zost < 21 * DOBA ? 1 : 0;
         } else if (s.typ == DATA) {
             long dni = dni(teraz, s.doT);
@@ -330,11 +334,11 @@ final class Komputer {
     }
 
     // ================================================================== na telefon
-    /** Ile jest do wysłania: {tankowania, wydatki}. */
-    static synchronized int[] doWyslania(Context c) { wczytaj(c); return new int[] { TANK.size(), KOSZT.size() }; }
+    /** Ile jest do wysłania: {tankowania, wydatki, ustawione terminy}. */
+    static synchronized int[] doWyslania(Context c) { wczytaj(c); int n = 0; for (Serwis s : SERWIS) if (s.ustawiony()) n++; return new int[] { TANK.size(), KOSZT.size(), n }; }
 
     /**
-     * Wszystkie tankowania i wydatki w krótkim JSON-ie dla Dziennika Auta (kody robi Kilometrowka.kody – ten sam sposób co jazdy).
+     * Wszystkie tankowania, wydatki i ustawione terminy (kiedy następny raz: dzień i/lub przebieg) w krótkim JSON-ie dla Dziennika Auta (kody robi Kilometrowka.kody – ten sam sposób co jazdy).
      * Zawsze całość: telefon rozpoznaje wpis po czasie zapisu, więc niczego nie dubluje, a poprawki z radia przenosi.
      */
     static synchronized String eksport(Context c) {
@@ -344,7 +348,15 @@ final class Komputer {
             JSONArray f = new JSONArray(), w = new JSONArray();
             for (Tank x : TANK) f.put(new JSONArray().put(x.t / 1000).put(Math.round(x.l * 100)).put(Math.round(x.cena * 1000)).put(Math.round(x.km)).put(x.pelno ? 1 : 0).put(x.gdzie));
             for (Koszt x : KOSZT) w.put(new JSONArray().put(x.t / 1000).put(x.rodzaj.equals("oplaty") ? 1 : 0).put(x.co).put(Math.round(x.kw * 100)).put(Math.round(x.km)));
-            return j.put("f", f).put("w", w).toString();
+            JSONArray t = new JSONArray();
+            for (Serwis x : SERWIS) {
+                if (!x.ustawiony()) continue;
+                boolean km = x.typ == KM && x.coKm > 0 && x.ostKm >= 0;
+                long d = x.typ == DATA ? x.doT : x.typ == OPONY ? zmianaOpon(x) : x.coMies > 0 && x.ostT > 0 ? plusMies(x.ostT, x.coMies) : 0;
+                t.put(new JSONArray().put(x.id).put(x.typ == OPONY ? "Zmiana opon na " + (x.zimowe ? "letnie" : "zimowe") : x.nazwa).put(d / 1000)
+                        .put(km ? Math.round(x.ostKm) + x.coKm : 0).put(x.typ == OPONY ? 6 : x.coMies).put(km ? x.coKm : 0).put(x.ostKm >= 0 ? Math.round(x.ostKm) : 0));
+            }
+            return j.put("f", f).put("w", w).put("s", t).toString();
         } catch (Throwable e) { return "{}"; }
     }
 
