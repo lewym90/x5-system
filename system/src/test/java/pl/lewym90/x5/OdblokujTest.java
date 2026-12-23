@@ -54,6 +54,18 @@ public class OdblokujTest {
         assertEquals("shell:pm grant pl.lewym90.x5system android.permission.WRITE_SECURE_SETTINGS 2>&1; echo KONIEC", r.polecenie);
     }
 
+    /** Bardzo szybka odpowiedź (zgoda i zamknięcie strumienia jedno po drugim) to nadal sukces – 60 razy z rzędu. */
+    @Test public void szybkaOdpowiedz() throws Exception {
+        Application a = RuntimeEnvironment.getApplication();
+        Odblokuj.Klucz k = Odblokuj.klucz(a);
+        for (int i = 0; i < 60; i++) {
+            UdawaneRadio r = radio(a);
+            Thread t = r.polaczenie("KONIEC\n", () -> { });
+            assertEquals("próba " + i, "", Odblokuj.polecenie("127.0.0.1", r.s.getLocalPort(), k, "pm grant x " + Odblokuj.ZGODA));
+            t.join(5000);
+        }
+    }
+
     /** Prawdziwy program adb od Google (gdy jest na komputerze) musi się sparować z tą samą matematyką co X5. */
     @Test public void prawdziweAdb() throws Exception {
         File adb = new File("/tmp/pt/platform-tools/adb");

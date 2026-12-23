@@ -107,6 +107,8 @@ final class StartSzyba extends StartNowy {
         r.addView(sDuzy); r.addView(sJedn, Ui.lpM(Ui.WRAP, Ui.WRAP, -24, 0, 0, 34));
         srodek.addView(r, Ui.lp(Ui.MATCH, Ui.WRAP));
         sLinia = Ui.auto(t("", 26, LOD, e4), 19); sLinia.setGravity(Gravity.CENTER);
+        sLinia.setOnClickListener(v -> { if (!man().on) g.pokaz("pogoda"); });
+        g.doPogody(rData);
         srodek.addView(sLinia, Ui.lpM(Ui.MATCH, Ui.WRAP, 0, -12, 0, 0));
         mPasy = new Widoki.Pasy(g, 52, 58, LOD2, (LOD & 0xFFFFFF) | 0x4D000000, (LOD & 0xFFFFFF) | 0x33000000, (LOD2 & 0xFFFFFF) | 0x1F000000, e4);
         srodek.addView(mPasy, Ui.lpM(Ui.WRAP, Ui.WRAP, 0, 14, 0, 0));

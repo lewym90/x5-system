@@ -251,7 +251,7 @@ final class OtwarteAplikacje {
         if (m.styl.equals(StartNowy.CERAMIKA)) Ceramika.bezPrzycinania(warstwa);
     }
 
-    private static float promien(String styl) {
+    static float promien(String styl) {
         switch (styl) { case StartNowy.MAPA: return 26; case StartNowy.ZEGARY: return 24; case StartNowy.NASTROJ: return 30; case StartNowy.SZYBA: return 24; default: return 18; }
     }
 

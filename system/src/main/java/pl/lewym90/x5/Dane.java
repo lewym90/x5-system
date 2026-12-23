@@ -54,14 +54,42 @@ final class Dane {
         String linia2 = "", linia3 = "";
         long czas;
         boolean noc(long teraz) { return wschod > 0 && (teraz < wschod || teraz >= zachod); }
+
+        // od 1.18: pełna prognoza na ekran Pogoda (puste, gdy serwer odpowiedział tylko skróconymi danymi)
+        double poryw = Double.NaN, wiatrKier = Double.NaN;
+        final List<Godz> godziny = new ArrayList<>();
+        final List<Dzien> dni = new ArrayList<>();
+        /** Noc w dowolnej chwili prognozy – ze wschodu i zachodu słońca tamtego dnia. */
+        boolean nocO(long t) {
+            Dzien b = null;
+            for (Dzien d : dni) if (d.t <= t) b = d;
+            return b == null || b.wschod <= 0 ? noc(t) : t < b.wschod || t >= b.zachod;
+        }
     }
 
+    /** Jedna godzina prognozy; NaN albo −1 = serwer nie podał. */
+    static final class Godz { long t; double temp, opad, snieg, wilg = Double.NaN, widz = Double.NaN, poryw = Double.NaN; int kod, szansa = -1; }
+    static final class Dzien { long t, wschod, zachod; int kod, szansa = -1; double min, max; }
+
+    private static double liczba(JSONArray a, int i) { return a == null || i >= a.length() || a.isNull(i) ? Double.NaN : a.optDouble(i, Double.NaN); }
+
     static Pogoda pogoda(double lat, double lon) throws Exception {
-        String u = String.format(Locale.US, "https://api.open-meteo.com/v1/forecast?latitude=%.4f&longitude=%.4f"
-                + "&current=temperature_2m,apparent_temperature,weather_code,precipitation,relative_humidity_2m,wind_speed_10m"
-                + "&hourly=temperature_2m,precipitation,weather_code&daily=temperature_2m_max,temperature_2m_min,sunrise,sunset"
-                + "&timezone=auto&forecast_days=3&timeformat=unixtime", lat, lon);
-        JSONObject j = new JSONObject(tekst(u));
+        String baza = String.format(Locale.US, "https://api.open-meteo.com/v1/forecast?latitude=%.4f&longitude=%.4f", lat, lon)
+                + "&timezone=auto&timeformat=unixtime&current=temperature_2m,apparent_temperature,weather_code,precipitation,relative_humidity_2m,wind_speed_10m";
+        String t;
+        try {
+            t = tekst(baza + ",wind_direction_10m,wind_gusts_10m&hourly=temperature_2m,precipitation,weather_code,precipitation_probability,snowfall,relative_humidity_2m,visibility,wind_gusts_10m"
+                    + "&daily=temperature_2m_max,temperature_2m_min,sunrise,sunset,weather_code,precipitation_probability_max&forecast_days=8");
+        } catch (Exception e) {
+            if (e.getMessage() == null || !e.getMessage().startsWith("HTTP 4")) throw e;
+            // serwer nie zna któregoś pola – zostaje podstawowa pogoda (Start działa jak dotąd)
+            t = tekst(baza + "&hourly=temperature_2m,precipitation,weather_code&daily=temperature_2m_max,temperature_2m_min,sunrise,sunset&forecast_days=3");
+        }
+        return pogodaZTekstu(t);
+    }
+
+    static Pogoda pogodaZTekstu(String tekst) throws Exception {
+        JSONObject j = new JSONObject(tekst);
         Pogoda p = new Pogoda();
         JSONObject c = j.getJSONObject("current");
         p.temp = c.getDouble("temperature_2m"); p.odcz = c.getDouble("apparent_temperature");
@@ -73,6 +101,29 @@ final class Dane {
         JSONObject h = j.getJSONObject("hourly");
         JSONArray ht = h.getJSONArray("time"), tt = h.getJSONArray("temperature_2m"), pp = h.getJSONArray("precipitation"), wc = h.getJSONArray("weather_code");
         long teraz = System.currentTimeMillis();
+        p.poryw = c.optDouble("wind_gusts_10m", Double.NaN); p.wiatrKier = c.optDouble("wind_direction_10m", Double.NaN);
+        JSONArray sz = h.optJSONArray("precipitation_probability"), sn = h.optJSONArray("snowfall"), wi = h.optJSONArray("relative_humidity_2m"),
+                vi = h.optJSONArray("visibility"), po = h.optJSONArray("wind_gusts_10m");
+        for (int i = 0; sz != null && i < ht.length(); i++) {
+            double tg = liczba(tt, i), kg = liczba(wc, i);
+            if (Double.isNaN(tg) || Double.isNaN(kg)) continue;   // koniec prognozy – serwer dopełnia pustymi polami
+            Godz g = new Godz();
+            g.t = ht.getLong(i) * 1000; g.temp = tg; g.kod = (int) kg;
+            double o = liczba(pp, i), q = liczba(sz, i), s = liczba(sn, i);
+            g.opad = Double.isNaN(o) ? 0 : o; g.szansa = Double.isNaN(q) ? -1 : (int) Math.round(q); g.snieg = Double.isNaN(s) ? 0 : s;
+            g.wilg = liczba(wi, i); g.widz = liczba(vi, i); g.poryw = liczba(po, i);
+            p.godziny.add(g);
+        }
+        JSONArray dt = d.optJSONArray("time"), dk = d.optJSONArray("weather_code"), ds = d.optJSONArray("precipitation_probability_max"),
+                dn = d.getJSONArray("temperature_2m_min"), dx = d.getJSONArray("temperature_2m_max"), dw = d.getJSONArray("sunrise"), dz = d.getJSONArray("sunset");
+        for (int i = 0; dt != null && dk != null && i < dt.length(); i++) {
+            double mi = liczba(dn, i), ma = liczba(dx, i), kd = liczba(dk, i), q = liczba(ds, i);
+            if (Double.isNaN(mi) || Double.isNaN(ma) || Double.isNaN(kd)) continue;
+            Dzien x = new Dzien();
+            x.t = dt.getLong(i) * 1000; x.min = mi; x.max = ma; x.kod = (int) kd; x.szansa = Double.isNaN(q) ? -1 : (int) Math.round(q);
+            x.wschod = dw.optLong(i, 0) * 1000; x.zachod = dz.optLong(i, 0) * 1000;
+            p.dni.add(x);
+        }
         // najbliższy poranek 8:00
         Calendar k = Calendar.getInstance();
         if (k.get(Calendar.HOUR_OF_DAY) >= 8) k.add(Calendar.DAY_OF_MONTH, 1);
@@ -82,6 +133,7 @@ final class Dane {
         for (int i = 0; i < ht.length(); i++) {
             long t = ht.getLong(i) * 1000;
             if (t < teraz - 3600_000L) continue;
+            if (tt.isNull(i) || pp.isNull(i)) continue;
             if (t <= rano) minNoc = Math.min(minNoc, tt.getDouble(i));
             if (t <= teraz + 3 * 3600_000L && pp.getDouble(i) > 0.05) opadBlisko = true;
             if (deszczOd == 0 && t > teraz && t <= teraz + 12 * 3600_000L && pp.getDouble(i) > 0.1) deszczOd = t;

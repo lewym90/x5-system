@@ -81,7 +81,7 @@ public class Glowna extends Activity {
     Nawigacja nawi;                    // moja nawigacja (strona lewym90.github.io/nawigacja) – warstwa pod ekranem
     private String poNawigacji = "start";   // dokąd wraca przycisk „X5” z nawigacji
     private boolean usluga = false;          // działa usługa „nawigacja prowadzi”
-    private boolean naWierzchu = false;
+    boolean naWierzchu = false;
     /** Czy X5 jest teraz na ekranie (do testu możliwości: usługa w tle sprawdza, czy pokazywanie się udało). */
     static volatile boolean widoczna = false;
     boolean zewnetrzna = false;   // X5 właśnie otworzył inną aplikację (nawigację, radio…) – wtedy pokazujemy przycisk powrotu
@@ -205,6 +205,7 @@ public class Glowna extends Activity {
     @Override protected void onResume() {
         super.onResume();
         naWierzchu = true;
+        if (pogodaEkran != null) pogodaEkran.niebo.invalidate();
         widoczna = true;
         zewnetrzna = false;
         ukryjPowrot();
@@ -233,6 +234,7 @@ public class Glowna extends Activity {
 
     @Override protected void onPause() {
         super.onPause();
+        if (szybkie != null) szybkie.obudz();
         naWierzchu = false;
         widoczna = false;
         nawi.powiedzCzyPod();
@@ -256,6 +258,8 @@ public class Glowna extends Activity {
         if (Sprawdzian.czesc >= 0 && !naWierzchu) return;  // wrócił domkiem z radia – test czeka w tym samym miejscu
         if (EkranGlowny.autoZgaszone(this)) return;        // to radio przed snem, nie kierowca – ekran zostaje jak był
         if (telefon != null && telefon.otwartaNakladka()) telefon.zamknijNakladke();
+        if (szybkie != null && szybkie.wygaszony()) { szybkie.obudz(); return; }
+        if (szybkie != null && szybkie.otwarty()) { szybkie.zamknij(); return; }
         if (otwarte != null && otwarte.otwarty()) { otwarte.zamknijPanel(); return; }
         if (biezacy.equals("nawigacja")) { wrocZNawigacji(); return; }
         if (biezacy.equals("start") && karta != null) { karta.zamknij(); return; }
@@ -298,6 +302,8 @@ public class Glowna extends Activity {
     }
 
     @Override public void onBackPressed() {
+        if (szybkie != null && szybkie.wygaszony()) { szybkie.obudz(); return; }
+        if (szybkie != null && szybkie.otwarty()) { szybkie.zamknij(); return; }
         if (otwarte != null && otwarte.otwarty()) { otwarte.zamknijPanel(); return; }
         if (biezacy.equals("start") && karta != null) { karta.zamknij(); return; }
         if (telefon != null && telefon.otwartaNakladka()) { telefon.zamknijNakladke(); return; }
@@ -335,6 +341,8 @@ public class Glowna extends Activity {
                 odswiezZegar();
                 if (m != null && m.tryb.equals("auto") && pogoda != null && pogoda.noc(t) != m.ciemny) { zbuduj(); }
                 ustawNiebo();
+                SzybkieUstawienia.zastosuj(Glowna.this);
+                if (pogodaEkran != null) { pobierzCel(); if (!szybkieOtwarte && minuta % 10 == 0) zbuduj(); }   // „teraz” i pora dnia idą z czasem
                 if (t - pogodaPobrana > 15 * 60_000L) pobierzPogode();
                 Aktualizacja.sprawdz(Glowna.this, false);
                 if (t - kalendarzPobrany > 5 * 60_000L) pobierzKalendarz(); else odswiezKalendarz();
@@ -343,6 +351,7 @@ public class Glowna extends Activity {
                 if (Motyw.prefs(Glowna.this).contains("mapa_dl") && PobieranieMapy.stan(Glowna.this)[0] == android.app.DownloadManager.STATUS_SUCCESSFUL && biezacy.equals("start")) zbuduj();
             }
             odswiezPostep();
+            if (szybkie != null && szybkie.wygaszony() && rozmowa()) szybkie.obudz();   // dzwoni telefon
             if (sprawdzian != null) sprawdzian.tik();
             h.postDelayed(this, 1000 - (t % 1000) + 5);
         }
@@ -358,7 +367,7 @@ public class Glowna extends Activity {
     }
 
     // ================================================================== budowa ekranów
-    void pokaz(String co) { if (!co.equals("kierownica")) kierownica = null; if (!co.equals("sprawdzian")) Sprawdzian.opusc(this, false); if (!co.equals("komputer")) KomputerEkran.form = null; if (!co.equals("start")) kalOtwarty = false; biezacy = co; zbuduj(); }
+    void pokaz(String co) { if (szybkie != null) szybkie.zamknij(); if (!co.equals("kierownica")) kierownica = null; if (!co.equals("sprawdzian")) Sprawdzian.opusc(this, false); if (!co.equals("komputer")) KomputerEkran.form = null; if (!co.equals("start")) kalOtwarty = false; biezacy = co; zbuduj(); }
 
     /** Czy jest noc – ze wschodu i zachodu słońca (pogoda), a zanim przyjdzie – z kalendarza. Niezależne od motywu. */
     boolean nocTeraz() { return pogoda != null && pogoda.wschod > 0 ? pogoda.noc(System.currentTimeMillis()) : Motyw.nocZegar(); }
@@ -375,7 +384,7 @@ public class Glowna extends Activity {
         ekran.removeAllViews();
         ekran.setClipChildren(true); ekran.setClipToPadding(true);   // „Ceramika” to wyłącza (cienie) – po zmianie wyglądu przewijane listy wychodziły poza swoje pole
         status = new StatusIkony(this);
-        start = null; karta = null; telefon = null; tarczaMuz = null; otwarte = null; poblize = null; komputer = null; sprawdzian = null;
+        start = null; karta = null; telefon = null; tarczaMuz = null; otwarte = null; poblize = null; pogodaEkran = null; komputer = null; sprawdzian = null;
         ekran.setVisibility(naw ? View.GONE : View.VISIBLE);
         nawi.pokaz(naw);
         tvZegar = tvData = tvTemp = tvMiasto = tvStatus = tvL2 = tvL3 = tvZegarMaly = null;
@@ -390,6 +399,7 @@ public class Glowna extends Activity {
             case "telefon": ekranTelefon(); break;
             case "poblize": ekranPoblize(); break;
             case "komputer": ekranKomputer(); break;
+            case "pogoda": ekranPogoda(); break;
             case "sprawdzian": sprawdzian = new Sprawdzian(this); sprawdzian.buduj(ekran); break;
             case "ustawienia": ekranUstawienia(); break;
             case "nawigacja": break;   // cały ekran to strona nawigacji (warstwa pod spodem)
@@ -400,6 +410,8 @@ public class Glowna extends Activity {
         status.dodaj();
         pasekStacji();
         if (aplOtwarte && !naw) pokazOtwarte();
+        if (szybkieOtwarte && !naw) pokazSzybkie();
+        SzybkieUstawienia.zastosuj(this);
         if (wierzch == null) wierzch = new Wierzch(this);
         wierzch.doEkranu();
     }
@@ -474,6 +486,7 @@ public class Glowna extends Activity {
         pt.addView(tvTemp); pt.addView(tvMiasto);
         pog.addView(pt);
         rzad.addView(pog, Ui.lp(Ui.WRAP, Ui.WRAP));
+        doPogody(pog);
         rzad.addView(Ui.kreska(this, pasCiemny ? 0x24FFFFFF : 0x24000000), Ui.lpM(1, 104, 30, 0, 30, 0));
 
         LinearLayout dr = Ui.pion(this, 0);
@@ -800,7 +813,7 @@ public class Glowna extends Activity {
             case 2: uruchom("com.imotor.fmam", "Radio"); break;
             case 3: korektor(); break;
             case 4: pokazKalendarz(); break;
-            case 5: pokaz(biezacy.equals("aplikacje") ? "start" : "aplikacje"); break;
+            case 5: aplStrona = 0; pokaz(biezacy.equals("aplikacje") ? "start" : "aplikacje"); break;
         }
     }
 
@@ -958,6 +971,66 @@ public class Glowna extends Activity {
 
     // ------------------------------------------------------------------ W POBLIŻU
     WPoblizu poblize;
+    PogodaEkran pogodaEkran;           // ekran Pogoda (od 1.18), gdy na ekranie
+    PogodaEkran.Cel celPogoda;         // pogoda u celu trasy (tylko gdy moja nawigacja prowadzi)
+    SzybkieUstawienia szybkie;
+    boolean szybkieOtwarte = false;
+
+    /** Panel „Szybkie ustawienia” (ikonka przy zegarze). */
+    void pokazSzybkie() {
+        if (szybkie == null) szybkie = new SzybkieUstawienia(this);
+        szybkie.pokaz();
+    }
+
+    void ekranPogoda() {
+        pogodaEkran = new PogodaEkran(this);
+        tvZegarMaly = pogodaEkran.buduj(ekran);
+        status.naNiebie = true;
+        status.przy(tvZegarMaly, true, false);
+        pobierzCel();
+        if (pogoda == null || System.currentTimeMillis() - pogodaPobrana > 5 * 60_000L) pobierzPogode();
+    }
+
+    /** Stuknięcie w pogodę na Starcie (każdy wygląd). */
+    void doPogody(View v) {
+        if (v == null) return;
+        v.setOnClickListener(x -> pokaz("pogoda"));
+        StartNowy.nacisk(v);
+    }
+
+    private boolean pobieraCel = false;
+    private long celPobrany = 0;
+    /** Pogoda w miejscu, do którego prowadzi moja nawigacja: koniec trasy z mapy, raz na kwadrans albo po zmianie celu. */
+    private void pobierzCel() {
+        double[] tr = nawi.prowadzi ? MapaView.trasaLonLat() : null;
+        if (tr == null || tr.length < 4) { celPogoda = null; return; }
+        final double lo = tr[tr.length - 2], la = tr[tr.length - 1];
+        PogodaEkran.Cel c = celPogoda;
+        boolean ten = c != null && Zagrozenia.odl(c.lat, c.lon, la, lo) < 1500;
+        if (pobieraCel || ten && System.currentTimeMillis() - celPobrany < 15 * 60_000L) return;
+        if (!ten) celPogoda = null;
+        pobieraCel = true;
+        new Thread(() -> {
+            PogodaEkran.Cel n = new PogodaEkran.Cel();
+            n.lat = la; n.lon = lo;
+            try {
+                n.p = Dane.pogoda(la, lo);
+                if (ten) n.nazwa = c.nazwa;
+                if (n.nazwa.isEmpty() && Geocoder.isPresent()) try {
+                    List<Address> a = new Geocoder(this, PL).getFromLocation(la, lo, 1);
+                    if (a != null && !a.isEmpty()) { String x = a.get(0).getLocality(); if (x == null) x = a.get(0).getSubAdminArea(); if (x != null) n.nazwa = x; }
+                } catch (Throwable ignored) { }
+            } catch (Throwable ignored) { n = null; }
+            final PogodaEkran.Cel w = n;
+            h.post(() -> {
+                pobieraCel = false;
+                if (w == null) return;
+                celPogoda = w; celPobrany = System.currentTimeMillis();
+                if (pogodaEkran != null) pogodaEkran.pokazCel();
+            });
+        }, "pogoda-cel").start();
+    }
+
     Sprawdzian sprawdzian;             // „Sprawdź w aucie” (od 1.17), gdy na ekranie
     private void ekranPoblize() {
         naglowek("W pobliżu");
@@ -989,59 +1062,176 @@ public class Glowna extends Activity {
     // ------------------------------------------------------------------ APLIKACJE
     private void ekranAplikacje() {
         naglowek("Aplikacje");
-        Object[][] a = {
+        Object[][][] a = { {
                 { R.drawable.ic_pin, "W pobliżu", "stacje, parkingi", "#poblize" },
                 { R.drawable.ic_predkosc, "Komputer", "jazda i paliwo", "#komputer" },
+                { 0, "Pogoda", "", "#pogoda" },
+                { R.drawable.ic_teczka, "Kilometrówka", "", "#kilometrowka" },
+                { R.drawable.ic_sliders, "Ustawienia", "X5 System", "#ustawienia" },
+        }, {
                 { R.drawable.ic_carplay, "Apple CarPlay", "iPhone na ekranie", "#carplay" },
                 { R.drawable.ic_maps, "Mapy Google", "nawigacja Google", P_GMAPS },
                 { R.drawable.ic_nav, "OsmAnd", "nawigacja bez internetu", "#osmand" },
                 { R.drawable.ic_offline, "HERE WeGo", "nawigacja bez internetu", P_HERE },
                 { R.drawable.ic_spot, "Spotify", "muzyka w sieci", "com.spotify.music" },
                 { R.drawable.ic_yt, "YouTube", "filmy i muzyka", "com.google.android.youtube" },
+                { R.drawable.ic_web, "Chrome", "przeglądarka", "com.android.chrome" },
                 { R.drawable.ic_dsp, "AI DSP", "efekty dźwięku", "com.txznet.viper" },
                 { R.drawable.ic_cam, "Kamera cofania", "podgląd z tyłu", "com.imotor.backcar" },
-                { R.drawable.ic_web, "Chrome", "przeglądarka", "com.android.chrome" },
-                { R.drawable.ic_sliders, "Ustawienia", "X5 System", "#ustawienia" },
                 { R.drawable.ic_gear, "Ustawienia radia", "producenta", "#ustawienia-radia" },
                 { R.drawable.ic_back, "Ekran fabryczny", "menu producenta", "#fabryczny" },
-        };
-        int kol = 7, sz = (W - 40 - (kol - 1) * 14) / kol, wy = (Math.min(492, dolTresci() - 94) - 14) / 2;
-        for (int i = 0; i < a.length; i++) {
-            String cel = (String) a[i][3], nazwa = (String) a[i][1];
+        } };
+        View[] kr = new View[2];
+        Strony st = new Strony(this, W, 2, aplStrona, nr -> { aplStrona = nr; kropki(kr, nr); });
+        int gora = 92, wysTr = dolTresci() - gora;
+        Ui.w(ekran, st, 0, gora, W, wysTr);
+        int kol = 7, sz = (W - 40 - (kol - 1) * 14) / kol, wy = (Math.min(488, wysTr - 26) - 14) / 2;
+        for (int s = 0; s < 2; s++) for (int i = 0; i < a[s].length; i++) {
+            Object[] x = a[s][i];
+            String cel = (String) x[3], nazwa = (String) x[1];
             boolean jest = cel.equals("#osmand") ? !osmand().isEmpty() : cel.equals("#carplay") ? zainstalowana("com.carletter.car") || zainstalowana("com.imotor.phoneconnect")
                     : cel.startsWith("#") || zainstalowana(cel);
-            LinearLayout t = Ui.pion(this, 0);
-            t.setPadding(16, 20, 12, 18);
-            t.setBackground(m.klasyczny() ? Ui.gradient(m.ciemny ? 0xFF1B1B1F : 0xFFFFFFFF, m.ciemny ? 0xFF0F0F12 : 0xFFF3F4F6, 18, m.ramka, 1)
-                    : m.styl.equals(StartNowy.ZEGARY) ? Ui.kafel(m) : Ui.karta(m));
-            FrameLayout ik = new FrameLayout(this);
-            ik.setBackground(Ui.pelne(m.akcentA(0x1F), 18, m.akcentA(0x59), 1));
-            ImageView iv = Ui.ikona(this, (Integer) a[i][0], m.klasyczny() && m.ciemny ? 0xFFF2C49B : m.akcent, 32);
-            ik.addView(iv, new FrameLayout.LayoutParams(32, 32, Gravity.CENTER));
-            t.addView(ik, Ui.lp(64, 64));
-            t.addView(new View(this), Ui.lpW(1, 0, 1));
-            TextView tn = Ui.tekst(this, "", 20, m.txt, Ui.J500);
-            Ui.dopasuj(tn, nazwa, sz - 30, 20, 16, 2);   // szersze czcionki (Szyba) – mniejsze litery albo druga linia zamiast „…”
-            t.addView(tn);
-            TextView to = Ui.tekst(this, "", 16, m.dim, Ui.J400);
-            Ui.dopasuj(to, jest ? (String) a[i][2] : cel.equals("#osmand") ? "stuknij – zainstaluj" : "nie zainstalowano", sz - 30, 16, 13, 2);
-            t.addView(to, Ui.lpM(Ui.WRAP, Ui.WRAP, 0, 4, 0, 0));
+            View t = cel.equals("#pogoda") ? kafelekPogody(sz, wy) : kafelekAplikacji((Integer) x[0], nazwa, cel, jest ? (String) x[2] : cel.equals("#osmand") ? "stuknij – zainstaluj" : "nie zainstalowano", sz);
             if (!jest && !cel.equals("#osmand")) t.setAlpha(0.45f);
-            t.setOnClickListener(v -> {
-                switch (cel) {
-                    case "#poblize": pokaz("poblize"); break;
-                    case "#komputer": KomputerEkran.form = null; pokaz("komputer"); break;
-                    case "#carplay": carPlay(); break;
-                    case "#osmand": if (!uruchomCicho(osmand())) sklep("net.osmand"); break;
-                    case "#ustawienia": pokaz("ustawienia"); break;
-                    case "#ustawienia-radia": try { startActivity(new Intent(Settings.ACTION_SETTINGS)); } catch (Throwable e) { toast("Nie udało się otworzyć"); } break;
-                    case "#fabryczny": ekranFabryczny(); break;
-                    default: uruchom(cel, nazwa);
-                }
-            });
-            Ui.w(ekran, t, 20 + (i % kol) * (sz + 14), 94 + (i / kol) * (wy + 14), sz, wy);
+            t.setOnClickListener(v -> otworzKafelek(cel, nazwa));
+            StartNowy.nacisk(t);
+            Ui.w(st.strona(s), t, 20 + (i % kol) * (sz + 14), 2 + (i / kol) * (wy + 14), sz, wy);
         }
+        // kropki stron – także do stuknięcia
+        LinearLayout k = Ui.poziom(this, 10);
+        k.setGravity(Gravity.CENTER);
+        for (int i = 0; i < 2; i++) { kr[i] = new View(this); k.addView(kr[i], Ui.lp(10, 10)); }
+        kropki(kr, aplStrona);
+        k.setOnClickListener(v -> st.idz(1 - aplStrona, 320));
+        k.setContentDescription("Zmień stronę");
+        Ui.w(ekran, k, W / 2 - 80, dolTresci() - 24, 160, 28);
+        zyweKafelki();
         dok("Aplikacje");
+    }
+
+    static int aplStrona = 0;
+    private TextView tvAplPaliwo, tvAplKomputer, tvAplPogoda; private ImageView ivAplPogoda; private FrameLayout aplPogoda; private String aplScena = ""; private float aplR; private int aplSz, aplWy;
+
+    private void kropki(View[] k, int nr) {
+        for (int i = 0; i < k.length; i++) {
+            k[i].setBackground(Ui.pelne(i == nr ? m.akcent : (m.txt & 0xFFFFFF) | 0x59000000, 5, 0, 0));
+            k[i].setLayoutParams(Ui.lp(i == nr ? 34 : 10, 10));
+        }
+    }
+
+    private LinearLayout kafelekAplikacji(int ikona, String nazwa, String cel, String opis, int sz) {
+        LinearLayout t = Ui.pion(this, 0);
+        t.setPadding(16, 20, 12, 18);
+        t.setBackground(m.klasyczny() ? Ui.gradient(m.ciemny ? 0xFF1B1B1F : 0xFFFFFFFF, m.ciemny ? 0xFF0F0F12 : 0xFFF3F4F6, 18, m.ramka, 1)
+                : m.styl.equals(StartNowy.ZEGARY) ? Ui.kafel(m) : Ui.karta(m));
+        FrameLayout ik = new FrameLayout(this);
+        ik.setBackground(Ui.pelne(m.akcentA(0x1F), 18, m.akcentA(0x59), 1));
+        ImageView iv = Ui.ikona(this, ikona, m.klasyczny() && m.ciemny ? 0xFFF2C49B : m.akcent, 32);
+        ik.addView(iv, new FrameLayout.LayoutParams(32, 32, Gravity.CENTER));
+        t.addView(ik, Ui.lp(64, 64));
+        t.addView(new View(this), Ui.lpW(1, 0, 1));
+        TextView tn = Ui.tekst(this, "", 20, m.txt, Ui.J500);
+        Ui.dopasuj(tn, nazwa, sz - 28, 20, 14, nazwa.indexOf(' ') > 0 ? 2 : 1);   // szersze czcionki (Szyba) – mniejsze litery albo druga linia zamiast „…”
+        t.addView(tn);
+        TextView to = Ui.tekst(this, "", 16, m.dim, Ui.J400);
+        Ui.dopasuj(to, opis, sz - 30, 16, 13, 2);
+        t.addView(to, Ui.lpM(Ui.WRAP, Ui.WRAP, 0, 4, 0, 0));
+        if (cel.equals("#poblize")) tvAplPaliwo = to;
+        if (cel.equals("#komputer")) tvAplKomputer = to;
+        if (cel.equals("#kilometrowka")) {
+            java.util.Calendar c = java.util.Calendar.getInstance();
+            double km = Kilometrowka.suma(Kilometrowka.miesiac(this, c.get(java.util.Calendar.YEAR), c.get(java.util.Calendar.MONTH) + 1));
+            Ui.dopasuj(to, Kilometrowka.trwa(this) ? "jazda trwa" : new SimpleDateFormat("LLLL", PL).format(c.getTime()) + ": " + Math.round(km) + " km", sz - 30, 16, 13, 2);
+        }
+        return t;
+    }
+
+    /** Kafelek „Pogoda”: kawałek tego samego nieba co na jej ekranie, aktualna ikona i temperatura. */
+    private FrameLayout kafelekPogody(int sz, int wy) {
+        FrameLayout f = new FrameLayout(this);
+        float r = m.styl.equals(StartNowy.NASTROJ) ? 30 : m.klasyczny() ? 18 : m.styl.equals(StartNowy.ZEGARY) ? 14 : 24;
+        aplPogoda = f; aplR = r; aplSz = sz; aplWy = wy;
+        ivAplPogoda = new ImageView(this);
+        Ui.w(f, ivAplPogoda, 12, 14, 72, 72);
+        LinearLayout t = Ui.pion(this, 4);
+        TextView n = Ui.tekst(this, "Pogoda", 20, 0xFFFFFFFF, Ui.J500);
+        tvAplPogoda = Ui.tekst(this, "", 16, 0xE6FFFFFF, Ui.J400);
+        for (TextView v : new TextView[] { n, tvAplPogoda }) { v.setShadowLayer(8, 0, 1, 0x80000000); t.addView(v); }
+        FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(sz - 28, Ui.WRAP, Gravity.BOTTOM);
+        lp.leftMargin = 16; lp.bottomMargin = 18;
+        f.addView(t, lp);
+        aplScena = "";
+        return f;
+    }
+
+    private void odswiezKafelekPogody() {
+        if (aplPogoda == null || !biezacy.equals("aplikacje")) return;
+        long t = System.currentTimeMillis();
+        String s = Prognoza.scena(pogoda, t);
+        if (!s.equals(aplScena)) {
+            aplScena = s;
+            Bitmap b = NieboZywe.obraz(this, s);
+            // środek obrazu: szczyt, las i kawałek jeziora
+            aplPogoda.setBackground(b != null ? kafelNieba(b) : Ui.pelne(0xFF2A3A52, aplR, 0, 0));
+        }
+        if (pogoda == null) { ivAplPogoda.setImageDrawable(null); tvAplPogoda.setText("pobieram…"); return; }
+        boolean noc = pogoda.noc(t);
+        ivAplPogoda.setImageResource(Prognoza.ikona(pogoda.kod, noc, pogoda.temp, false));
+        Ui.dopasuj(tvAplPogoda, Prognoza.st(pogoda.temp) + ", " + Prognoza.opis(pogoda.kod, noc, pogoda.temp).toLowerCase(PL), 137, 16, 13, 2);
+    }
+
+    /** Wycinek nieba z zaokrąglonymi rogami i przyciemnieniem pod napisem – jeden gotowy obrazek. */
+    private android.graphics.drawable.Drawable kafelNieba(Bitmap b) {
+        Bitmap w = Bitmap.createBitmap(aplSz, aplWy, Bitmap.Config.ARGB_8888);
+        android.graphics.Canvas c = new android.graphics.Canvas(w);
+        android.graphics.Paint q = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG | android.graphics.Paint.FILTER_BITMAP_FLAG);
+        android.graphics.BitmapShader s = new android.graphics.BitmapShader(b, android.graphics.Shader.TileMode.CLAMP, android.graphics.Shader.TileMode.CLAMP);
+        android.graphics.Matrix mx = new android.graphics.Matrix();
+        float k = aplWy / 340f;
+        mx.setTranslate(-(640 - aplSz / k / 2), -150); mx.postScale(k, k);
+        s.setLocalMatrix(mx);
+        q.setShader(s);
+        c.drawRoundRect(0, 0, aplSz, aplWy, aplR, aplR, q);
+        q.setShader(new android.graphics.LinearGradient(0, aplWy * 0.35f, 0, aplWy, 0x00101826, 0xB8101826, android.graphics.Shader.TileMode.CLAMP));
+        c.drawRoundRect(0, 0, aplSz, aplWy, aplR, aplR, q);
+        return new android.graphics.drawable.BitmapDrawable(getResources(), w);
+    }
+
+    /** Świeże dane na kafelkach strony 1: najbliższa stacja i zasięg (liczone w tle). */
+    private void zyweKafelki() {
+        final TextView pal = tvAplPaliwo, kom = tvAplKomputer;
+        final double la = lat, lo = lon;
+        final android.content.Context c = getApplicationContext();
+        new Thread(() -> {
+            String p = null, k = null;
+            try {
+                if (!Double.isNaN(la) && Punkty.jest(c, "paliwo")) {
+                    List<Punkty.Punkt> l = Punkty.najblizsze(Punkty.zbior(c, "paliwo"), la, lo, 40000, 1, new Punkty.Filtr());
+                    if (!l.isEmpty()) p = (l.get(0).nazwa.isEmpty() ? "Stacja" : l.get(0).nazwa) + ", " + Punkty.metry(l.get(0).m);
+                }
+            } catch (Throwable ignored) { }
+            try { double z = Komputer.zasieg(c); if (z >= 0) k = "zasięg " + Komputer.liczba(z) + " km"; } catch (Throwable ignored) { }
+            final String pp = p, kk = k;
+            h.post(() -> {
+                if (pp != null && pal.isAttachedToWindow()) Ui.dopasuj(pal, pp, 135, 16, 13, 2);
+                if (kk != null && kom.isAttachedToWindow()) Ui.dopasuj(kom, kk, 135, 16, 13, 2);
+            });
+        }, "x5-kafelki").start();
+    }
+
+    private void otworzKafelek(String cel, String nazwa) {
+        switch (cel) {
+            case "#poblize": pokaz("poblize"); break;
+            case "#komputer": KomputerEkran.form = null; pokaz("komputer"); break;
+            case "#pogoda": pokaz("pogoda"); break;
+            case "#kilometrowka": sekcja = "kilometrowka"; pokaz("ustawienia"); break;
+            case "#carplay": carPlay(); break;
+            case "#osmand": if (!uruchomCicho(osmand())) sklep("net.osmand"); break;
+            case "#ustawienia": pokaz("ustawienia"); break;
+            case "#ustawienia-radia": try { startActivity(new Intent(Settings.ACTION_SETTINGS)); } catch (Throwable e) { toast("Nie udało się otworzyć"); } break;
+            case "#fabryczny": ekranFabryczny(); break;
+            default: uruchom(cel, nazwa);
+        }
     }
 
     // ------------------------------------------------------------------ USTAWIENIA
@@ -1715,6 +1905,8 @@ public class Glowna extends Activity {
     private void odswiezPogode() {
         ustawNiebo();
         if (start != null) start.odswiez(StartNowy.POGODA);
+        if (pogodaEkran != null) { if (pogodaEkran.nowe()) h.post(() -> { if (pogodaEkran != null && pogodaEkran.nowe()) zbuduj(); }); else pogodaEkran.podpis(); }
+        odswiezKafelekPogody();
         if (tvTemp == null) return;
         Dane.Pogoda p = pogoda;
         if (p == null) { tvTemp.setText("–"); tvMiasto.setText(miasto.isEmpty() ? "pobieram pogodę…" : miasto); chip.setVisibility(View.INVISIBLE); tvL2.setText(""); tvL3.setText(""); ivL2.setVisibility(View.INVISIBLE); return; }
@@ -2086,22 +2278,24 @@ public class Glowna extends Activity {
 
     private void nowaPozycja(Location l) {
         nawi.pozycja(l);
-        double staraLat = lat, staraLon = lon;
         lat = l.getLatitude(); lon = l.getLongitude();
         maFix = true;
         predkosc = l.hasSpeed() ? l.getSpeed() : 0;
         if (l.hasBearing() && predkosc > 1.5f) kurs = l.getBearing();
         odswiezPozycje();
+        // odległość od miejsca, dla którego jest pogoda – nie od poprzedniej pozycji sprzed sekundy (do 1.17 w trasie miasto się nie zmieniało)
         float[] d = new float[1];
-        if (!Double.isNaN(staraLat)) Location.distanceBetween(staraLat, staraLon, lat, lon, d);
+        if (!Double.isNaN(pogLat)) Location.distanceBetween(pogLat, pogLon, lat, lon, d);
         if (pogoda == null || d[0] > 5000) {
             Motyw.prefs(this).edit().putLong("lat", Double.doubleToLongBits(lat)).putLong("lon", Double.doubleToLongBits(lon)).apply();
+            pogLat = lat; pogLon = lon;
             if (d[0] > 5000) pogodaPobrana = 0;
             pobierzPogode();
             pobierzMiasto();
         }
     }
 
+    private double pogLat = Double.NaN, pogLon = Double.NaN;
     private boolean pobieraMiasto = false;
     private void pobierzMiasto() {
         if (pobieraMiasto || !Geocoder.isPresent()) return;
@@ -2242,7 +2436,7 @@ public class Glowna extends Activity {
         return wynik;
     }
 
-    private boolean rozmowa() {
+    boolean rozmowa() {
         try {
             int tryb = ((android.media.AudioManager) getSystemService(AUDIO_SERVICE)).getMode();
             return tryb == android.media.AudioManager.MODE_RINGTONE || tryb == android.media.AudioManager.MODE_IN_CALL

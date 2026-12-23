@@ -1,12 +1,12 @@
 # X5 System
 
-## ⬇️ [POBIERZ X5 SYSTEM 1.17 (stuknij tutaj)](https://github.com/lewym90/x5-system/raw/main/pobierz/x5-system.apk)
+## ⬇️ [POBIERZ X5 SYSTEM 1.18 (stuknij tutaj)](https://github.com/lewym90/x5-system/raw/main/pobierz/x5-system.apk)
 
-**Aktualna wersja: 1.17** (22.12.2026). Numer wersji widać w X5 System: Ustawienia → System. Od 1.10 kolejne wersje instalują się jednym stuknięciem w pigułkę „Nowa wersja” na ekranie.
+**Aktualna wersja: 1.18** (23.12.2026). Numer wersji widać w X5 System: Ustawienia → System. Od 1.10 kolejne wersje instalują się jednym stuknięciem w pigułkę „Nowa wersja” na ekranie.
 
 **Mapa Polski bez internetu:** [wydanie „mapa-polska”](https://github.com/lewym90/x5-system/releases/tag/mapa-polska) – pobierasz ją w X5 System: Ustawienia → Mapa → Mapa Polski w radiu → Pobierz (ok. 0,9 GB, najlepiej przez Wi-Fi). GitHub odświeża ją co miesiąc.
 
-Własny system na ekran radia z Androidem w BMW X5 (E53): Start z zegarem, pogodą i stanem drogi, planem z Kalendarza, mapą i muzyką z iPhone'a; Aplikacje; Ustawienia (motyw jasny/ciemny/automatyczny, 6 kolorów, tło górnego pasa); przyciski kierownicy; wbudowana diagnostyka (Zwiad 2).
+Własny system na ekran radia z Androidem w BMW X5 (E53): Start z zegarem, pogodą i stanem drogi, żywą Pogodą na cały ekran, planem z Kalendarza, mapą i muzyką z iPhone'a; Aplikacje; Ustawienia (motyw jasny/ciemny/automatyczny, 6 kolorów, tło górnego pasa); przyciski kierownicy; wbudowana diagnostyka (Zwiad 2).
 
 Działa jak zwykła aplikacja (nie zastępuje ekranu fabrycznego). Radio, telefon, korektor i informacje o aucie otwierają aplikacje producenta.
 
@@ -25,6 +25,15 @@ Działa jak zwykła aplikacja (nie zastępuje ekranu fabrycznego). Radio, telefo
 **Wersja 1.4.3:** mapa Polski bez internetu na kafelku mapy na Starcie – pozycja i okolica widać bez zasięgu (ulice z nazwami, budynki, lasy, woda, tory). Poza Polską mapa dalej z internetu.
 
 **Wersja 1.5:** głos nawigacji już nie wyłącza radia ani muzyki z iPhone'a – na czas komunikatu muzyka się ścisza, a jeśli mimo to stanie, X5 System sam włącza ją z powrotem (Ustawienia → Nawigacja → „Głos nawigacji a muzyka”: ściszaj / zatrzymaj i wznów / mów na muzykę, przycisk „Posłuchaj”). Nawigacja płynniejsza: na radiu jakość „Radio” (ok. 5 razy więcej klatek w pomiarze). Mapa na Starcie obraca się w kierunku jazdy – droga przed autem zawsze u góry, płynny obrót i przesuw, nazwy ulic zawsze czytelne; kompas usunięty. Ustawienia przewijają się palcem.
+
+**Wersja 1.18:**
+
+- **Pogoda** (stuknij pogodę na Starcie albo Aplikacje → Pogoda): 15 widoków nieba, osobno na dzień i na noc, z ruchem – krople na szybie, śnieg, błyskawice, mgła, gwiazdy, szron przy mrozie. Pod spodem 24 godziny albo 7 dni, jedno ostrzeżenie dla kierowcy (np. „Do 10:00 ślisko na drodze”), a podczas prowadzenia także pogoda u celu o godzinie przyjazdu.
+- **Aplikacje** na dwóch stronach przesuwanych palcem: pierwsza to własne ekrany X5 ze świeżymi danymi, druga – cała reszta.
+- **Szybkie ustawienia** pod nową ikonką przy zegarze: jasność X5 (osobno na dzień i na noc), wygląd jasny / ciemny / automatyczny, wygaszenie ekranu, Bluetooth. Wi-Fi radio pozwala przełączać tylko w swoich ustawieniach – kafelek je otwiera.
+- Poprawione: w trasie pogoda i nazwa miejscowości zmieniają się co 5 km.
+- Poprawione: odblokowanie korektora w „Sprawdź w aucie” mogło pokazać odmowę, choć się udało (gdy radio odpowiadało bardzo szybko).
+- Usunięte stare testy; zostały „Sprawdź w aucie”, sprawdzanie przycisków kierownicy i raport.
 
 **Wersja 1.17:** nowy test „Sprawdź w aucie” (Ustawienia → Diagnostyka) zamiast „Sterowanie radiem”. Pięć krótkich, osobnych części: antena, dźwięk, pasek głośności, rozmowa, mikrofon. Pytanie jest od razu przy tym, co sprawdzasz, każdą odpowiedź można zmienić albo wpisać własnymi słowami, a z każdego ekranu da się wyjść do radia i wrócić przyciskiem „Wróć do testu”. Dźwięk: jednorazowe odblokowanie korektora krok po kroku. Po każdej części wracają Twoje ustawienia.
 

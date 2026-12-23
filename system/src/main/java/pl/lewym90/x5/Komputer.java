@@ -243,6 +243,12 @@ final class Komputer {
         for (int i = Math.max(0, s.size() - 5); i < s.size(); i++) { lt += s.get(i)[0] * s.get(i)[1] / 100; km += s.get(i)[1]; }
         return km == 0 ? 0 : lt / km * 100;
     }
+    /** Na ile km starczy paliwa (do 10 km); -1 = jeszcze nie wiadomo. */
+    static double zasieg(Context c) {
+        List<Tank> l = tankowania(c);
+        double b = wBaku(l, przebieg(c)), s = spalanie(l);
+        return b < 0 || s <= 0 ? -1 : Math.round(b / s * 10) * 10;
+    }
     /** Ile litrów powinno być w baku; -1 = nie wiadomo (brak spalania albo tankowania do pełna). */
     static double wBaku(List<Tank> l, double przebieg) {
         double s = spalanie(l), stan = -1, km = 0;

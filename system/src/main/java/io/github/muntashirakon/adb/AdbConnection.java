@@ -512,12 +512,13 @@ public class AdbConnection implements Closeable {
         sendPacket(AdbProtocol.generateOpen(localId, Objects.requireNonNull(destination)));
 
         // Wait for the connection thread to receive the OKAY
+        // X5: the answer may already be here (or OKAY and CLSE may come back to back) – check the state, not the wake-up
         synchronized (stream) {
-            stream.wait();
+            while (!stream.isOpened() && !stream.isClosed()) stream.wait();
         }
 
         // Check if the OPEN request was rejected
-        if (stream.isClosed()) {
+        if (!stream.isOpened()) {
             mOpenedStreams.remove(localId);
             throw new ConnectException("Stream open actively rejected by remote peer.");
         }

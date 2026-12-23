@@ -498,7 +498,7 @@ abstract class StartNowy {
             Ui.w(e, prawa, W - 28 - 330, 24, 330, Ui.WRAP);
             czasRog = budujCzasRog(); prawa.addView(czasRog, Ui.lp(330, Ui.WRAP));
             // ikonki przy zegarze: bez prowadzenia obok dużej godziny, z prowadzeniem przed godziną w rogu
-            g.status.przy(tvZeg, false, false).przy(rTemp, true, false).przy(rZeg, true, false);
+            g.status.male().przy(tvZeg, false, false).przy(rTemp, true, false).przy(rZeg, true, false);
             prawa.addView(budujMuzyke(), Ui.lp(330, Ui.WRAP));
             dokadP = budujDokad(); prawa.addView(dokadP, Ui.lp(330, Ui.WRAP));
 
@@ -551,6 +551,7 @@ abstract class StartNowy {
             c.addView(tvPog2);
             r.addView(c, Ui.lpW(0, Ui.WRAP, 1));
             p.addView(r);
+            g.doPogody(r);
             tvOstrz = Ui.auto(t("", 19, jasny ? 0xFFA45F00 : 0xFFFFC46B, Ui.J500), 14);
             p.addView(tvOstrz, Ui.lpM(Ui.MATCH, Ui.WRAP, 0, 12, 0, 0));
             return p;
@@ -895,6 +896,7 @@ abstract class StartNowy {
             tvPog = t("", 22, SUB, Ui.J400);
             pg.addView(tvPog);
             dz.addView(pg);
+            g.doPogody(pg);
             Ui.w(e, dz, 50, 200, 600, 30);
 
             // co gra

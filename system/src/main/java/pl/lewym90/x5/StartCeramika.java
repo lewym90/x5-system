@@ -88,6 +88,7 @@ final class StartCeramika extends StartNowy {
         tvTemp = t("", 24, TXT, Ui.J400);
         p.addView(tvTemp, Ui.lpM(Ui.WRAP, Ui.WRAP, 0, 2, 0, 0));
         Ui.w(e, p, W - 34 - 440, 6, 440, 64);
+        g.doPogody(p);
     }
 
     // ================================================================== lewa karta: Kalendarz + cele (bez prowadzenia)
@@ -339,6 +340,7 @@ final class StartCeramika extends StartNowy {
         pt.addView(tPogP, Ui.lp(Ui.MATCH, Ui.WRAP)); pt.addView(tPogP2, Ui.lp(Ui.MATCH, Ui.WRAP));
         pg.addView(pt, Ui.lpW(0, Ui.WRAP, 1));
         prawyPog = pg;
+        g.doPogody(pg);
         pr.addView(pg, new FrameLayout.LayoutParams(Ui.MATCH, Ui.MATCH, Gravity.CENTER));
         k.addView(pr, Ui.lpW(0, Ui.MATCH, 1));
         Ui.w(e, k, PX, Y, PW, HP);
@@ -428,7 +430,7 @@ final class StartCeramika extends StartNowy {
         }
         if ((co & ZEGAR) != 0) {
             tvZeg.setText(godzina());
-            String d = new SimpleDateFormat("EEE, d MMM yyyy", PL).format(new Date());
+            String d = new SimpleDateFormat("EEE, d MMM", PL).format(new Date());
             tvData.setText(d.isEmpty() ? d : Character.toUpperCase(d.charAt(0)) + d.substring(1));
         }
         if ((co & POGODA) != 0) {

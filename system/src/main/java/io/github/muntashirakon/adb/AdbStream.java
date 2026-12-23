@@ -110,6 +110,11 @@ public class AdbStream implements Closeable {
         this.mRemoteId = remoteId;
     }
 
+    /** X5: the peer has accepted this stream (OKAY carries its non-zero id), even if it has closed it since. */
+    boolean isOpened() {
+        return mRemoteId != 0;
+    }
+
     /**
      * Called by the connection thread to indicate the stream is okay to send data.
      */

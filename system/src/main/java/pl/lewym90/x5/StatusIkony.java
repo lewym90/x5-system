@@ -21,7 +21,8 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Dwie ikonki przy zegarze na każdym ekranie (od 1.11):
+ * Ikonki przy zegarze na każdym ekranie (od 1.11, trzy od 1.18):
+ *  • dwa suwaki – „Szybkie ustawienia” (jasność, wygląd, wygaszenie, Bluetooth),
  *  • stos aplikacji (od 1.12.1, zamiast Wi-Fi – radio łączy się z hotspotem samo) – otwiera panel „Otwarte aplikacje” (od 1.14 własny, OtwarteAplikacje)
  *    (karty, zamykanie przesunięciem, „Wyczyść wszystko”); radio nie ma takiego przycisku, był tylko na jego pulpicie,
  *  • teczka – jazda służbowa: stuknięcie zaczyna zapis trasy (teczka w kolorze akcentu), drugie stuknięcie pyta o koniec.
@@ -38,9 +39,13 @@ final class StatusIkony {
     private final Glowna g;
     private final List<Kotwica> kotwice = new ArrayList<>();
     private LinearLayout grupa;
-    private FrameLayout stos, teczka;
-    private ImageView ivStos, ivTeczka;
-    private int rozm = 42;
+    private FrameLayout szybkie, stos, teczka;
+    /** Ekran Pogoda: ciemne szkło pod ikonkami zamiast barw wyglądu – leżą na niebie. */
+    boolean naNiebie = false;
+    private ImageView ivSzybkie, ivStos, ivTeczka;
+    private int rozm = 42, odst = 10;
+    /** Ciaśniejsze ikonki – gdy obok zegara jest mało miejsca (karta w „Mapie”). */
+    StatusIkony male() { rozm = 38; odst = 6; return this; }
     private Kotwica aktywna;
     private int kolor = 0xFFFFFFFF;
     /** Przezroczysta warstwa na całym ekranie – w swoim onLayout (po zegarach) stawia ikonki obok cyfr. */
@@ -69,8 +74,13 @@ final class StatusIkony {
     void dodaj() {
         FrameLayout e = g.ekran;
         if (kotwice.isEmpty() || e == null) return;
-        grupa = Ui.poziom(g, 10);
+        grupa = Ui.poziom(g, odst);
         grupa.setGravity(Gravity.CENTER);
+        szybkie = new FrameLayout(g);
+        ivSzybkie = new ImageView(g);
+        szybkie.addView(ivSzybkie, new FrameLayout.LayoutParams(24, 24, Gravity.CENTER));
+        szybkie.setOnClickListener(v -> g.pokazSzybkie());
+        StartNowy.nacisk(szybkie);
         stos = new FrameLayout(g);
         ivStos = new ImageView(g);
         stos.addView(ivStos, new FrameLayout.LayoutParams(24, 24, Gravity.CENTER));
@@ -82,6 +92,7 @@ final class StatusIkony {
         StartNowy.nacisk(stos);
         StartNowy.nacisk(teczka);
         // większe pole dotyku niż widać (radio w jeździe)
+        grupa.addView(szybkie, new LinearLayout.LayoutParams(rozm, rozm));
         grupa.addView(stos, new LinearLayout.LayoutParams(rozm, rozm));
         grupa.addView(teczka, new LinearLayout.LayoutParams(rozm, rozm));
         grupa.setVisibility(View.INVISIBLE);
@@ -147,7 +158,7 @@ final class StatusIkony {
         v.getPaint().getTextBounds("0", 0, 1, cyfra);
         float srodek = v.getBaseline() + (cyfra.top + cyfra.bottom) / 2f;
         int odstep = Math.round(Math.max(12, v.getTextSize() * 0.14f));
-        int gw = k.pion ? rozm : rozm * 2 + 10, gh = k.pion ? rozm * 2 + 10 : rozm;
+        int dl = rozm * 3 + 2 * odst, gw = k.pion ? rozm : dl, gh = k.pion ? dl : rozm;
         int nx = Math.round(k.zLewej ? x + lewy - odstep - gw : x + prawy + odstep);
         int ny = Math.round(y + srodek - gh / 2f);
         // w trakcie układania warstwy – same marginesy, bez ponownego requestLayout
@@ -187,6 +198,11 @@ final class StatusIkony {
         if (grupa == null) return;
         Motyw m = g.m;
         boolean cer = m.styl.equals(StartNowy.CERAMIKA);
+        if (naNiebie) cer = false;
+        ivSzybkie.setImageResource(R.drawable.ic_szybkie);
+        ivSzybkie.setColorFilter(kolor);
+        szybkie.setBackground(cer ? Ceramika.owal(m.ciemny) : tlo(false));
+        szybkie.setContentDescription("Szybkie ustawienia");
         ivStos.setImageResource(R.drawable.ic_stos);
         ivStos.setColorFilter(kolor);
         ivStos.setAlpha(1f);
@@ -203,6 +219,7 @@ final class StatusIkony {
 
     /** Delikatne kółko w kolorze zegara – widać je na zdjęciu, drodze i plamach okładki, w jasnym i ciemnym. */
     private Drawable tlo(boolean pelne) {
+        if (naNiebie) return StartNowy.owal(0x570A0E18, 0x42FFFFFF, 1);
         int a = kolor & 0x00FFFFFF;
         return StartNowy.owal(0x1A000000 | a, 0x40000000 | a, 1);
     }
