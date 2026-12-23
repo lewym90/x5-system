@@ -214,6 +214,14 @@ final class Dex {
         return v;
     }
 
+    /** Numer polecenia usługi (TRANSACTION_x) z klasy „…$Stub” – null, gdy tej klasy nie ma w tym pliku. */
+    Integer kodPolecenia(String stub, String nazwa) {
+        int k = klasaIndeks(stub);
+        if (k < 0) return null;
+        Object v = staleStatyczne(oKl + 32 * k).get("TRANSACTION_" + nazwa);
+        return v instanceof Integer ? (Integer) v : null;
+    }
+
     // ------------------------------------------------------------------ od 1.14: stałe klas i nazwy parametrów
     /** Stałe (static final) wszystkich klas, których pełna nazwa pasuje do wzorca: „pakiet.Klasa” → (pole → wartość). */
     Map<String, Map<String, Object>> stale(java.util.regex.Pattern wzor) {

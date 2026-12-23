@@ -7,8 +7,8 @@ android {
         applicationId 'pl.lewym90.x5system'
         minSdk 24
         targetSdk 34
-        versionCode 37
-        versionName '1.22'
+        versionCode 38
+        versionName '1.23'
         ndk { abiFilters 'armeabi-v7a' }   // radio (RK3326) ma Androida 32-bitowego
     }
     buildFeatures { buildConfig true }

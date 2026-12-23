@@ -174,6 +174,7 @@ final class Diagnostyka {
         s.append(NieboZywe.raport());
         try { s.append(OtwarteAplikacje.raport(c)); } catch (Throwable t) { s.append("OTWARTE APLIKACJE: błąd ").append(t).append('\n'); }
         s.append(Telefon.raport());
+        try { s.append(Rozmowa.raport(c)); s.append(PasekGlosnosci.raport(c)); } catch (Throwable t) { s.append("ROZMOWA: błąd ").append(t).append('\n'); }
 
         log.dopisz("Wi-Fi i internet…");
         s.append("\n=== WI-FI I INTERNET (od 1.11) ===\n");

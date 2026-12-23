@@ -82,6 +82,8 @@ public class Glowna extends Activity {
     private String poNawigacji = "start";   // dokąd wraca przycisk „X5” z nawigacji
     private boolean usluga = false;          // działa usługa „nawigacja prowadzi”
     boolean naWierzchu = false;
+    static volatile Glowna ja;          // działający ekran X5 (dla okien rozmowy i paska głośności)
+    volatile long zszedl = 0;           // kiedy X5 ostatnio zszedł z ekranu
     /** Czy X5 jest teraz na ekranie (do testu możliwości: usługa w tle sprawdza, czy pokazywanie się udało). */
     static volatile boolean widoczna = false;
     boolean zewnetrzna = false;   // X5 właśnie otworzył inną aplikację (nawigację, radio…) – wtedy pokazujemy przycisk powrotu
@@ -147,6 +149,7 @@ public class Glowna extends Activity {
         Ui.czcionki(this);
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         pelnyEkran();
+        ja = this;
         root = new FrameLayout(this);
         ekran = new FrameLayout(this);
         ekran.setClickable(true);   // puste miejsca ekranu nie przepuszczają stuknięć do schowanej nawigacji
@@ -210,6 +213,7 @@ public class Glowna extends Activity {
     @Override protected void onResume() {
         super.onResume();
         naWierzchu = true;
+        Rozmowa.start(this); Rozmowa.x5(true);
         if (pogodaEkran != null) pogodaEkran.niebo.invalidate();
         widoczna = true;
         zewnetrzna = false;
@@ -240,12 +244,12 @@ public class Glowna extends Activity {
     @Override protected void onPause() {
         super.onPause();
         if (szybkie != null) szybkie.obudz();
-        naWierzchu = false;
+        naWierzchu = false; zszedl = System.currentTimeMillis();
         widoczna = false;
+        Rozmowa.x5(false);
         nawi.powiedzCzyPod();
         Klawisze.przechwyt = null;
         if (zewnetrzna && !isFinishing()) pokazPowrot();
-        Sprawdzian.pilnujRozmowy(this);
         h.removeCallbacks(tik);
         // gdy moja nawigacja prowadzi, GPS zostaje włączony także w tle (usługa „nawigacja prowadzi” trzyma pełną częstotliwość)
         if (lm != null && !nawi.prowadzi) try { lm.removeUpdates(lokalizacja); } catch (Throwable ignored) { }
@@ -278,6 +282,7 @@ public class Glowna extends Activity {
 
     @Override protected void onDestroy() {
         super.onDestroy();
+        if (ja == this) ja = null;
         try { Sterowanie.sprzatnij(this); } catch (Throwable ignored) { }
         RadioInternet.zatrzymaj(); RadioFm.zmiana = null; RadioInternet.skok = null; RadioInternet.powrot = null; RadioFm.stop();
         serwer.stop();
@@ -386,7 +391,9 @@ public class Glowna extends Activity {
 
     void zbuduj() {
         m = Motyw.wczytaj(this, pogoda == null ? null : pogoda.noc(System.currentTimeMillis()));
+        Motyw.ostatni = m;
         Ui.czcionkiStylu(this, m.styl);
+        PasekGlosnosci.przygotuj(); Rozmowa.odswiez();
         wyglad = new Styl(this);
         nocPasa = nocTeraz();
         boolean naw = biezacy.equals("nawigacja");
@@ -1407,8 +1414,8 @@ public class Glowna extends Activity {
                 "Zainstaluj", () -> Aktualizacja.instaluj(this), false);
         zad(l, EkranGlowny.wlaczone(this), "ekran główny", "Ustaw X5 jako ekran główny radia", "domek na radiu i powrót radia prowadzą do X5 · Android zapyta o zgodę",
                 "Włącz", () -> { EkranGlowny.wlacz(this); zbuduj(); }, false);
-        zad(l, Sprawdzian.wszystko(this), "sprawdzenie w aucie", "Sprawdź w aucie antenę, dźwięk i telefon",
-                "5 krótkich części, każda osobno · z tego powstaną radio, korektor i ekran rozmowy", "Otwórz", this::otworzSprawdzian, false);
+        zad(l, Sprawdzian.wszystko(this), "sprawdzenie mikrofonu", "Sprawdź w aucie, czy X5 Cię rozumie",
+                "6 krótkich zdań, około 3 minut · z tego powstanie „Hej BMW”", "Otwórz", this::otworzSprawdzian, false);
         for (Komputer.Serwis s : Komputer.serwis(this)) {   // zbliżający się albo spóźniony serwis z Komputera
             Komputer.Termin t = Komputer.termin(s, Komputer.przebieg(this), System.currentTimeMillis());
             if (t.alarm > 0) zad(l, false, "", s.nazwa + ": " + t.kiedy, t.opis, "Otwórz", () -> { KomputerEkran.karta = 2; pokaz("komputer"); }, false);
@@ -1631,6 +1638,10 @@ public class Glowna extends Activity {
                 tel ? OK : UWAGA, tel ? null : "Zezwól", () -> requestPermissions(new String[] { Manifest.permission.READ_CONTACTS, Manifest.permission.READ_CALL_LOG,
                         Manifest.permission.READ_PHONE_STATE, Manifest.permission.CALL_PHONE }, 4));
 
+        boolean rz = Rozmowa.wlaczony(this);
+        wiersz(p, "Ekran rozmowy X5", !rz ? "wyłączony – dzwoniący telefon pokazuje radio" : !Klawisze.dziala ? "włącz „X5 System” w Ułatwieniach dostępu – inaczej zostaje ekran radia" : "włączony – przy prowadzeniu tylko pasek na dole",
+                rz ? Klawisze.dziala ? OK : UWAGA : INFO, rz && !Klawisze.dziala ? "Otwórz" : rz ? "Wyłącz" : "Włącz", () -> { if (rz && !Klawisze.dziala) ulatwienia(); else { Motyw.prefs(this).edit().putBoolean(Rozmowa.P_WL, !rz).apply(); Rozmowa.odswiez(); zbuduj(); } });
+
         tytulSekcji(p, "SMS-y", "nowy SMS pokazuje się na górze ekranu");
         boolean smsZ = zgoda(Manifest.permission.RECEIVE_SMS);
         boolean czyt = Motyw.prefs(this).getBoolean("sms_czytaj", true);
@@ -1833,6 +1844,9 @@ public class Glowna extends Activity {
         boolean ip = IphonePierwszy.wlaczone(this);
         wiersz(p, "iPhone wygrywa", ip ? "puścisz utwór na iPhonie – radio od razu gra iPhone'a, nawet gdy grało radio FM" : "wyłączone – po puszczeniu na iPhonie trzeba stuknąć „graj” w X5",
                 ip ? OK : INFO, ip ? "Wyłącz" : "Włącz", () -> { IphonePierwszy.ustaw(this, !ip); zbuduj(); });
+        boolean pg = PasekGlosnosci.wlaczony(this);
+        wiersz(p, "Pasek głośności X5", !pg ? "wyłączony – głośność pokazuje radio" : !Klawisze.dziala ? "włącz „X5 System” w Ułatwieniach dostępu – inaczej zostaje pasek radia" : "włączony – zamiast okienka radia",
+                pg ? Klawisze.dziala ? OK : UWAGA : INFO, pg && !Klawisze.dziala ? "Otwórz" : pg ? "Wyłącz" : "Włącz", () -> { if (pg && !Klawisze.dziala) ulatwienia(); else { Motyw.prefs(this).edit().putBoolean(PasekGlosnosci.P_WL, !pg).apply(); if (pg) PasekGlosnosci.stop(); else if (Klawisze.ja != null) PasekGlosnosci.start(Klawisze.ja); zbuduj(); } });
         boolean zrApl = Motyw.prefs(this).getBoolean("zr_aplikacja", true);
         wiersz(p, "Gdy źródło muzyki nie włączy się samo", zrApl ? "otwieram na 3 s aplikację producenta i wracam" : "nic nie otwieram", zrApl ? OK : INFO,
                 zrApl ? "Wyłącz" : "Włącz", () -> { Motyw.prefs(this).edit().putBoolean("zr_aplikacja", !zrApl).apply(); zbuduj(); });
@@ -1861,9 +1875,8 @@ public class Glowna extends Activity {
         }
         p.addView(r, Ui.lp(Ui.MATCH, 68));
         p.addView(new View(this), Ui.lp(Ui.MATCH, 8));
-        int spr = 0; for (int i = 0; i < 5; i++) if (Sprawdzian.kiedy(this, i) > 0) spr++;
-        wiersz(p, "Sprawdź w aucie", spr == 0 ? "antena, dźwięk, pasek głośności, rozmowa, mikrofon · 5 krótkich części, każda osobno" : "zrobione części: " + spr + " z 5 – możesz dokończyć albo powtórzyć",
-                spr == 5 ? OK : INFO, "Otwórz", this::otworzSprawdzian);
+        boolean spr = Sprawdzian.wszystko(this);
+        wiersz(p, "Sprawdź mikrofon", spr ? "zrobione – możesz powtórzyć" : "6 krótkich zdań w aucie, około 3 minut", spr ? OK : INFO, "Otwórz", this::otworzSprawdzian);
         if (SerwerX5.polaczony(this)) {
             LinearLayout r2 = Ui.poziom(this, 14);
             r2.setGravity(Gravity.CENTER_VERTICAL);
@@ -1894,6 +1907,8 @@ public class Glowna extends Activity {
         ((LinearLayout.LayoutParams) dol.getLayoutParams()).weight = 1;
         logScroll.post(() -> logScroll.fullScroll(View.FOCUS_DOWN));
     }
+
+    private void ulatwienia() { try { startActivity(new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)); } catch (Throwable e) { toast("Nie udało się otworzyć"); } }
 
     void otworzSprawdzian() { Sprawdzian.raport = false; pokaz("sprawdzian"); }
 

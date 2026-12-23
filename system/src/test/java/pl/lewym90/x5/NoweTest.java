@@ -515,6 +515,9 @@ public class NoweTest {
     private static void ekranS(Glowna a, String n) throws Exception { if (n == null) return; ShadowLooper.idleMainLooper(60, TimeUnit.MILLISECONDS); SkrajneTest.zrob(a, n, false); }
     private static void czescS(Glowna a, String n) throws Exception { stuk(a, n); ustal(); }
 
+    /** Części, których nie ma już na liście (kod zostaje pod Korektor). */
+    private static void czescNr(Glowna a, int nr) throws Exception { java.lang.reflect.Method w = Sprawdzian.class.getDeclaredMethod("wejdz", int.class); w.setAccessible(true); w.invoke(a.sprawdzian, nr); ustal(); }
+
     @Test public void sprawdzian117() throws Exception {
         SkrajneTest.RAPORT.clear();
         ActivityController<Glowna> c = Robolectric.buildActivity(Glowna.class).create();
@@ -536,7 +539,7 @@ public class NoweTest {
             ekranS(a, pf + "lista0");
 
             // 1. antena: pytanie dopiero po posłuchaniu z i bez; po części wraca „wyłączone”
-            czescS(a, "Antena");
+            czescNr(a, 0);
             Sterowanie.wiadomoFreq = 9560; a.zbuduj();
             ekranS(a, pf + "antena1");
             assertFalse(jestNapis(a, "Kiedy ta stacja grała czyściej?"));
@@ -563,7 +566,7 @@ public class NoweTest {
             assertTrue(Sprawdzian.dziennik(a).contains("Antena – stacja 1"));
 
             // 2. dźwięk zablokowany → odblokowanie → suwaki
-            czescS(a, "Dźwięk"); assertEquals(1, Sprawdzian.czesc);
+            czescNr(a, 1); assertEquals(1, Sprawdzian.czesc);
             ekranS(a, pf + "odblokuj");
             Odblokuj.blad = "radio nie przyjęło kodu"; a.zbuduj(); ekranS(a, pf + "odblokuj-blad"); Odblokuj.blad = null;
             for (int k = 0; k < 5; k++) {
@@ -572,7 +575,7 @@ public class NoweTest {
             }
             stuk(a, "‹   Lista");
             org.robolectric.Shadows.shadowOf(ap).grantPermissions(Odblokuj.ZGODA);
-            czescS(a, "Dźwięk");
+            czescNr(a, 1);
             assertTrue(Sprawdzian.dzwiekGotowy); assertTrue(p.getString(Sterowanie.P_COFNIJ, "").contains("setBass"));
             ekranS(a, pf + "bas1");
             stuk(a, "+"); assertEquals(4, dz.a.bas);
@@ -591,36 +594,10 @@ public class NoweTest {
             stuk(a, "Gotowe");
             assertTrue(java.util.Arrays.equals(moje, dz.a.eq)); assertEquals(3, dz.a.bas); assertNull(p.getString(Sterowanie.P_COFNIJ, null));
             // wyjście w środku też przywraca
-            czescS(a, "Dźwięk"); assertNull("powtórka bez starych odpowiedzi", Sprawdzian.odpowiedzi(a).get("Dźwięk – Bas")); stuk(a, "+"); assertEquals(4, dz.a.bas); wywolaj(a, "pokaz", "start"); ustal(); assertEquals(3, dz.a.bas);
+            czescNr(a, 1); assertNull("powtórka bez starych odpowiedzi", Sprawdzian.odpowiedzi(a).get("Dźwięk – Bas")); stuk(a, "+"); assertEquals(4, dz.a.bas); wywolaj(a, "pokaz", "start"); ustal(); assertEquals(3, dz.a.bas);
             wywolaj(a, "otworzSprawdzian"); ustal();
 
-            // 3. pasek głośności
-            Klawisze.ja = null; czescS(a, "Pasek głośności"); ekranS(a, pf + "pasek-zgoda"); stuk(a, "‹   Lista");
-            Klawisze.ja = Robolectric.setupService(Klawisze.class);
-            czescS(a, "Pasek głośności"); ekranS(a, pf + "pasek1");
-            for (int i = 0; i < 3; i++) { dz.a.vol++; Thread.sleep(160); ustal(); }
-            assertTrue("zmiany " + Sprawdzian.zmianGlosnosci, Sprawdzian.zmianGlosnosci >= 2);
-            android.widget.LinearLayout w = new PasekGlosnosci(a, 30, false).widok(a, a.m, false);
-            w.setAlpha(1); Ui.w(a.ekran, w, PasekGlosnosci.X - 6, PasekGlosnosci.Y - 6, PasekGlosnosci.SZER + 12, PasekGlosnosci.WYS + 12); ekranBez(a, pf + "pasek2"); a.zbuduj();
-            stuk(a, "Dwa paski"); assertEquals("drugi sposób", 1, Sprawdzian.sposobPaska); assertTrue(jestNapis(a, "Naciśnij kilka razy"));
-            for (int i = 0; i < 3; i++) { dz.a.vol++; Thread.sleep(160); ustal(); }
-            stuk(a, "Jeden pasek"); stuk(a, "Dalej"); assertEquals(1, Sprawdzian.krok); stuk(a, "‹   Wstecz"); stuk(a, "‹   Lista");
-            Klawisze.ja = null;
-
-            // 4. rozmowa
-            org.robolectric.Shadows.shadowOf(ap).grantPermissions(android.Manifest.permission.READ_PHONE_STATE, android.Manifest.permission.READ_CALL_LOG, android.Manifest.permission.RECORD_AUDIO);
-            android.telephony.TelephonyManager tm = (android.telephony.TelephonyManager) a.getSystemService("phone");
-            czescS(a, "Rozmowa"); ekranS(a, pf + "rozmowa0");
-            org.robolectric.Shadows.shadowOf(tm).setCallState(android.telephony.TelephonyManager.CALL_STATE_OFFHOOK); a.zbuduj();
-            assertFalse(jestNapis(a, "Co powiedział rozmówca?")); stuk(a, "Wyciszony"); assertTrue(dz.mik); ekranS(a, pf + "rozmowa1");
-            stuk(a, "Znikałem i wracałem"); stuk(a, "Dalej"); assertFalse("po pytaniu słychać mnie", dz.mik);
-            ekranS(a, pf + "rozmowa2"); stuk(a, "+"); stuk(a, "Nic się nie zmienia"); assertEquals(1, Sprawdzian.sposobGlosnosci);
-            int v0 = dz.a.vol; stuk(a, "+"); assertEquals(v0 + 1, dz.a.vol); stuk(a, "Tak, działa"); stuk(a, "Dalej");
-            ekranS(a, pf + "rozmowa3"); stuk(a, "Na iPhonie"); assertTrue(jestNapis(a, "Radio nie przeniosło rozmowy")); stuk(a, "Nie, dalej gra w aucie"); stuk(a, "Dalej");
-            ekranS(a, pf + "rozmowa4"); stuk(a, "Tak, obaj"); stuk(a, "Dalej"); ekranS(a, pf + "rozmowa5");
-            org.robolectric.Shadows.shadowOf(tm).setCallState(0); a.zbuduj(); ekranS(a, pf + "rozmowa6");
-            assertTrue(jestNapis(a, "Rozmowa skończona")); stuk(a, "Zakończ część"); assertEquals("głośność wróciła", v0, dz.a.vol); assertTrue(Sprawdzian.kiedy(a, 3) > 0);
-
+            org.robolectric.Shadows.shadowOf(ap).grantPermissions(android.Manifest.permission.RECORD_AUDIO);
             // 5. mikrofon (model „pobrany”)
             File gl = new File(Mowa.katalog(a), "gotowe"); gl.getParentFile().mkdirs(); gl.createNewFile();
             czescS(a, "Mikrofon"); Sprawdzian.komunikat = null; Sprawdzian.modelGotowy = true; a.zbuduj(); ekranS(a, pf + "mikro0");
@@ -637,7 +614,7 @@ public class NoweTest {
 
             ekranS(a, pf + "lista1");
             stuk(a, "Wyślij wynik"); ekranS(a, pf + "raport");
-            assertTrue(a.raportDiag.contains("ROZMOWA") && a.raportDiag.contains("ANTENA"));
+            assertTrue(a.raportDiag.contains("ANTENA"));
             assertTrue("nagrania za zgodą", a.serwer.nagrania.contains("NAGRANIE zdanie1-6-1.gz")); assertFalse("nie na serwer", a.serwer.raport.contains("NAGRANIE "));
             Sluch.usunProby(a); assertEquals("", Sluch.proby(a));
             stuk(a, "Gotowe");

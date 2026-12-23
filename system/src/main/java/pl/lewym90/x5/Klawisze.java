@@ -23,13 +23,18 @@ public class Klawisze extends AccessibilityService {
     /** Działająca usługa – od 1.12.1 przez nią X5 otwiera ekran ostatnich aplikacji radia (przycisk przy zegarze). */
     static volatile Klawisze ja;
 
-    @Override protected void onServiceConnected() { dziala = true; ja = this; }
-    @Override public boolean onUnbind(android.content.Intent i) { dziala = false; ja = null; return super.onUnbind(i); }
+    @Override protected void onServiceConnected() {
+        dziala = true; ja = this;
+        try { Rozmowa.start(this); } catch (Throwable ignored) { }
+        try { PasekGlosnosci.start(this); } catch (Throwable ignored) { }
+    }
+    @Override public boolean onUnbind(android.content.Intent i) { PasekGlosnosci.stop(); Rozmowa.bezUslugi(); dziala = false; ja = null; return super.onUnbind(i); }
 
     @Override protected boolean onKeyEvent(KeyEvent e) {
         Odbiorca o = odbiorca;
         if (o != null) o.zapisz((e.getAction() == KeyEvent.ACTION_DOWN ? "▼ " : "▲ ") + "KLAWISZ (usługa, ekran: " + naEkranie + ") "
                 + KeyEvent.keyCodeToString(e.getKeyCode()) + " (kod " + e.getKeyCode() + ")");
+        try { Rozmowa.przyciskRadia(e); } catch (Throwable ignored) { }
         Przechwyt p = przechwyt;
         if (p == null) return false;
         try { return p.klawisz(e, true); } catch (Throwable t) { return false; }
@@ -39,11 +44,13 @@ public class Klawisze extends AccessibilityService {
         if (e.getEventType() != AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED || e.getPackageName() == null) return;
         String p = e.getPackageName().toString();
         // klawiatura i okienka systemu nie są „aplikacją na ekranie”
+        if (p.equals("com.android.systemui")) try { PasekGlosnosci.oknoSystemu(); } catch (Throwable ignored) { }
         if (p.equals("com.android.systemui") || p.contains("inputmethod")) return;
         if (p.equals(KameraCofania.PAKIET)) try { KameraCofania.zablokuj(this, "okno kamery na ekranie"); } catch (Throwable ignored) { }
         if (p.equals("com.imotor.dialer") && e.getText() != null) tekstOkna = e.getText().toString();
         if (p.equals(naEkranie)) return;
         naEkranie = p;
+        try { Rozmowa.okno(p); } catch (Throwable ignored) { }
         naEkranieOd = System.currentTimeMillis();
         Odbiorca o = odbiorca;
         if (o != null) o.zapisz("NA EKRANIE: " + p + (e.getClassName() != null ? " / " + e.getClassName() : ""));

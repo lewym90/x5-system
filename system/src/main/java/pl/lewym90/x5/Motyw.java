@@ -109,6 +109,10 @@ final class Motyw {
         return g < WSCHOD[mc] || g >= ZACHOD[mc];
     }
 
+    /** Ostatnio pokazany wygląd X5 – dla okien, które żyją poza ekranem (rozmowa, pasek głośności). */
+    static volatile Motyw ostatni;
+    static Motyw teraz(Context c) { Motyw m = ostatni; return m != null && m.styl.equals(StartNowy.styl(c)) && (m.tryb.equals("auto") || m.tryb.equals(prefs(c).getString("tryb", "auto"))) ? m : wczytaj(c, null); }
+
     /** jestNoc: z pogody (wschód/zachód słońca) – null, gdy jeszcze nie wiadomo. */
     static Motyw wczytaj(Context c, Boolean jestNoc) {
         SharedPreferences p = prefs(c);

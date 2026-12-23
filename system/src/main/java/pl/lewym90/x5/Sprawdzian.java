@@ -54,8 +54,8 @@ import static pl.lewym90.x5.Sterowanie.wolaj;
 import static pl.lewym90.x5.Sterowanie.zapamietaj;
 
 /**
- * „Sprawdź w aucie” (od 1.17) – zastąpił test „Sterowanie radiem”. Pięć niezależnych części: Antena, Dźwięk, Pasek głośności,
- * Rozmowa, Mikrofon. Zasady (ustalone z kierowcą 22.12):
+ * „Sprawdź w aucie” (od 1.17) – zastąpił test „Sterowanie radiem”. Pasek głośności i rozmowa działają od 1.23 na stałe;
+ * na liście został Mikrofon. Zasady (ustalone z kierowcą 22.12):
  * – jeden ekran = jedna rzecz; to, co się sprawdza, działa, aż kierowca sam przełączy (nie „przez 3 sekundy”);
  * – pytanie jest od razu przy tej rzeczy, odpowiedź można zmienić, a „Inaczej” pozwala wpisać własne słowa;
  * – gdy radio odrzuci zmianę, X5 mówi to sam i o nic nie pyta;
@@ -66,8 +66,12 @@ final class Sprawdzian {
     static final int ANTENA = 0, DZWIEK = 1, PASEK = 2, ROZMOWA = 3, MIKROFON = 4;
     static final String[] NAZWY = { "Antena", "Dźwięk", "Pasek głośności", "Rozmowa", "Mikrofon" };
     private static final String[] OPISY = { "czy wzmocnienie anteny pomaga na trzeszczącą stację i co radio odbiera · 5 min", "bas, soprany, subwoofer, przód i tył na Twojej muzyce · 10 min",
-            "czy widać już tylko jeden pasek · 2 min", "wyciszenie, głośność i przejście na iPhone'a · 5 min, ktoś musi odebrać", "czy X5 rozumie, co mówisz, także przy dmuchawie · 3 min" };
+            "", "", "czy X5 rozumie, co mówisz, także przy dmuchawie · 3 min" };
     private static final int[] IKONY = { R.drawable.ic_radio, R.drawable.ic_sliders, R.drawable.ic_eq, R.drawable.ic_phone, R.drawable.ic_pulse };
+    /** Części, które kierowca jeszcze widzi. Antena, dźwięk, pasek i rozmowa są już sprawdzone (raport 23.12) – kod dwóch pierwszych zostaje pod Korektor. */
+    static final int[] CZESCI = { MIKROFON };
+    private static final long OD_121 = 1798048800000L;   // wcześniejszy test mikrofonu był na starym rozpoznawaniu mowy
+
     static final String P_ODP = "spr_odp", P_ZROBIONE = "spr_zrobione_", PLIK = "sprawdzian.txt";
 
     // stan zostaje po przebudowie ekranu i po wyjściu do innej aplikacji
@@ -118,7 +122,7 @@ final class Sprawdzian {
     }
 
     static boolean cokolwiek(Context c) { for (int i = 0; i < 5; i++) if (kiedy(c, i) > 0) return true; return false; }
-    static boolean wszystko(Context c) { for (int i = 0; i < 5; i++) if (kiedy(c, i) == 0) return false; return true; }
+    static boolean wszystko(Context c) { for (int i : CZESCI) if (kiedy(c, i) < OD_121) return false; return true; }
     static long kiedy(Context c, int i) { return Motyw.prefs(c).getLong(P_ZROBIONE + i, 0); }
 
     // ================================================================== wejście i wyjście z części
@@ -146,8 +150,6 @@ final class Sprawdzian {
     private void start(int nr) {
         if (nr == ANTENA) antenaStart();
         if (nr == DZWIEK && Odblokuj.jest(g)) dzwiekStart();
-        if (nr == PASEK) pasekStart();
-        if (nr == ROZMOWA) Sterowanie.przygotujTelefon(g);
     }
 
     /** Koniec części (także przerwanej): wszystko wraca do ustawień kierowcy. */
@@ -158,12 +160,10 @@ final class Sprawdzian {
         czesc = -1; krok = 0; komunikat = null; zajete = false;
         if (zrobiona) Motyw.prefs(c).edit().putLong(P_ZROBIONE + nr, System.currentTimeMillis()).apply();
         Odblokuj.przerwij(); przewodnikStop();
-        pasekStop();
         nagrywa = false; przegladStop = true; przegladProc = -1;
         TLO.execute(() -> {
             if (nr == ANTENA && antenaByla != null) { sprzet("setRadioANT", antenaByla); log("  wzmocnienie anteny z powrotem: " + sprzet("isRadioANT")); antenaByla = null; }
             if (nr == DZWIEK) dzwiekWroc();
-            if (nr == ROZMOWA) rozmowaWroc(c);
             if (nr == MIKROFON) { glosnoscWroc(); modelGotowy = false; Mowa.zwolnij(); }
             Sterowanie.zapomnij(c);
             Sterowanie.przestan(c);
@@ -177,24 +177,24 @@ final class Sprawdzian {
 
     void wstecz() {
         if (raport) { raport = false; g.zbuduj(); return; }
-        if (czesc >= 0) { if (czesc == ANTENA && zajete && krok == 1) { przegladStop = true; return; } if (krok > 0 && !(czesc == ROZMOWA) && !zajete) { krok--; komunikat = null; g.zbuduj(); } else lista(false); return; }
+        if (czesc >= 0) { if (czesc == ANTENA && zajete && krok == 1) { przegladStop = true; return; } if (krok > 0 && !zajete) { krok--; komunikat = null; g.zbuduj(); } else lista(false); return; }
         g.sekcja = "diagnostyka"; g.pokaz("ustawienia");
     }
 
-    private static boolean uzyte = false;           // „Rozmowa”: pytanie dopiero po użyciu przycisku
+    private static boolean uzyte = false;           // pytanie dopiero po użyciu przycisku
 
     private void dalej() { uzyte = false; krok++; komunikat = null; g.zbuduj(); }
 
     // ================================================================== budowa
     void buduj(FrameLayout e) {
         zywy = null; poziom = null;
-        TextView wr = napis(czesc < 0 && !raport ? "‹   Ustawienia" : czesc >= 0 && krok > 0 && czesc != ROZMOWA ? "‹   Wstecz" : "‹   Lista", 21, m.txt, Ui.J500);
+        TextView wr = napis(czesc < 0 && !raport ? "‹   Ustawienia" : czesc >= 0 && krok > 0 ? "‹   Wstecz" : "‹   Lista", 21, m.txt, Ui.J500);
         wr.setGravity(Gravity.CENTER); wr.setBackground(Ui.kafel(m));
         wr.setOnClickListener(v -> wstecz());
         Ui.w(e, wr, 20, 14, 190, 58);
         int z = ile();
         TextView t = napis("", 28, m.txt, Ui.J500);
-        Ui.dopasuj(t, czesc < 0 ? "Sprawdź w aucie" : NAZWY[czesc] + (z > 1 && krok < z ? "   " + (krok + 1) + " z " + z : ""), 700, 28, 20, 1);
+        Ui.dopasuj(t, czesc < 0 ? "Sprawdź mikrofon" : NAZWY[czesc] + (z > 1 && krok < z ? "   " + (krok + 1) + " z " + z : ""), 700, 28, 20, 1);
         t.setGravity(Gravity.CENTER_VERTICAL);
         Ui.w(e, t, 236, 14, 700, 58);
         if (czesc >= 0) {
@@ -210,25 +210,23 @@ final class Sprawdzian {
         switch (czesc) {
             case ANTENA: antena(); break;
             case DZWIEK: if (Odblokuj.jest(g)) dzwiek(); else odblokowanie(); break;
-            case PASEK: pasek(); break;
-            case ROZMOWA: rozmowa(); break;
             default: mikrofon();
         }
     }
 
     private int ile() {
-        switch (czesc) { case ANTENA: return 2; case DZWIEK: return Odblokuj.jest(g) ? REG.length : 1; case PASEK: return 3; case ROZMOWA: return 4; case MIKROFON: return ZDANIA.length + 1; default: return 1; }
+        switch (czesc) { case ANTENA: return 2; case DZWIEK: return Odblokuj.jest(g) ? REG.length : 1; case MIKROFON: return ZDANIA.length + 1; default: return 1; }
     }
 
     private TextView napis(String t, float px, int k, android.graphics.Typeface f) { return Ui.tekst(g, t, px, k, f); }
 
     private void listaCzesci(FrameLayout e) {
         TextView o = napis("", 21, m.sub, Ui.J400);
-        Ui.dopasuj(o, "Każda część jest osobno. Zrób tyle, ile chcesz – reszta poczeka. Każdą możesz powtórzyć.", 1240, 21, 16, 1);
+        Ui.dopasuj(o, "Powiedz kilka zdań tak, jak mówisz w jeździe. Dmuchawa może być włączona.", 1240, 21, 16, 1);
         Ui.w(e, o, 24, 84, 1232, 30);
-        for (int i = 0; i < 5; i++) {
-            final int nr = i;
-            long k = kiedy(g, i);
+        for (int p = 0; p < CZESCI.length; p++) {
+            final int nr = CZESCI[p], i = nr;
+            long k = kiedy(g, i); if (nr == MIKROFON && k < OD_121) k = 0;
             LinearLayout w = Ui.poziom(g, 22);
             w.setGravity(Gravity.CENTER_VERTICAL); w.setPadding(26, 0, 16, 0);
             w.setBackground(Ui.karta(m));
@@ -243,13 +241,13 @@ final class Sprawdzian {
             w.addView(b, Ui.lp(170, 62));
             View.OnClickListener l = v -> wejdz(nr);
             w.setOnClickListener(l); b.setOnClickListener(l);
-            Ui.w(e, w, 20, 122 + i * 96, 1240, 86);
+            Ui.w(e, w, 20, 122 + p * 96, 1240, 86);
         }
         boolean jest = cokolwiek(g);
-        TextView r = napis(jest ? "Wyślij wynik" : "Wynik wyślesz po pierwszej zrobionej części", 22, jest ? m.naAkc : m.dim, Ui.J500);
+        TextView r = napis(jest ? "Wyślij wynik" : "Wynik wyślesz po sprawdzeniu", 22, jest ? m.naAkc : m.dim, Ui.J500);
         r.setGravity(Gravity.CENTER);
         if (jest) { r.setBackground(Ui.kafelAkcent(m)); r.setOnClickListener(v -> wyslij()); }
-        Ui.w(e, r, jest ? 860 : 20, 612, jest ? 400 : 1240, 72);
+        Ui.w(e, r, jest ? 860 : 20, 140 + CZESCI.length * 96, jest ? 400 : 1240, 72);
     }
 
     private int zielony() { return m.ciemny ? 0xFF3DBE87 : 0xFF14804F; }
@@ -848,200 +846,6 @@ final class Sprawdzian {
         }
     }
 
-    // ================================================================== 3. PASEK GŁOŚNOŚCI
-    static volatile int glosTeraz = -1, zmianGlosnosci = 0, sposobPaska = 0;
-    private static volatile Thread pasekWatek;
-    private static PasekGlosnosci pasekOkno;
-
-    private void pasekStart() {
-        zmianGlosnosci = 0; sposobPaska = 0;
-        if (Klawisze.ja == null) { odswiez(); return; }
-        pasekUruchom(g);
-        odswiez();
-    }
-
-    private static void pasekUruchom(Glowna g) {
-        pasekStop();
-        int[] z = wolaj(U_AUDIO, AUDIO, "getMasterVolumeRange").zakres();
-        final PasekGlosnosci p = pasekOkno = new PasekGlosnosci(g, z == null ? 30 : z[1], sposobPaska == 1);
-        Integer g0 = wolaj(U_AUDIO, AUDIO, "getMasterVolume").liczba();
-        glosTeraz = g0 == null ? -1 : g0;
-        Thread w = new Thread(() -> {
-            java.util.Set<String> okna = new java.util.LinkedHashSet<>();
-            int ost = glosTeraz;
-            while (pasekWatek == Thread.currentThread()) {
-                try { Thread.sleep(50); } catch (InterruptedException e) { break; }
-                Integer x = wolaj(U_AUDIO, AUDIO, "getMasterVolume").liczba();
-                if (x == null || x == ost) continue;
-                p.pokaz(x);
-                ost = glosTeraz = x; zmianGlosnosci++;
-                if (okna.size() < 12) { String o = ProbyNowe.okna(null); if (okna.add(o)) log("  okna przy zmianie głośności: " + o); }
-                H.post(() -> { Sprawdzian s = g.sprawdzian; if (s != null) s.odswiez(); });
-            }
-        }, "pasek-glosnosci");
-        pasekWatek = w; w.start();
-    }
-
-    static void pasekStop() {
-        Thread w = pasekWatek; pasekWatek = null;
-        if (w != null) w.interrupt();
-        PasekGlosnosci p = pasekOkno; pasekOkno = null;
-        if (p != null) p.usun();
-    }
-
-    private void pasek() {
-        final String[][] e = { { "Naciskaj „głośniej” i „ciszej” na kierownicy.", "Pasek – kierownica" }, { "Teraz to samo przyciskami na radiu.", "Pasek – przyciski radia" },
-                { "Stuknij „Otwórz radio” i tam jeszcze raz naciskaj na kierownicy. Potem „Wróć do testu”.", "Pasek – nad inną aplikacją" } };
-        if (Klawisze.ja == null) {
-            zrob("Ile pasków głośności widzisz?", "Bez tego X5 nie może zakryć paska radia.", "Stuknij „Włącz”.", "Na liście wybierz „X5 System” i włącz przełącznik.", "Stuknij „Wróć do testu”.");
-            bezPytania("Gdy wrócisz, test ruszy sam.", "Włącz", () -> otworz(new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)));
-            return;
-        }
-        if (pasekOkno == null && !zajete) pasekUruchom(g);
-        final int i = Math.min(krok, 2);
-        nizej = 118;   // u góry (100–202 px) pokazują się paski
-        zrob("Ile pasków głośności widzisz?", "Patrz na górę ekranu. Ma być tylko jeden pasek, z napisem „Głośność” po lewej.", e[i][0]);
-        nizej = 0;
-        TextView w = napis(glosTeraz < 0 ? "–" : String.valueOf(glosTeraz), 86, m.txt, Ui.J500); w.setGravity(Gravity.CENTER);
-        Ui.w(karta, w, PX, 136, PS, 100);
-        stan(zmianGlosnosci == 0 ? "Czekam na Twoje naciśnięcie" : "X5 widzi zmianę głośności ✓", zmianGlosnosci == 0 ? m.sub : zielony(), 246);
-        if (i == 2) guzik("Otwórz radio", true, PX, 308, PS, 76, () -> otworz(Odtwarzacz.P_FM));
-        if (zmianGlosnosci < 2) { bezPytania("Naciśnij kilka razy – wtedy pojawi się pytanie.", null, null); return; }
-        pytanie(e[i][1] + (sposobPaska == 1 ? " (sposób 2)" : ""), "Co było widać?", i == 2 ? "Gotowe" : "Dalej", () -> { if (i == 2) lista(true); else { zmianGlosnosci = 0; dalej(); } }, o -> {
-            if (sposobPaska == 0 && !o.startsWith("Jeden")) { sposobPaska = 1; zmianGlosnosci = 0; pasekUruchom(g); g.toast("Zapisane. Sprawdźmy większy pasek – naciskaj jeszcze raz"); }
-        }, "Jeden pasek", "Dwa paski", "Drugi tylko mignął", "Żadnego");
-    }
-
-    // ================================================================== 4. ROZMOWA
-    static boolean wyciszony = false, naIphonie = false;
-    static int sposobGlosnosci = 0, naprawa = 0;
-    private static int rozmowaGlos = -1, rozmowaMax = 30, rozmowaByla = -1, masterByl = -1;
-    private static boolean rozmowaTrwala = false;
-
-    private boolean wRozmowie() {
-        try { return ((TelephonyManager) g.getSystemService(Context.TELEPHONY_SERVICE)).getCallState() == TelephonyManager.CALL_STATE_OFFHOOK; } catch (Throwable t) { return false; }
-    }
-
-    private void rozmowa() {
-        String[] zg = { Manifest.permission.READ_PHONE_STATE, Manifest.permission.READ_CALL_LOG };
-        for (String z : zg) if (g.checkSelfPermission(z) != PackageManager.PERMISSION_GRANTED) {
-            zrob("Zgoda na telefon", null, "Android zapyta o telefon. Wybierz „Zezwól”.");
-            bezPytania("Bez tego X5 nie wie, że trwa rozmowa.", "Zezwól", () -> g.requestPermissions(zg, 12));
-            return;
-        }
-        if (!wRozmowie() && krok >= 4) { zrob("Gotowe", null, "Rozmowa skończona, wszystko sprawdzone."); bezPytania("Odpowiedzi są zapisane.", "Zakończ część", () -> lista(true)); return; }
-        if (!wRozmowie()) {
-            zrob(rozmowaTrwala ? "Rozmowa się skończyła" : "Zadzwoń do kogoś", "Uprzedź go, że będziesz pytać, czy Cię słyszy. To jedna rozmowa, około 3 minuty.",
-                    "Zadzwoń do kogoś albo odbierz telefon. Tak jak zawsze.", "Gdy się połączycie, X5 sam wróci na ekran i poprowadzi Cię dalej.");
-            stan("Czekam na rozmowę…", m.akcent, 150);
-            if (rozmowaTrwala && krok > 0) bezPytania("Odpowiedzi są zapisane. Zadzwoń jeszcze raz, żeby dokończyć – wrócisz w to samo miejsce.", "Zakończ część", () -> lista(false));
-            else bezPytania("Nie rozłączaj się, aż X5 napisze, że to koniec.", null, null);
-            return;
-        }
-        rozmowaTrwala = true;
-        switch (krok) {
-            case 0:
-                zrob("Wyciszenie", null, "Stuknij „Wyciszony” i powiedz kilka słów.", "Stuknij „Słychać mnie” i powiedz jeszcze raz.", "Zapytaj rozmówcę, kiedy Cię słyszał.");
-                przelacznik("Słychać mnie", "Wyciszony", wyciszony, 130, b -> { uzyte = true; wTle(() -> wycisz(b)); });
-                stan(wyciszony ? "Rozmówca nie powinien Cię teraz słyszeć" : "Rozmówca powinien Cię słyszeć", m.sub, 270);
-                if (!uzyte) { bezPytania("Pytanie pojawi się, gdy użyjesz przycisku obok.", "Pomiń", this::dalej); break; }
-                pytanie("Rozmowa – wyciszenie", "Co powiedział rozmówca?", "Dalej", () -> { if (wyciszony) wTle(() -> wycisz(false)); dalej(); }, null, "Znikałem i wracałem", "Cały czas mnie słyszał", "Zniknąłem i nie wróciłem");
-                break;
-            case 1: {
-                if (rozmowaGlos < 0) glosCzytaj();
-                String k = "Rozmowa – głośność (sposób " + (sposobGlosnosci + 1) + ")";
-                zrob("Głośność rozmówcy", sposobGlosnosci == 0 ? null : "Poprzedni sposób nie zadziałał, więc X5 próbuje drugiego.", "Poproś rozmówcę, żeby mówił bez przerwy.", "Przesuwaj suwak. Ma być słychać głośniej i ciszej.");
-                TextView w = napis(String.valueOf(rozmowaGlos), 58, m.txt, Ui.J500); w.setGravity(Gravity.CENTER);
-                Ui.w(karta, w, PX, 34, PS, 76);
-                guzik("−", false, PX, 128, 84, 84, () -> glosUstaw(rozmowaGlos - 1));
-                guzik("+", false, PX + PS - 84, 128, 84, 84, () -> glosUstaw(rozmowaGlos + 1));
-                Ui.w(karta, new Suwak(g, m, 0, rozmowaMax, rozmowaGlos, sposobGlosnosci == 0 ? rozmowaByla : Math.max(0, masterByl), v -> w.setText(String.valueOf(v)), this::glosUstaw), PX + 96, 128, PS - 192, 84);
-                stan("Sposób " + (sposobGlosnosci + 1) + " z 2", m.sub, 250);
-                if (!uzyte) { bezPytania("Pytanie pojawi się, gdy przesuniesz suwak.", "Pomiń", this::dalej); break; }
-                pytanie(k, "Rozmówca robił się głośniejszy i cichszy?", "Dalej", this::dalej, o -> { if (o.startsWith("Nic") && sposobGlosnosci == 0) { sposobGlosnosci = 1; rozmowaGlos = -1; uzyte = false; } }, "Tak, działa", "Nic się nie zmienia");
-                break;
-            }
-            case 2:
-                zrob("Rozmowa na iPhonie", null, "Stuknij „Na iPhonie”.", "Przyłóż iPhone'a do ucha i powiedz kilka słów.");
-                przelacznik("W aucie", "Na iPhonie", naIphonie, 130, b -> { uzyte = true; wTle(() -> przenies(b)); });
-                if (komunikat != null) stan(komunikat, czerwony(), 270);
-                if (!uzyte) { bezPytania("Pytanie pojawi się, gdy użyjesz przycisku obok.", "Pomiń", this::dalej); break; }
-                pytanie("Rozmowa – na iPhone'a", "Rozmawiacie teraz przez iPhone'a?", "Dalej", this::dalej, null, "Tak, słyszymy się", "Nie, dalej gra w aucie", "Cisza");
-                break;
-            case 3: {
-                String k = "Rozmowa – powrót do auta" + (naprawa == 0 ? "" : " (naprawa " + naprawa + ")");
-                zrob("Z powrotem do auta", naprawa == 0 ? "Ostatnio po powrocie rozmówca Cię nie słyszał. Gdy to się powtórzy, X5 spróbuje to naprawić na 3 sposoby." : "Naprawa " + naprawa + " z 3 zrobiona. Sprawdźcie jeszcze raz.",
-                        "Stuknij „W aucie”.", "Powiedz coś i zapytaj rozmówcę, czy Cię słyszy.");
-                przelacznik("W aucie", "Na iPhonie", naIphonie, 130, b -> { uzyte = true; wTle(() -> przenies(b)); });
-                if (naIphonie) { bezPytania("Najpierw stuknij „W aucie”.", null, null); break; }
-                pytanie(k, "Słyszycie się?", "Dalej", this::dalej, o -> { if (o.startsWith("Tak") || naprawa >= 3) return; naprawa++; final int n = naprawa; wTle(() -> napraw(n)); g.toast("Zapisane. Próbuję naprawić – sposób " + n + " z 3"); },
-                        "Tak, obaj", "On mnie nie słyszy", "Ja jego nie słyszę");
-                break;
-            }
-            default:
-                zrob("Gotowe, możesz się rozłączyć", null, "Podziękuj rozmówcy i rozłącz się tak jak zawsze.");
-                bezPytania("Wszystko zapisane.", "Zakończ część", () -> lista(true));
-        }
-    }
-
-    private void wycisz(boolean w) {
-        AudioManager am = (AudioManager) g.getSystemService(Context.AUDIO_SERVICE);
-        if (w) try { zapamietaj(g, new JSONObject().put("mik", false)); zapamietaj(g, usl(U_AUDIO, AUDIO, "setMicMuted", false)); } catch (Throwable ignored) { }
-        audio("setMicMuted", w); am.setMicrophoneMute(w);
-        wyciszony = Boolean.TRUE.equals(audio("isMicMuted").tak()) || am.isMicrophoneMute();
-        log("  wyciszenie " + w + " → radio " + audio("isMicMuted") + ", Android " + am.isMicrophoneMute() + ", tryb dźwięku " + am.getMode());
-    }
-
-    private void glosCzytaj() {
-        AudioManager am = (AudioManager) g.getSystemService(Context.AUDIO_SERVICE);
-        if (sposobGlosnosci == 0) { rozmowaGlos = am.getStreamVolume(AudioManager.STREAM_VOICE_CALL); rozmowaMax = am.getStreamMaxVolume(AudioManager.STREAM_VOICE_CALL); if (rozmowaByla < 0) rozmowaByla = rozmowaGlos; }
-        else { Integer x = wolaj(U_AUDIO, AUDIO, "getMasterVolume").liczba(); rozmowaGlos = x == null ? 0 : x; int[] z = wolaj(U_AUDIO, AUDIO, "getMasterVolumeRange").zakres(); rozmowaMax = z == null ? 30 : z[1]; if (masterByl < 0) { masterByl = rozmowaGlos; zapamietaj(g, usl(U_AUDIO, AUDIO, "setMasterVolume", rozmowaGlos)); } }
-    }
-
-    private void glosUstaw(int v) {
-        final int cel = Math.max(0, Math.min(rozmowaMax, v)); uzyte = true;
-        wTle(() -> {
-            AudioManager am = (AudioManager) g.getSystemService(Context.AUDIO_SERVICE);
-            if (sposobGlosnosci == 0) for (int s : new int[] { AudioManager.STREAM_VOICE_CALL, 6 }) try { am.setStreamVolume(s, Math.max(1, cel), 0); } catch (Throwable t) { log("  głośność rozmowy " + s + ": " + t); }
-            else audio("setMasterVolume", cel);
-            glosCzytaj();
-            log("  głośność rozmowy, sposób " + (sposobGlosnosci + 1) + ": " + cel + " → " + rozmowaGlos + " (rozmowa " + am.getStreamVolume(0) + ", Bluetooth " + am.getStreamVolume(6) + ", główna " + wolaj(U_AUDIO, AUDIO, "getMasterVolume") + ")");
-        });
-    }
-
-    private void przenies(boolean iphone) {
-        String w = ProbyNowe.dzwiekRozmowy(!iphone);
-        naIphonie = "w telefonie".equals(w);
-        komunikat = naIphonie == iphone ? null : "Radio nie przeniosło rozmowy.";
-        log("  rozmowa " + (iphone ? "na iPhone'a" : "do auta") + " → " + w);
-        if (!iphone) { AudioManager am = (AudioManager) g.getSystemService(Context.AUDIO_SERVICE); log("  po powrocie: mikrofon wyciszony radio " + audio("isMicMuted") + ", Android " + am.isMicrophoneMute() + ", tryb " + am.getMode()); }
-    }
-
-    /** Trzy drogi po kolei: odciszenie na nowo, przeniesienie dźwięku jeszcze raz, przycisk w fabrycznym oknie rozmowy. */
-    private void napraw(int n) {
-        log("  NAPRAWA " + n);
-        try {
-            if (n == 1) { wycisz(true); Thread.sleep(500); wycisz(false); }
-            else if (n == 2) { ProbyNowe.dzwiekRozmowy(false); Thread.sleep(1500); log("  → " + ProbyNowe.dzwiekRozmowy(true)); Thread.sleep(1500); wycisz(false); }
-            else {
-                H.post(() -> { try { g.zewnetrzna = true; g.startActivity(g.getPackageManager().getLaunchIntentForPackage("com.imotor.dialer")); } catch (Throwable ignored) { } });
-                Thread.sleep(2500); ProbyNowe.opiszOkno();
-                String a = ProbyNowe.stuknijPrzeniesienie(); Thread.sleep(2500);
-                String b = a == null ? null : ProbyNowe.stuknijPrzeniesienie(); Thread.sleep(1500);
-                log("  przycisk fabryczny: " + a + " / " + b);
-                H.post(g::wrocNaWierzch);
-            }
-        } catch (InterruptedException ignored) { }
-    }
-
-    private static void rozmowaWroc(Context c) {
-        AudioManager am = (AudioManager) c.getSystemService(Context.AUDIO_SERVICE);
-        if (wyciszony) { audio("setMicMuted", false); am.setMicrophoneMute(false); }
-        if (rozmowaByla >= 0) for (int s : new int[] { 0, 6 }) try { am.setStreamVolume(s, Math.max(1, rozmowaByla), 0); } catch (Throwable ignored) { }
-        if (masterByl >= 0) audio("setMasterVolume", masterByl);
-        wyciszony = naIphonie = rozmowaTrwala = false; sposobGlosnosci = naprawa = 0; rozmowaGlos = rozmowaByla = masterByl = -1;
-    }
-
     // ================================================================== 5. MIKROFON
     static final String[] ZDANIA = { "zadzwoń do mamy", "prowadź do domu", "następna piosenka", "jaka będzie jutro pogoda", "zatankowałem siedemdziesiąt litrów" };
     static final String[] SENS = { "tel.zadzwon", "nawi.dom", "muzyka.nastepna", "pogoda", "auto.tankowanie" };
@@ -1200,27 +1004,12 @@ final class Sprawdzian {
             tikCzyta = true;
             TLO.execute(() -> { Integer f = Sterowanie.freq(); boolean inna = f != null && !f.equals(Sterowanie.wiadomoFreq); if (f != null) Sterowanie.wiadomoFreq = f; tikCzyta = false; if (inna) H.post(this::odswiez); });
         }
-        String s = czesc == ROZMOWA ? String.valueOf(wRozmowie()) : czesc == MIKROFON && !Mowa.jest(g) ? "" : czesc == MIKROFON ? "jest" : czesc == DZWIEK && !Odblokuj.jest(g) ? Odblokuj.krok(g) + "|" + Odblokuj.blad : czesc == DZWIEK ? g.odt.gra() + g.odt.tytul() : "";
+        String s = czesc == MIKROFON && !Mowa.jest(g) ? "" : czesc == MIKROFON ? "jest" : czesc == DZWIEK && !Odblokuj.jest(g) ? Odblokuj.krok(g) + "|" + Odblokuj.blad : czesc == DZWIEK ? g.odt.gra() + g.odt.tytul() : "";
         if (czesc == MIKROFON && zywy != null && Mowa.pobiera) zywy.setText(Math.max(0, Mowa.procent) + "%");
         if (tikStan.isEmpty()) tikStan = s;
         if (!s.equals(tikStan)) { tikStan = s; odswiez(); }
     }
 
-    /** X5 nie jest na ekranie, a trwa część „Rozmowa”: gdy zacznie się rozmowa, X5 wraca sam. */
-    static void pilnujRozmowy(Glowna g) {
-        H.removeCallbacksAndMessages("rozmowa");
-        if (czesc != ROZMOWA) return;
-        H.postAtTime(new Runnable() {
-            int jest = 0;
-            @Override public void run() {
-                if (czesc != ROZMOWA || g.naWierzchu()) return;
-                Sprawdzian s = g.sprawdzian;
-                jest = s != null && s.wRozmowie() ? jest + 1 : 0;
-                if (jest == 3 && !g.zewnetrzna) { log("  rozmowa trwa – X5 wraca na ekran"); g.wrocNaWierzch(); }   // 3 s: okno rozmowy radia zdążyło się pokazać
-                H.postAtTime(this, "rozmowa", android.os.SystemClock.uptimeMillis() + 1000);
-            }
-        }, "rozmowa", android.os.SystemClock.uptimeMillis() + 1000);
-    }
 
     // ================================================================== wynik
     private void wyslij() {

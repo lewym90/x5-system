@@ -277,6 +277,7 @@ final class Sterowanie {
     static Odp wolaj(String usl, String desk, String nazwa, Object... arg) {
         Odp o = new Odp();
         if (!dozwolona(nazwa)) { o.tekst = "ZABLOKOWANE (spoza listy)"; log("  ✕ " + nazwa + " – zablokowane"); return o; }
+        if (nazwa.equals("setMasterVolume")) PasekGlosnosci.cicho();
         IBinder b = binder(usl);
         if (b == null) { o.tekst = "BRAK USŁUGI " + usl; return o; }
         Dex.Metoda m = metoda(desk, nazwa, arg.length);

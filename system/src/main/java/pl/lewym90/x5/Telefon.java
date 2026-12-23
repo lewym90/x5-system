@@ -158,6 +158,13 @@ final class Telefon {
         }
     }
 
+    /** „+48600100200” → „600 100 200”; zagraniczne i krótkie bez zmian. */
+    static String ladny(String n) {
+        String b = bezZnakow(n);
+        if (b.matches("\\d{9}")) return b.substring(0, 3) + " " + b.substring(3, 6) + " " + b.substring(6);
+        return n == null ? "" : n.trim();
+    }
+
     static String bezZnakow(String n) { return n == null ? "" : n.replaceAll("[^0-9+]", "").replaceFirst("^\\+48", "").replaceFirst("^0048", ""); }
 
     static String litera(String nazwa) {
