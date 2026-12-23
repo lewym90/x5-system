@@ -437,6 +437,7 @@ public class NoweTest {
             for (int k = 0; k < 4; k++) komp(a, k, pf + "karta" + k);
             KomputerEkran.etap = 2; komp(a, 0, pf + "od-tankowania");
             KomputerEkran.okres = 0; komp(a, 3, pf + "miesiac");
+            Okna.kodyKomputera(a); ShadowLooper.idleMainLooper(100, TimeUnit.MILLISECONDS); SkrajneTest.zrob(a, pf + "kody", true); wywolaj(a, "zbuduj");
             KomputerEkran.wyborZrobione = true; komp(a, 2, pf + "zrobione"); KomputerEkran.wyborZrobione = false;
             wywolaj(a, "tankuje");
             for (String z : new String[] { "7", "0" }) KomputerEkran.form.pola.get(0).klawisz(z);

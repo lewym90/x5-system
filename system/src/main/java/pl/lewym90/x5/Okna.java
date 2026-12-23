@@ -190,21 +190,33 @@ final class Okna {
         pole.post(() -> { try { imm.showSoftInput(pole, 0); } catch (Throwable ignored) { } });
     }
 
-    /** Kody QR kilometrówki: zmieniają się same co 2 s; aparat iPhone'a łapie pierwszy, resztę zbiera strona w telefonie. */
+    /** Kody QR kilometrówki (miesiąc jazd służbowych). */
     static void kodyKilometrowki(Glowna g, String miesiac, java.util.List<String> kody, int tras, double km) {
+        kodyNaTelefon(g, "Kilometrówka na telefon – " + miesiac,
+                tras + " " + Komputer.odmiana(tras, "jazda", "jazdy", "jazd") + ", " + String.format(Glowna.PL, "%.1f km", km), kody, "Kilometrówka → „Skanuj z radia”", "jazdy same trafią");
+    }
+
+    /** Tankowania i wydatki z Komputera (od 1.19). */
+    static void kodyKomputera(Glowna g) {
+        int[] n = Komputer.doWyslania(g);
+        String o = n[0] == 0 ? "" : n[0] + " " + Komputer.odmiana(n[0], "tankowanie", "tankowania", "tankowań");
+        if (n[1] > 0) o += (o.isEmpty() ? "" : ", ") + n[1] + " " + Komputer.odmiana(n[1], "wydatek", "wydatki", "wydatków");
+        kodyNaTelefon(g, "Komputer na telefon", o, Kilometrowka.kody(Komputer.eksport(g)), "Paliwo → „Z radia”", "wpisy same trafią");
+    }
+
+    /** Kody zmieniają się same co 2 s; aparat iPhone'a łapie pierwszy, resztę zbiera Dziennik Auta. */
+    private static void kodyNaTelefon(Glowna g, String tytul, String opis, java.util.List<String> kody, String gdzie, String co) {
         Motyw m = g.m;
         int ile = kody.size();
-        LinearLayout k = karta(g, "Kilometrówka na telefon – " + miesiac,
-                tras + (tras == 1 ? " jazda, " : tras % 10 >= 2 && tras % 10 <= 4 && (tras % 100 < 10 || tras % 100 >= 20) ? " jazdy, " : " jazd, ")
-                        + String.format(Glowna.PL, "%.1f km", km) + (ile > 1 ? ". " + ile + " kody zmieniają się same." : "."));
+        LinearLayout k = karta(g, tytul, opis + (ile > 1 ? ". " + ile + " " + Komputer.odmiana(ile, "kod", "kody", "kodów") + (Komputer.odmiana(ile, "", "a", "").isEmpty() ? " zmienia się samo." : " zmieniają się same.") : "."));
         LinearLayout r = Ui.poziom(g, 26);
         r.setGravity(Gravity.CENTER_VERTICAL);
         ImageView iv = new ImageView(g);
         r.addView(iv, Ui.lp(420, 420));
         LinearLayout kroki = Ui.pion(g, 12);
         String[] t = {
-                "1. Na iPhonie otwórz Dziennik Auta → Kilometrówka → „Skanuj z radia”.",
-                ile > 1 ? "2. Trzymaj iPhone'a przy tym ekranie, aż zbierze wszystkie " + ile + " kody – zmieniają się same." : "2. Skieruj aparat na kod – jazdy same trafią do Dziennika.",
+                "1. Na iPhonie otwórz Dziennik Auta → " + gdzie + ".",
+                ile > 1 ? "2. Trzymaj iPhone'a przy tym ekranie, aż zbierze wszystkie kody (" + ile + ")"+ " – zmieniają się same." : "2. Skieruj aparat na kod – " + co + " do Dziennika.",
                 "Możesz też użyć zwykłego aparatu: stuknij żółty link, otworzy się Dziennik Auta.",
         };
         for (String x : t) {

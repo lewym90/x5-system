@@ -181,6 +181,49 @@ public class PogodaTest {
         c.pause().stop().destroy();
     }
 
+    /** Trzy ikonki przy zegarze nie nachodzą na nic, także o 20:48, gdy zegar jest najszerszy – każdy wygląd, każdy ekran. */
+    @Test public void ikonkiNieNachodza() throws Exception {
+        ActivityController<Glowna> c = Robolectric.buildActivity(Glowna.class).create();
+        Glowna a = StyleEkranowTest.przygotuj(c, true);
+        NieboZywe.stalyCzas = 5000;
+        android.content.SharedPreferences p = a.getSharedPreferences("x5", 0);
+        List<String> zle = new java.util.ArrayList<>();
+        java.lang.reflect.Field fg = StatusIkony.class.getDeclaredField("grupa"), fa = StatusIkony.class.getDeclaredField("aktywna"); fg.setAccessible(true); fa.setAccessible(true);
+        for (String s : StartNowy.STYLE) {
+            p.edit().putString("tryb", "ciemny").putString("styl_startu", s).commit();
+            for (String ek : new String[] { "start", "start-prowadzi", "muzyka", "telefon", "poblize", "komputer", "pogoda", "aplikacje", "ustawienia" }) {
+                a.nawi.prowadzi = ek.endsWith("prowadzi"); a.nawi.eta = "23:48";
+                KomputerEkran.karta = 3; KomputerEkran.form = null;
+                wywolaj(a, "pokaz", ek.split("-")[0]); ShadowLooper.idleMainLooper(120, TimeUnit.MILLISECONDS);
+                Object k = fa.get(a.status); android.view.View gr = (android.view.View) fg.get(a.status);
+                if (k == null || gr == null) { zle.add(s + " " + ek + ": brak ikonek"); continue; }
+                java.lang.reflect.Field fv = k.getClass().getDeclaredField("v"); fv.setAccessible(true);
+                ((android.widget.TextView) fv.get(k)).setText("20:48");
+                android.view.View d = a.getWindow().getDecorView();
+                d.measure(android.view.View.MeasureSpec.makeMeasureSpec(1280, android.view.View.MeasureSpec.EXACTLY), android.view.View.MeasureSpec.makeMeasureSpec(720, android.view.View.MeasureSpec.EXACTLY)); d.layout(0, 0, 1280, 720);
+                android.graphics.Rect r = prost(gr);
+                if (r.left < 0 || r.top < 0 || r.right > 1280) zle.add(s + " " + ek + ": poza ekranem " + r);
+                nachodza(a.ekran, gr, r, s + " " + ek, zle);
+            }
+        }
+        assertTrue(String.join("\n", zle), zle.isEmpty());
+        c.pause().stop().destroy();
+    }
+    private static android.graphics.Rect prost(android.view.View v) { int[] w = new int[2]; v.getLocationInWindow(w); return new android.graphics.Rect(w[0], w[1], w[0] + v.getWidth(), w[1] + v.getHeight()); }
+    private static void nachodza(android.view.View v, android.view.View gr, android.graphics.Rect r, String gdzie, List<String> zle) {
+        if (v == gr || v.getVisibility() != android.view.View.VISIBLE) return;
+        android.graphics.Rect q = prost(v);
+        String co = null;
+        if (v instanceof android.widget.TextView && ((android.widget.TextView) v).length() > 0) {
+            android.widget.TextView t = (android.widget.TextView) v; int sz = (int) Math.min(t.getWidth(), t.getPaint().measureText(t.getText().toString()));
+            int g = android.view.Gravity.getAbsoluteGravity(t.getGravity(), 0) & android.view.Gravity.HORIZONTAL_GRAVITY_MASK;
+            int l = g == android.view.Gravity.RIGHT ? q.right - t.getPaddingRight() - sz : g == android.view.Gravity.CENTER_HORIZONTAL ? q.centerX() - sz / 2 : q.left + t.getPaddingLeft();
+            int sr = q.top + t.getBaseline(); q = new android.graphics.Rect(l, (int) (sr - t.getTextSize() * 0.72f), l + sz, sr); co = t.getText().toString();
+        } else if (v.isClickable() && v.getBackground() != null && v.getWidth() < 500 && v.getHeight() < 120) co = "przycisk";
+        if (co != null && android.graphics.Rect.intersects(q, r)) zle.add(gdzie + ": „" + co + "” " + q + " / ikonki " + r);
+        if (v instanceof android.view.ViewGroup) for (int i = 0; i < ((android.view.ViewGroup) v).getChildCount(); i++) nachodza(((android.view.ViewGroup) v).getChildAt(i), gr, r, gdzie, zle);
+    }
+
     private static void palec(android.view.View v, int akcja, float x, long t) { MotionEvent e = MotionEvent.obtain(1000, 1000 + t, akcja, x, 300, 0); v.dispatchTouchEvent(e); e.recycle(); }
 
     @Test public void dzialanie118() throws Exception {

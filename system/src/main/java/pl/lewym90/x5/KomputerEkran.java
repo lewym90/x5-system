@@ -74,12 +74,12 @@ final class KomputerEkran {
             int k = akt ? m.naAkc : m.txt;
             b.addView(Ui.ikona(g, IKONY[i], k, 24), Ui.lp(24, 24));
             TextView t = Ui.tekst(g, "", 20, k, akt ? Ui.J500 : Ui.J400);
-            Ui.dopasuj(t, KARTY[i], 106, 20, 14, 1);
+            Ui.dopasuj(t, KARTY[i], 96, 20, 14, 1);
             b.addView(t);
             b.setOnClickListener(v -> { karta = nr; wyborZrobione = false; g.zbuduj(); });
             r.addView(b, Ui.lpW(0, Ui.MATCH, 1));
         }
-        Ui.w(e, r, 330, m.klasyczny() ? 12 : 17, 662, 52);
+        Ui.w(e, r, 296, m.klasyczny() ? 12 : 17, 644, 52);
     }
 
     private FrameLayout pole(int px, int py, int pw, int ph, boolean kafel) {
@@ -364,7 +364,9 @@ final class KomputerEkran {
         for (Kilometrowka.Trasa t : Kilometrowka.wszystkie(g)) { q.setTimeInMillis(t.start); if (okres == 2 || q.get(Calendar.YEAR) == c.get(Calendar.YEAR) && (okres == 1 || q.get(Calendar.MONTH) == c.get(Calendar.MONTH))) sluzb += t.km; }
         sluzb = Math.min(sluzb, s.suma);
         int lw = Math.round(w * 0.61f), px = lw + ODS, pw = w - px;
-        wybor(new String[] { "Miesiąc", "Rok", "Od początku" }, okres, 0, 0, Math.min(lw, 570), 54, i -> okres = i);
+        wybor(new String[] { "Miesiąc", "Rok", "Od początku" }, okres, 0, 0, Math.min(lw - 180, 570), 54, i -> okres = i);
+        int[] nt = Komputer.doWyslania(g);
+        if (nt[0] + nt[1] > 0) przycisk(lw - 168, 0, 168, 54, "Na telefon", R.drawable.ic_qr, false, 19, () -> Okna.kodyKomputera(g));
         FrameLayout k = pole(0, 54 + ODS, lw, hh - 54 - ODS, false);
         LinearLayout n = Ui.poziom(g, 0);
         n.addView(Ui.tekst(g, "Kilometry", 20, m.sub, Ui.J400), Ui.lpW(0, Ui.WRAP, 1));

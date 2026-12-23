@@ -40,7 +40,7 @@ final class Komputer {
     static final class Etap { double km, maks; long sek, postoj; }
     static final class Dzien { double km, maks, naj; long sek, postoj; }
     static final class Tank { long t; double l, cena, km; boolean pelno; String gdzie = ""; double razem() { return Math.round(l * cena * 100) / 100.0; } }
-    static final class Koszt { long t; String rodzaj, co = ""; double kw; }   // rodzaj: "serwis" albo "oplaty"
+    static final class Koszt { long t; String rodzaj, co = ""; double kw, km; }   // rodzaj: "serwis" albo "oplaty"
     static final class Serwis {
         String id, nazwa; int typ, coKm, coMies; double ostKm = -1; long ostT, doT; boolean zimowe, wlasny;
         boolean ustawiony() { return typ == DATA ? doT > 0 : typ == OPONY ? ostT > 0 : (coKm > 0 && ostKm >= 0) || (coMies > 0 && ostT > 0); }
@@ -264,10 +264,11 @@ final class Komputer {
     static synchronized List<Serwis> serwis(Context c) { wczytaj(c); return new ArrayList<>(SERWIS); }
     static synchronized void zapiszSerwis(Context c, Serwis s) { wczytaj(c); if (!SERWIS.contains(s)) SERWIS.add(s); zapisz(c); }
     static synchronized void usunSerwis(Context c, Serwis s) { wczytaj(c); SERWIS.remove(s); zapisz(c); }
-    static synchronized void koszt(Context c, long t, String rodzaj, String co, double kw) {
+    static void koszt(Context c, long t, String rodzaj, String co, double kw) { koszt(c, t, rodzaj, co, kw, 0); }
+    static synchronized void koszt(Context c, long t, String rodzaj, String co, double kw, double km) {
         if (kw <= 0) return;
         wczytaj(c);
-        Koszt k = new Koszt(); k.t = t; k.rodzaj = rodzaj; k.co = co; k.kw = kw; KOSZT.add(k); zapisz(c);
+        Koszt k = new Koszt(); k.t = t; k.rodzaj = rodzaj; k.co = co; k.kw = kw; k.km = km; KOSZT.add(k); zapisz(c);
     }
     static Serwis nowy(String id, String nazwa, int typ, int coKm, int coMies) { Serwis s = new Serwis(); s.id = id; s.nazwa = nazwa; s.typ = typ; s.coKm = coKm; s.coMies = coMies; return s; }
 
@@ -325,7 +326,26 @@ final class Komputer {
         else if (s.typ == DATA) s.doT = kiedy;
         else { s.ostKm = km; s.ostT = kiedy; }
         zapisz(c);
-        koszt(c, s.typ == DATA ? System.currentTimeMillis() : kiedy, s.typ == DATA ? "oplaty" : "serwis", s.nazwa, koszt);
+        koszt(c, s.typ == DATA ? System.currentTimeMillis() : kiedy, s.typ == DATA ? "oplaty" : "serwis", s.nazwa, koszt, s.typ == KM && km > 0 ? km : 0);
+    }
+
+    // ================================================================== na telefon
+    /** Ile jest do wysłania: {tankowania, wydatki}. */
+    static synchronized int[] doWyslania(Context c) { wczytaj(c); return new int[] { TANK.size(), KOSZT.size() }; }
+
+    /**
+     * Wszystkie tankowania i wydatki w krótkim JSON-ie dla Dziennika Auta (kody robi Kilometrowka.kody – ten sam sposób co jazdy).
+     * Zawsze całość: telefon rozpoznaje wpis po czasie zapisu, więc niczego nie dubluje, a poprawki z radia przenosi.
+     */
+    static synchronized String eksport(Context c) {
+        wczytaj(c);
+        try {
+            JSONObject j = new JSONObject().put("v", 1).put("k", 1).put("nr", Motyw.prefs(c).getString("kil_nr", ""));
+            JSONArray f = new JSONArray(), w = new JSONArray();
+            for (Tank x : TANK) f.put(new JSONArray().put(x.t / 1000).put(Math.round(x.l * 100)).put(Math.round(x.cena * 1000)).put(Math.round(x.km)).put(x.pelno ? 1 : 0).put(x.gdzie));
+            for (Koszt x : KOSZT) w.put(new JSONArray().put(x.t / 1000).put(x.rodzaj.equals("oplaty") ? 1 : 0).put(x.co).put(Math.round(x.kw * 100)).put(Math.round(x.km)));
+            return j.put("f", f).put("w", w).toString();
+        } catch (Throwable e) { return "{}"; }
     }
 
     // ================================================================== statystyki
@@ -381,7 +401,7 @@ final class Komputer {
                 JSONArray a = j.optJSONArray("tank");
                 for (int i = 0; a != null && i < a.length(); i++) { JSONObject o = a.getJSONObject(i); Tank x = new Tank(); x.t = o.getLong("t"); x.l = o.getDouble("l"); x.cena = o.getDouble("c"); x.km = o.getDouble("km"); x.pelno = o.optBoolean("p", true); x.gdzie = o.optString("g"); TANK.add(x); }
                 a = j.optJSONArray("koszt");
-                for (int i = 0; a != null && i < a.length(); i++) { JSONObject o = a.getJSONObject(i); Koszt x = new Koszt(); x.t = o.getLong("t"); x.rodzaj = o.getString("r"); x.co = o.optString("co"); x.kw = o.getDouble("kw"); KOSZT.add(x); }
+                for (int i = 0; a != null && i < a.length(); i++) { JSONObject o = a.getJSONObject(i); Koszt x = new Koszt(); x.t = o.getLong("t"); x.rodzaj = o.getString("r"); x.co = o.optString("co"); x.kw = o.getDouble("kw"); x.km = o.optDouble("km", 0); KOSZT.add(x); }
                 a = j.optJSONArray("serwis");
                 for (int i = 0; a != null && i < a.length(); i++) {
                     JSONObject o = a.getJSONObject(i); Serwis x = nowy(o.getString("id"), o.getString("n"), o.optInt("typ"), o.optInt("ck"), o.optInt("cm"));
@@ -433,7 +453,7 @@ final class Komputer {
         try {
             JSONArray t = new JSONArray(), k = new JSONArray(), s = new JSONArray();
             for (Tank x : TANK) t.put(new JSONObject().put("t", x.t).put("l", x.l).put("c", x.cena).put("km", x.km).put("p", x.pelno).put("g", x.gdzie));
-            for (Koszt x : KOSZT) k.put(new JSONObject().put("t", x.t).put("r", x.rodzaj).put("co", x.co).put("kw", x.kw));
+            for (Koszt x : KOSZT) k.put(new JSONObject().put("t", x.t).put("r", x.rodzaj).put("co", x.co).put("kw", x.kw).put("km", x.km));
             for (Serwis x : SERWIS) s.put(new JSONObject().put("id", x.id).put("n", x.nazwa).put("typ", x.typ).put("ck", x.coKm).put("cm", x.coMies).put("ok", x.ostKm).put("ot", x.ostT).put("dt", x.doT).put("z", x.zimowe).put("w", x.wlasny));
             JSONObject d = new JSONObject();
             for (Map.Entry<String, Dzien> e : DNI.entrySet()) d.put(e.getKey(), j(e.getValue()));
