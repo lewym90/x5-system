@@ -169,6 +169,7 @@ public class Glowna extends Activity {
             if (biezacy.equals("ustawienia")) zbuduj();
         });
         serwer.start();
+        Sluch.posprzataj(this);
         Sluchacz.zmiana = () -> h.post(this::odswiezNawigacje);
         // od 1.4 domyślnie moja nawigacja (raz przestawiamy także wcześniejszy wybór OsmAnd / HERE / Google)
         if (!p.getBoolean("nawi_14", false)) p.edit().putString("nawi", NAWI_WLASNA).putBoolean("nawi_14", true).apply();
@@ -2822,6 +2823,7 @@ public class Glowna extends Activity {
                 + ", ostatnie powiadomienie: " + (Sluchacz.nawigacjaSurowe.isEmpty() ? "brak" : Sluchacz.nawigacjaSurowe) + "\n";
         String zgody = naw + "Zgody: dostępność=" + Klawisze.dziala + ", powiadomienia=" + Sluchacz.polaczony + ", nakładka=" + Settings.canDrawOverlays(this)
                 + ", serwer=" + (Serwer.blad == null ? "ok" : Serwer.blad) + ", wersja " + BuildConfig.VERSION_NAME + "\n";
+        serwer.nagrania = "";
         serwer.raport = "X5 SYSTEM " + BuildConfig.VERSION_NAME + " – RAPORT\n" + zgody + "\n=== ODPOWIEDZI ===\n" + odpowiedzi
                 + "\n" + raportDiag + muz + poz + nawi.opis() + "\n=== DZIENNIK TESTU ===\n" + diagLog + "\n" + stanUslug();
         if (SerwerX5.polaczony(this)) wyslijRaport();

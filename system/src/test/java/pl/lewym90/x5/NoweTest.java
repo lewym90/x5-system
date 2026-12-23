@@ -623,16 +623,23 @@ public class NoweTest {
 
             // 5. mikrofon (model „pobrany”)
             File gl = new File(Mowa.katalog(a), "gotowe"); gl.getParentFile().mkdirs(); gl.createNewFile();
-            czescS(a, "Mikrofon przy muzyce"); ekranS(a, pf + "mikro1");
-            Sprawdzian.nagrywa = true; Sprawdzian.poziomMowy = 1800; a.zbuduj(); ekranBez(a, pf + "mikro2"); Sprawdzian.nagrywa = false;
-            Sprawdzian.uslyszane[0] = "zadzwoń do marty"; Sprawdzian.trafne[0] = Sprawdzian.trafnosc(Sprawdzian.ZDANIA[0], "zadzwoń do marty"); a.zbuduj();
-            stuk(a, "Ucichła całkiem"); ekranS(a, pf + "mikro3");
-            Sprawdzian.krok = 5; a.zbuduj(); ekranS(a, pf + "mikro4"); stuk(a, "Gotowe");
-            java.util.Arrays.fill(Sprawdzian.uslyszane, null); gl.delete();
+            czescS(a, "Mikrofon"); Sprawdzian.komunikat = null; Sprawdzian.modelGotowy = true; a.zbuduj(); ekranS(a, pf + "mikro0");
+            stuk(a, "Dołącz nagrania"); assertEquals(Boolean.TRUE, Sprawdzian.zgodaNagran); ekranS(a, pf + "mikro1");
+            Sprawdzian.nagrywa = true; Sprawdzian.poziomMowy = 1800; Sprawdzian.naZywo = "zadzwoń do"; a.zbuduj(); ekranBez(a, pf + "mikro2"); Sprawdzian.nagrywa = false;
+            glos(a, 0, "zadzwoń do mamy", 1); a.zbuduj(); assertTrue(jestNapis(a, "✓  Zadzwoń")); ekranS(a, pf + "mikro3"); stuk(a, "Dalej");
+            glos(a, 1, "do", .9); a.zbuduj(); assertTrue(jestNapis(a, "Nie zrozumiał. Powiedz jeszcze raz.")); ekranS(a, pf + "mikro4"); stuk(a, "Dalej");
+            glos(a, 2, "poprzednia piosenka", 1); a.zbuduj(); assertTrue(jestNapis(a, "Zrozumiał inaczej: Poprzednia piosenka")); stuk(a, "Dalej");
+            glos(a, 3, "jaka będzie jutro pogoda", 1); a.zbuduj(); stuk(a, "Dalej"); stuk(a, "Pomiń zdanie");
+            ekranS(a, pf + "mikro5"); glos(a, 5, "znajdź restaurację po drodze", 1); a.zbuduj(); stuk(a, "Tak"); ekranS(a, pf + "mikro6"); stuk(a, "Dalej");
+            ekranS(a, pf + "mikro7");
+            Sluch.zapiszProbe(a, "zdanie1-6-1", new short[][] { new short[1600], new short[1600] });
+            stuk(a, "Gotowe"); gl.delete();
 
             ekranS(a, pf + "lista1");
             stuk(a, "Wyślij wynik"); ekranS(a, pf + "raport");
             assertTrue(a.raportDiag.contains("ROZMOWA") && a.raportDiag.contains("ANTENA"));
+            assertTrue("nagrania za zgodą", a.serwer.nagrania.contains("NAGRANIE zdanie1-6-1.gz")); assertFalse("nie na serwer", a.serwer.raport.contains("NAGRANIE "));
+            Sluch.usunProby(a); assertEquals("", Sluch.proby(a));
             stuk(a, "Gotowe");
             wywolaj(a, "pokaz", "ustawienia"); new File(a.getFilesDir(), Sprawdzian.PLIK).delete();
         }
@@ -641,6 +648,11 @@ public class NoweTest {
         sprawdzRaport("117");
         c.pause().stop().destroy();
     }
+    private static void glos(Glowna a, int nr, String t, double pewnosc) throws Exception {
+        Sluch.Wynik w = new Sluch.Wynik(); w.mowa = new TorMowy.Wynik(); w.mowa.tekst = t; w.mowa.pewnoscSlow = pewnosc; w.mowa.polecenie = Sluch.polecenia(a).rozumiej(t);
+        Sprawdzian.glosy[nr] = w;
+    }
+
     /** Zrzut bez kontroli nakładania (pasek celowo leży na ekranie). */
     private static void ekranBez(Glowna a, String n) throws Exception { ShadowLooper.idleMainLooper(30, TimeUnit.MILLISECONDS); WygladyTest.zrzut(a, n); }
 
@@ -649,10 +661,5 @@ public class NoweTest {
         assertArrayEquals(m, Sprawdzian.brzmienie(m, 0));
         int[] d = Sprawdzian.brzmienie(m, 1), g = Sprawdzian.brzmienie(m, 2);
         assertEquals(15, d[0]); assertEquals(10, d[15]); assertEquals(7, d[30]); assertEquals(7, g[0]); assertEquals(15, g[30]);
-        assertEquals(100, Sprawdzian.trafnosc("prowadź do domu", "prowadź do domu"));
-        assertEquals(100, Sprawdzian.trafnosc("następna piosenka", "no następną piosenkę"));
-        assertEquals(0, Sprawdzian.trafnosc("następna piosenka", ""));
-        for (int i = 0; i < 5; i++) Sprawdzian.trafne[i] = 0;
-        Sprawdzian.trafne[1] = 80; assertEquals(1, Sprawdzian.sposob(3)); assertEquals(2, Sprawdzian.sposob(2)); Sprawdzian.trafne[1] = 0;
     }
 }

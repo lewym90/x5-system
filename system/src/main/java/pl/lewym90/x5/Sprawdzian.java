@@ -64,9 +64,9 @@ import static pl.lewym90.x5.Sterowanie.zapamietaj;
  */
 final class Sprawdzian {
     static final int ANTENA = 0, DZWIEK = 1, PASEK = 2, ROZMOWA = 3, MIKROFON = 4;
-    static final String[] NAZWY = { "Antena", "Dźwięk", "Pasek głośności", "Rozmowa", "Mikrofon przy muzyce" };
+    static final String[] NAZWY = { "Antena", "Dźwięk", "Pasek głośności", "Rozmowa", "Mikrofon" };
     private static final String[] OPISY = { "czy wzmocnienie anteny pomaga na trzeszczącą stację i co radio odbiera · 5 min", "bas, soprany, subwoofer, przód i tył na Twojej muzyce · 10 min",
-            "czy widać już tylko jeden pasek · 2 min", "wyciszenie, głośność i przejście na iPhone'a · 5 min, ktoś musi odebrać", "czy X5 rozumie Cię, gdy gra muzyka · 4 min" };
+            "czy widać już tylko jeden pasek · 2 min", "wyciszenie, głośność i przejście na iPhone'a · 5 min, ktoś musi odebrać", "czy X5 rozumie, co mówisz, także przy dmuchawie · 3 min" };
     private static final int[] IKONY = { R.drawable.ic_radio, R.drawable.ic_sliders, R.drawable.ic_eq, R.drawable.ic_phone, R.drawable.ic_pulse };
     static final String P_ODP = "spr_odp", P_ZROBIONE = "spr_zrobione_", PLIK = "sprawdzian.txt";
 
@@ -131,7 +131,7 @@ final class Sprawdzian {
             Motyw.prefs(g).edit().putString(P_ODP, a.toString()).apply();
         }
         if (nr == ANTENA) { przegladProc = -1; przegladStop = false; }
-        if (nr == MIKROFON) { Arrays.fill(uslyszane, null); Arrays.fill(trafne, 0); }
+        if (nr == MIKROFON) mikrofonOdNowa();
         uzyte = false;
         czesc = nr; krok = 0; komunikat = null; zajete = false;
         Sterowanie.trwa = true;
@@ -164,7 +164,7 @@ final class Sprawdzian {
             if (nr == ANTENA && antenaByla != null) { sprzet("setRadioANT", antenaByla); log("  wzmocnienie anteny z powrotem: " + sprzet("isRadioANT")); antenaByla = null; }
             if (nr == DZWIEK) dzwiekWroc();
             if (nr == ROZMOWA) rozmowaWroc(c);
-            if (nr == MIKROFON) { glosnoscWroc(); Mowa.zwolnij(); }
+            if (nr == MIKROFON) { glosnoscWroc(); modelGotowy = false; Mowa.zwolnij(); }
             Sterowanie.zapomnij(c);
             Sterowanie.przestan(c);
             Sterowanie.trwa = false;
@@ -217,7 +217,7 @@ final class Sprawdzian {
     }
 
     private int ile() {
-        switch (czesc) { case ANTENA: return 2; case DZWIEK: return Odblokuj.jest(g) ? REG.length : 1; case PASEK: return 3; case ROZMOWA: return 4; case MIKROFON: return ZDANIA.length; default: return 1; }
+        switch (czesc) { case ANTENA: return 2; case DZWIEK: return Odblokuj.jest(g) ? REG.length : 1; case PASEK: return 3; case ROZMOWA: return 4; case MIKROFON: return ZDANIA.length + 1; default: return 1; }
     }
 
     private TextView napis(String t, float px, int k, android.graphics.Typeface f) { return Ui.tekst(g, t, px, k, f); }
@@ -1042,37 +1042,47 @@ final class Sprawdzian {
         wyciszony = naIphonie = rozmowaTrwala = false; sposobGlosnosci = naprawa = 0; rozmowaGlos = rozmowaByla = masterByl = -1;
     }
 
-    // ================================================================== 5. MIKROFON PRZY MUZYCE
+    // ================================================================== 5. MIKROFON
     static final String[] ZDANIA = { "zadzwoń do mamy", "prowadź do domu", "następna piosenka", "jaka będzie jutro pogoda", "zatankowałem siedemdziesiąt litrów" };
-    /** Sposób uciszenia muzyki i mikrofon: głośność do zera (2 mikrofony) albo pauza iPhone'a. */
-    static final String[] SPOSOBY = { "muzyka ściszona do zera", "iPhone na pauzie", "muzyka ściszona do zera, mikrofon z tłumieniem szumu" };
-    static volatile boolean nagrywa = false, rozpoznaje = false;
-    static final String[] uslyszane = new String[ZDANIA.length];
-    static final int[] trafne = new int[ZDANIA.length], sposobZdania = new int[ZDANIA.length];
+    static final String[] SENS = { "tel.zadzwon", "nawi.dom", "muzyka.nastepna", "pogoda", "auto.tankowanie" };
+    static final int SWOJE = ZDANIA.length;          // ostatni krok: dowolne polecenie własnymi słowami
+    static volatile boolean nagrywa = false, rozpoznaje = false, modelGotowy = false;
+    static Boolean zgodaNagran = null;               // nagrania w raporcie – kierowca decyduje za każdym razem
+    static final Sluch.Wynik[] glosy = new Sluch.Wynik[ZDANIA.length + 1];
+    private static final double[] odstepy = new double[Sluch.ZRODLA.length];
     private static volatile int glosPrzed = -1;
     static volatile int poziomMowy = 0;
+    static volatile String naZywo = "";
+    private TextView napisNaZywo;
 
     private static void glosnoscWroc() { if (glosPrzed >= 0) { audio("setMasterVolume", glosPrzed); glosPrzed = -1; } }
 
-    /** Pierwsze trzy zdania sprawdzają trzy sposoby; dwa ostatnie idą najlepszym z nich. */
-    static int sposob(int nr) {
-        if (nr < 3) return nr;
+    /** Pierwsze trzy zdania słuchają trzema ustawieniami mikrofonu; dalej idzie to, w którym głos najbardziej wystaje ponad szum. */
+    static int ustawienieMikrofonu(int nr) {
+        if (nr < odstepy.length) return nr;
         int naj = 0;
-        for (int i = 1; i < 3; i++) if (trafne[i] > trafne[naj]) naj = i;
+        for (int i = 1; i < odstepy.length; i++) if (odstepy[i] > odstepy[naj]) naj = i;
         return naj;
     }
 
-    static int trafnosc(String zdanie, String slysze) {
-        String[] a = Mowa.bezOgonkow(zdanie).split(" "), b = Mowa.bezOgonkow(slysze).split(" ");
-        int n = 0;
-        for (String x : a) for (String y : b) if (Mowa.podobne(x, y) > 0.72) { n++; break; }
-        return Math.round(100f * n / a.length);
+    static boolean trafione(int nr) { return glosy[nr] != null && glosy[nr].pewny() && (nr == SWOJE || SENS[nr].equals(glosy[nr].mowa.polecenie.id)); }
+
+    private static void mikrofonOdNowa() {
+        Arrays.fill(glosy, null); Arrays.fill(odstepy, 0); zgodaNagran = null; modelGotowy = false; naZywo = "";
+    }
+
+    private void przygotujMowe() {
+        wTle(() -> {
+            try { long t = System.currentTimeMillis(); Sluch.przygotuj(g.getApplicationContext()); modelGotowy = true; log("  mowa gotowa po " + (System.currentTimeMillis() - t) + " ms"); }
+            catch (Throwable t) { komunikat = "Rozumienie mowy nie ruszyło (" + t.getClass().getSimpleName() + ")."; log("  mowa: " + t); }
+        });
     }
 
     private void mikrofon() {
+        napisNaZywo = null;
         if (g.checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
             zrob("Zgoda na mikrofon", null, "Android zapyta o nagrywanie dźwięku. Wybierz „Zezwól”.");
-            bezPytania("Nagranie nie wychodzi z radia i od razu znika.", "Zezwól", () -> g.requestPermissions(new String[] { Manifest.permission.RECORD_AUDIO }, 12));
+            bezPytania("X5 słucha tylko po stuknięciu „Mów”.", "Zezwól", () -> g.requestPermissions(new String[] { Manifest.permission.RECORD_AUDIO }, 12));
             return;
         }
         if (!Mowa.jest(g)) {
@@ -1082,66 +1092,88 @@ final class Sprawdzian {
             bezPytania(Mowa.blad != null ? "Sprawdź hotspot w iPhonie." : "Poczekaj chwilę, test ruszy sam.", Mowa.blad != null ? "Spróbuj jeszcze raz" : null, Mowa.blad != null ? () -> { Mowa.pobierz(g); g.zbuduj(); } : null);
             return;
         }
-        if (krok >= ZDANIA.length) {
-            zrob("To wszystko", null, "Tyle X5 zrozumiał z każdego zdania.");
+        if (!modelGotowy && !zajete && komunikat == null) przygotujMowe();
+        if (zgodaNagran == null) {
+            zrob("Dołączyć nagrania do raportu?", null, "Dzięki nim Claude dostroi X5 do Twojego głosu i dmuchawy.", "Nagrywa się tylko od stuknięcia „Mów” do końca zdania.", "Plik zostaje w radiu, aż sam wyślesz raport. Po 3 dniach znika.");
+            guzik("Dołącz nagrania", true, PX, 60, PS, 84, () -> { zgodaNagran = true; Sluch.usunProby(g); log("  nagrania w raporcie: tak"); g.zbuduj(); });
+            guzik("Bez nagrań", false, PX, 164, PS, 84, () -> { zgodaNagran = false; Sluch.usunProby(g); log("  nagrania w raporcie: nie"); g.zbuduj(); });
+            bezPytania("Bez nagrań test działa tak samo, w raporcie będą tylko słowa i pomiary.", null, null);
+            return;
+        }
+        if (!modelGotowy) {
+            zrob("Przygotowuję rozumienie mowy", null, "Trwa kilka sekund i dzieje się tylko raz.");
+            if (komunikat != null) stan(komunikat, czerwony(), 150); else stan("Wczytuję…", m.akcent, 150);
+            bezPytania(komunikat != null ? "Spróbuj jeszcze raz." : "Test ruszy sam.", komunikat != null ? "Spróbuj jeszcze raz" : null, komunikat != null ? () -> { komunikat = null; g.zbuduj(); } : null);
+            return;
+        }
+        if (krok > SWOJE) {
+            zrob("To wszystko", null, "Tyle X5 zrozumiał. " + (zgodaNagran ? "Nagrania są dołączone do raportu." : "Raport jest bez nagrań."));
             LinearLayout l = Ui.pion(g, 10);
-            for (int i = 0; i < ZDANIA.length; i++) l.addView(Ui.auto(napis("„" + ZDANIA[i] + "”  –  " + (uslyszane[i] == null ? "pominięte" : trafne[i] + "%"), 20, m.txt, Ui.J400), 14), Ui.lp(Ui.MATCH, 40));
-            Ui.w(karta, l, PX, 60, PS, 300);
+            for (int i = 0; i <= SWOJE; i++) l.addView(Ui.auto(napis((glosy[i] == null ? "–   " : trafione(i) ? "✓   " : "✗   ") + (i == SWOJE ? "Twoje własne słowa" : "„" + ZDANIA[i] + "”") + (glosy[i] == null ? "  pominięte" : ""), 21, glosy[i] == null ? m.sub : trafione(i) ? zielony() : czerwony(), Ui.J400), 14), Ui.lp(Ui.MATCH, 40));
+            Ui.w(karta, l, PX, 40, PS, 330);
             bezPytania("Wynik jest zapisany.", "Gotowe", () -> lista(true));
             return;
         }
         final int i = krok;
-        zrob("Powiedz jedno zdanie", "Mikrofon wybiera X5. Zdań jest 5, każde możesz powtórzyć.", "Puść muzykę tak głośno, jak zwykle.", "Stuknij „Mów”. X5 uciszy muzykę.", "Gdy zobaczysz „Mów teraz”, powiedz zdanie zwykłym głosem.");
+        boolean swoje = i == SWOJE;
+        if (swoje) zrob("Teraz własnymi słowami", "Możesz próbować, ile razy chcesz.", "Stuknij „Mów” i powiedz dowolne polecenie.", "Na przykład „puść coś innego”, „chce mi się kawy” albo „ile jeszcze przejadę”.");
+        else zrob("Powiedz jedno zdanie", "Dmuchawa i muzyka mogą grać jak zwykle.", "Stuknij „Mów”. X5 uciszy muzykę.", "Gdy zobaczysz „Mów teraz”, powiedz zdanie zwykłym głosem.", "Nic więcej nie stukaj, X5 sam pozna koniec.");
         TextView z = napis("", 32, m.akcent, Ui.J600);
-        Ui.dopasuj(z, "„" + ZDANIA[i] + "”", PS, 32, 20, 2); z.setGravity(Gravity.CENTER);
+        Ui.dopasuj(z, swoje ? "Dowolne polecenie" : "„" + ZDANIA[i] + "”", PS, 32, 20, 2); z.setGravity(Gravity.CENTER);
         Ui.w(karta, z, PX, 30, PS, 84);
         if (nagrywa) {
             TextView t = napis("Mów teraz", 44, m.txt, Ui.J600); t.setGravity(Gravity.CENTER);
-            Ui.w(karta, t, PX, 140, PS, 60);
-            poziom = Ui.w(karta, new Poziom(g, m), PX, 224, PS, 40);
+            Ui.w(karta, t, PX, 130, PS, 60);
+            poziom = Ui.w(karta, new Poziom(g, m), PX, 208, PS, 40);
+            napisNaZywo = napis("", 24, m.sub, Ui.J400); napisNaZywo.setGravity(Gravity.CENTER); napisNaZywo.setMaxLines(2);
+            napisNaZywo.setText(naZywo);
+            Ui.w(karta, napisNaZywo, PX, 270, PS, 76);
             bezPytania("Muzyka wróci sama.", null, null);
             return;
         }
-        if (rozpoznaje || zajete) { stan(rozpoznaje ? "Sprawdzam, co powiedziałeś…" : "Uciszam muzykę…", m.akcent, 170); bezPytania("Chwilę.", null, null); return; }
-        guzik(uslyszane[i] == null ? "Mów" : "Powtórz", uslyszane[i] == null, PX, 130, PS, 84, () -> mow(i));
-        if (uslyszane[i] == null) { if (komunikat != null) stan(komunikat, czerwony(), 240); bezPytania("Po zdaniu X5 pokaże, co usłyszał.", "Pomiń zdanie", this::dalej); return; }
-        TextView u = napis("", 23, m.txt, Ui.J400);
-        Ui.dopasuj(u, uslyszane[i].isEmpty() ? "X5 nic nie usłyszał" : "X5 usłyszał: „" + uslyszane[i] + "”", PS, 23, 16, 3); u.setGravity(Gravity.CENTER);
-        Ui.w(karta, u, PX, 238, PS, 90);
-        TextView p = napis(trafne[i] >= 99 ? "✓  Wszystko się zgadza" : "Zgadza się " + trafne[i] + "% słów", 22, trafne[i] >= 60 ? zielony() : czerwony(), Ui.J500); p.setGravity(Gravity.CENTER);
-        Ui.w(karta, p, PX, 340, PS, 32);
-        pytanie("Mikrofon – zdanie " + (i + 1), "Co zrobiła muzyka, gdy mówiłeś?", "Dalej", this::dalej, null, "Ucichła całkiem", "Grała ciszej", "Grała tak samo", "Nie wróciła potem");
+        if (rozpoznaje || zajete) { stan(rozpoznaje ? "Chwila…" : "Uciszam muzykę i słucham szumu auta…", m.akcent, 170); bezPytania("Jeszcze nie mów.", null, null); return; }
+        Sluch.Wynik w = glosy[i];
+        guzik(w == null ? "Mów" : "Powtórz", w == null, PX, 130, PS, 84, () -> mow(i));
+        if (w == null) { if (komunikat != null) stan(komunikat, czerwony(), 240); bezPytania("Zaraz po zdaniu X5 pokaże, co zrozumiał.", swoje ? "Pomiń" : "Pomiń zdanie", this::dalej); return; }
+        boolean ok = trafione(i);
+        TextView p = napis("", 26, ok ? zielony() : czerwony(), Ui.J600); p.setGravity(Gravity.CENTER);
+        Ui.dopasuj(p, ok ? "✓  " + w.mowa.polecenie.nazwa : w.pewny() ? "Zrozumiał inaczej: " + w.mowa.polecenie.nazwa : "Nie zrozumiał. Powiedz jeszcze raz.", PS, 26, 18, 2);
+        Ui.w(karta, p, PX, 236, PS, 68);
+        TextView u = napis("", 21, m.sub, Ui.J400); u.setGravity(Gravity.CENTER);
+        Ui.dopasuj(u, w.mowa.tekst.isEmpty() ? "Nie usłyszał żadnego słowa" : "Usłyszał: „" + w.mowa.tekst + "”", PS, 21, 15, 2);
+        Ui.w(karta, u, PX, 312, PS, 60);
+        if (swoje && w.pewny()) pytanie("Mikrofon – własne słowa", "Czy o to Ci chodziło?", "Dalej", this::dalej, null, "Tak", "Nie, o coś innego");
+        else bezPytania(ok ? "Zgadza się. Muzyka już wróciła." : "Możesz powtórzyć albo iść dalej. Wszystko jest w raporcie.", "Dalej", this::dalej);
     }
 
     private void mow(int nr) {
-        final int sp = sposob(nr);
-        komunikat = null; uslyszane[nr] = null; sposobZdania[nr] = sp;
-        final boolean grala = g.odt.jest() && g.odt.gra();
-        if (sp == 1 && grala) g.odt.pauza();
+        final int u = ustawienieMikrofonu(nr);
+        komunikat = null; glosy[nr] = null; naZywo = ""; poziomMowy = 0;
+        final Context c = g.getApplicationContext();
         wTle(() -> {
             Integer v = wolaj(U_AUDIO, AUDIO, "getMasterVolume").liczba();
-            if (sp != 1 && v != null) { glosPrzed = v; zapamietaj(g, usl(U_AUDIO, AUDIO, "setMasterVolume", v)); audio("setMasterVolume", 0); }
-            short[] d = null;
+            Sluch.Wynik w;
             try {
-                Thread.sleep(sp == 1 ? 1200 : 350);
-                nagrywa = true; H.post(this::odswiez);
-                d = Mowa.nagraj(sp == 2 ? 7 : 1, 16000, 5000, x -> poziomMowy = x, () -> !nagrywa);
-            } catch (InterruptedException ignored) { }
-            finally {
-                nagrywa = false;
-                glosnoscWroc();
-                if (sp == 1 && grala) H.post(() -> g.odt.graj());
-            }
-            if (d == null) { komunikat = "Mikrofon się nie otworzył. Spróbuj jeszcze raz."; return; }
-            rozpoznaje = true; H.post(this::odswiez);
-            try {
-                long t0 = System.currentTimeMillis();
-                String w = Mowa.rozpoznaj(g, d, 16000);
-                uslyszane[nr] = w; trafne[nr] = trafnosc(ZDANIA[nr], w);
-                log("  zdanie " + (nr + 1) + " (" + SPOSOBY[sp] + ", głośność przed " + v + "): miało być „" + ZDANIA[nr] + "”, usłyszane „" + w + "”, zgodność " + trafne[nr] + "%, liczenie " + (System.currentTimeMillis() - t0) + " ms");
-                odpowiedz(g, "Mikrofon – zdanie " + (nr + 1) + " zrozumiane", trafne[nr] + "% (" + SPOSOBY[sp] + ")");
-            } catch (Throwable t) { komunikat = "Rozpoznawanie nie ruszyło: " + t.getClass().getSimpleName(); log("  mowa: " + t); }
-            finally { rozpoznaje = false; }
+                if (v != null) { glosPrzed = v; zapamietaj(g, usl(U_AUDIO, AUDIO, "setMasterVolume", v)); audio("setMasterVolume", 0); }
+                Thread.sleep(350);
+                w = Sluch.sluchaj(c, Sluch.ZRODLA[u], new Sluch.Stan() {
+                    @Override public void mow() { nagrywa = true; H.post(Sprawdzian.this::odswiez); }
+                    @Override public void poziom(int p) { poziomMowy = p; }
+                    @Override public void slysze(String t) { naZywo = t; H.post(() -> { if (napisNaZywo != null) napisNaZywo.setText(t); }); }
+                    @Override public boolean przerwane() { return czesc != MIKROFON; }
+                });
+            } catch (InterruptedException e) { return; }
+            finally { nagrywa = false; glosnoscWroc(); }
+            if (czesc != MIKROFON) return;
+            if (w.blad != null) { komunikat = w.blad + " Spróbuj jeszcze raz."; log("  mikrofon: " + w.blad + "\n" + w.opis); return; }
+            if (nr < odstepy.length) odstepy[nr] = w.najlepszyOdstep();
+            glosy[nr] = w;
+            if (nr >= odstepy.length - 1) Motyw.prefs(c).edit().putInt(Sluch.P_ZRODLO, Sluch.ZRODLA[ustawienieMikrofonu(odstepy.length)]).apply();
+            String cel = nr == SWOJE ? "własne słowa" : "„" + ZDANIA[nr] + "”";
+            log("  " + cel + " → " + (trafione(nr) ? "ZROZUMIANE" : w.pewny() ? "INACZEJ" : "NIE") + ", głośność przed " + v + "\n" + w.opis);
+            odpowiedz(g, "Mikrofon – " + (nr == SWOJE ? "własne słowa, usłyszane" : "zdanie " + (nr + 1)), (trafione(nr) ? "zrozumiane" : w.pewny() ? "zrozumiane inaczej" : "niezrozumiane") + " („" + w.mowa.tekst + "” → " + w.mowa.polecenie + ")");
+            if (Boolean.TRUE.equals(zgodaNagran) && w.nagranie != null) Sluch.zapiszProbe(c, (nr == SWOJE ? "wlasne" : "zdanie" + (nr + 1)) + "-" + Sluch.ZRODLA[u] + "-" + System.currentTimeMillis() % 100000, w.nagranie);
+            w.nagranie = null;
         });
         g.zbuduj();
     }
@@ -1197,7 +1229,8 @@ final class Sprawdzian {
             final String d = dziennik(g);
             StringBuilder o = new StringBuilder("=== SPRAWDŹ W AUCIE – ODPOWIEDZI ===\n");
             for (Map.Entry<String, String> x : odpowiedzi(g).entrySet()) o.append(x.getKey()).append(": ").append(x.getValue()).append('\n');
-            H.post(() -> { g.raportDiag = d; g.zlozRaport(o.toString()); odswiez(); });
+            final String n = Sluch.proby(g);
+            H.post(() -> { g.raportDiag = d; g.zlozRaport(o.toString()); g.serwer.nagrania = n; odswiez(); });
         });
         g.zbuduj();
     }

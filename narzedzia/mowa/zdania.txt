@@ -1,0 +1,46 @@
+muzyka.nastepna|następna piosenka;puść inną piosenkę;przełącz utwór
+muzyka.poprzednia|poprzednia piosenka
+muzyka.pauza|zatrzymaj muzykę;pauza
+muzyka.graj|włącz muzykę
+muzyka.co|co to za piosenka;co teraz leci
+glos.wiecej|głośniej;zrób trochę głośniej
+glos.mniej|ciszej;trochę za głośno
+radio.wlacz|włącz radio
+radio.rmf|włącz rmf
+radio.zet|puść radio zet
+radio.nastepna|następna stacja
+dzwiek.bas+|więcej basu
+tel.zadzwon|zadzwoń do mamy;zadzwoń do brata
+tel.odbierz|odbierz telefon
+tel.odrzuc|odrzuć
+kalendarz.dzis|co mam dziś w kalendarzu;jakie mam jutro spotkania
+kalendarz.nastepne|kiedy następne spotkanie
+nawi.spotkanie|jedź na następne spotkanie
+nawi.dom|prowadź do domu;jedź do domu;wracamy do domu
+nawi.koniec|zakończ trasę;wyłącz nawigację
+nawi.ile|ile jeszcze zostało;kiedy będziemy na miejscu
+nawi.korki|omiń korki
+nawi.platne|omijaj płatne drogi
+droga.radar|zgłoś fotoradar
+droga.limit|jakie jest ograniczenie;ile mogę tu jechać
+jazda.start|zacznij jazdę służbową
+jazda.koniec|zakończ jazdę służbową
+auto.parking|gdzie zaparkowałem;gdzie stoi auto
+auto.tankowanie|zatankowałem siedemdziesiąt litrów;zatankowałem czterdzieści pięć litrów
+auto.zasieg|ile jeszcze przejadę
+auto.spalanie|jakie jest średnie spalanie
+pogoda|jaka będzie jutro pogoda;czy będzie padać
+godzina|która godzina
+ekran.jasniej|jaśniej
+ekran.ciemniej|ciemniej
+ekran.noc|włącz tryb nocny
+ekran.wyglad|zmień wygląd
+otworz.ustawienia|otwórz ustawienia
+punkty.paliwo|najbliższa stacja paliw;muszę zatankować
+punkty.gumy|złapałem gumę
+punkty.wc|muszę do toalety
+punkty.parking|znajdź parking
+punkty.restauracja|zjadłbym coś po drodze;znajdź jakąś restaurację
+punkty.kawiarnia|napiłbym się kawy
+punkty.apteka|gdzie jest najbliższa apteka
+punkty.bankomat|szukaj bankomatu

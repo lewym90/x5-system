@@ -1,0 +1,14 @@
+package pl.lewym90.x5;
+import java.nio.*;import java.nio.file.*;import java.util.*;
+public class P{public static void main(String[] a)throws Exception{
+ System.setProperty("jna.encoding","UTF-8"); org.vosk.LibVosk.setLogLevel(org.vosk.LogLevel.WARNINGS);
+ org.vosk.Model m=new org.vosk.Model("/tmp/vosk/m/vosk-model-small-pl-0.22");
+ Polecenia p=new Polecenia(new String(Files.readAllBytes(Path.of("system/src/main/assets/glos/polecenia.json")),"UTF-8"));
+ int[] ok=new int[6],n=new int[6],pewneZle=new int[6],pewneDobre=new int[6];
+ for(String l:Files.readAllLines(Path.of("lista.txt"))){String[] q=l.split("\\|");int w=Integer.parseInt(q[0]);
+  byte[] b=Files.readAllBytes(Path.of(q[1]));ShortBuffer s=ByteBuffer.wrap(b).order(ByteOrder.LITTLE_ENDIAN).asShortBuffer();float[] x=new float[b.length/2];for(int i=0;i<x.length;i++)x[i]=s.get(i);
+  TorMowy.Wynik r=TorMowy.policz(m,p,x);n[w]++;boolean t=q[2].equals(r.polecenie.id);if(t)ok[w]++;
+  if(r.pewny()){if(t)pewneDobre[w]++;else{pewneZle[w]++;System.out.println("  ZLE "+w+" "+q[3]+" | "+r);}}
+  if(r.blad!=null){System.out.println(r);return;}}
+ System.out.println("razem "+Arrays.toString(n)+" sens "+Arrays.toString(ok)+" wykonane dobrze "+Arrays.toString(pewneDobre)+" wykonane zle "+Arrays.toString(pewneZle));
+}}
