@@ -387,6 +387,16 @@ final class Nawigacja {
         g.h.postDelayed(() -> { Wynik x = polecenia.remove(id); if (x != null) x.wynik(null); }, 25000);
     }
 
+    /** Trasa po swojemu (przez miasto, drogą, omijając). zapas = to samo zdaniem, dla starszej strony nawigacji. */
+    void trasa(String json, String zapas, Wynik w) {
+        utworz();
+        final String id = "p" + (++nrPolecenia);
+        polecenia.put(id, w);
+        Runnable r = () -> web.evaluateJavascript("window.__x5&&__x5.trasa?__x5.trasa('" + id + "'," + JSONObject.quote(json) + "):window.__x5&&__x5.polecenie?__x5.polecenie('" + id + "'," + JSONObject.quote(zapas) + "):X5.odpowiedz('" + id + "','null')", null);
+        if (gotowa && web != null) r.run(); else poGotowosci.add(r);
+        g.h.postDelayed(() -> { Wynik x = polecenia.remove(id); if (x != null) x.wynik(null); }, 45000);     // układanie długiej trasy potrafi potrwać
+    }
+
     /** Wyszukiwanie w nawigacji: z adresem (np. miejsce z Kalendarza) albo puste („Dokąd jedziemy?”). */
     void szukaj(String tekst) {
         utworz();

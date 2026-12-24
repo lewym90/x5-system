@@ -13,11 +13,11 @@ import java.util.concurrent.LinkedBlockingQueue;
  */
 final class TorMowy extends Thread {
     static final class Wynik {
-        String tekst = ""; double pewnoscSlow; Polecenia.Wynik polecenie = new Polecenia.Wynik(); boolean oczyszczony; long liczenieMs; String blad;
+        String tekst = ""; double pewnoscSlow; Polecenia.Wynik polecenie = new Polecenia.Wynik(); boolean oczyszczony, dowolna; Boolean zgoda; long liczenieMs; String blad;
         double ocena() { return polecenie.id == null ? 0 : polecenie.pewnosc * pewnoscSlow * (oczyszczony ? 1.05 : 1); }
         /** Poniżej tego X5 prosi o powtórzenie zamiast zgadywać. */
-        boolean pewny() { return polecenie.id != null && !polecenie.remis && ocena() >= 0.7; }
-        @Override public String toString() { return (oczyszczony ? "oczyszczony" : "surowy") + " „" + tekst + "” → " + polecenie + ", słowa " + Math.round(pewnoscSlow * 100) + "%, ocena " + Math.round(ocena() * 100) + ", liczenie " + liczenieMs + " ms" + (blad == null ? "" : ", BŁĄD " + blad); }
+        boolean pewny() { return zgoda != null ? zgoda : polecenie.id != null && !polecenie.remis && ocena() >= 0.7; }
+        @Override public String toString() { return (dowolna ? "dyktowanie" : oczyszczony ? "oczyszczony" : "surowy") + " „" + tekst + "” → " + polecenie + ", słowa " + Math.round(pewnoscSlow * 100) + "%, ocena " + Math.round(ocena() * 100) + ", liczenie " + liczenieMs + " ms" + (blad == null ? "" : ", BŁĄD " + blad); }
     }
 
     /** Kierowca skończył: coś powiedział, od 0,9 s nie dochodzą nowe słowa i głos opadł do szumu. Pytany co 100 ms. */
@@ -42,6 +42,16 @@ final class TorMowy extends Thread {
     /** Inny słownik niż polecenia (nazwiska, ulice); null = dowolna mowa. */
     TorMowy(Model m, String gramatyka, boolean oczyszczony) { super("mowa-nazwy"); model = m; pol = null; gram = gramatyka; w.oczyszczony = oczyszczony; filtr = oczyszczony ? new Odszum() : null; }
 
+    /** Dyktowanie: dowolne słowa zamiast listy, a znaczenie i tak z poleceń. Luźne zdania słyszy lepiej niż lista, w hałasie gorzej – dlatego głosują razem (Rozum). */
+    static TorMowy dyktowanie(Model m, Polecenia p) { return new TorMowy(m, p, p, null); }
+    private TorMowy(Model m, Polecenia p, Polecenia znaczenie, String g) { super("mowa-dowolna"); model = m; pol = znaczenie; gram = g; w.oczyszczony = true; w.dowolna = true; filtr = new Odszum(); }
+
+    /** Już niepotrzebny: kończy bez liczenia reszty. */
+    void porzuc() { porzucony = true; kolejka.clear(); kolejka.add(KONIEC); }
+    private volatile boolean porzucony = false;
+    /** Wynik, jeśli zdąży; null = nie zdążył. */
+    Wynik koniec(long ms) throws InterruptedException { kolejka.add(KONIEC); join(ms); if (isAlive()) { porzuc(); return null; } return w; }
+
     void daj(float[] x) { kolejka.add(x); }
 
     Wynik koniec() throws InterruptedException { kolejka.add(KONIEC); join(); return w; }
@@ -51,7 +61,7 @@ final class TorMowy extends Thread {
         double[] pew = new double[2];
         try (Recognizer r = gram == null ? new Recognizer(model, 16000) : new Recognizer(model, 16000, gram)) {
             r.setWords(true);
-            for (float[] x; (x = kolejka.take()) != KONIEC; ) {
+            for (float[] x; (x = kolejka.take()) != KONIEC && !porzucony; ) {
                 long n0 = System.nanoTime();
                 float[] y = x.clone();
                 if (filtr != null) filtr.licz(y, y.length);
@@ -61,6 +71,7 @@ final class TorMowy extends Thread {
                 else czesciowy = (t + " " + new JSONObject(r.getPartialResult()).optString("partial").replace("[unk]", " ")).replaceAll("\\s+", " ").trim();
                 w.liczenieMs += (System.nanoTime() - n0) / 1_000_000;
             }
+            if (porzucony) return;
             dodaj(r.getFinalResult(), t, pew);
             w.tekst = t.toString().trim();
             w.pewnoscSlow = pew[1] == 0 ? 0 : pew[0] / pew[1];

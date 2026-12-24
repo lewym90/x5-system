@@ -1,0 +1,12 @@
+package pl.lewym90.x5;
+import java.nio.file.*;import java.util.*;
+public class P2{public static void main(String[] a)throws Exception{
+ System.setOut(new java.io.PrintStream(System.out,true,"UTF-8"));System.setProperty("jna.encoding","UTF-8"); org.vosk.LibVosk.setLogLevel(org.vosk.LogLevel.WARNINGS);
+ org.vosk.Model m=new org.vosk.Model("/tmp/vosk/m/vosk-model-small-pl-0.22");
+ Polecenia p=new Polecenia(new String(Files.readAllBytes(Path.of("/home/claude/x5-system/system/src/main/assets/glos/polecenia.json")),"UTF-8"));
+ int[] ok=new int[4],n=new int[4],pz=new int[4],pd=new int[4],sz=new int[4];
+ for(String l:Files.readAllLines(Path.of(System.getProperty("lista")))){String[] q=l.split("\\|");int w=Integer.parseInt(q[0]);float[] x=F.w(q[1]);
+  TorMowy r0=new TorMowy(m,p,false),r1=new TorMowy(m,p,true);TorMowy d=TorMowy.dyktowanie(m,p);r0.start();r1.start();for(int i=0;i<x.length;i+=1600){float[] k=Arrays.copyOfRange(x,i,Math.min(x.length,i+1600));r0.daj(k);r1.daj(k);}
+  TorMowy.Wynik g0=r0.koniec(),g1=r1.koniec(),wd=null;if(Rozum.oczywiste(g0,g1))sz[w]++;else{d.start();for(int i=0;i<x.length;i+=1600)d.daj(Arrays.copyOfRange(x,i,Math.min(x.length,i+1600)));wd=d.koniec();}
+  TorMowy.Wynik r=Rozum.glosuj(g0,g1,wd);n[w]++;boolean t=q[2].equals(r.polecenie.id);if(t)ok[w]++;if(r.pewny()){if(t)pd[w]++;else{pz[w]++;if(w<3)System.out.println("ZLE "+w+" "+q[2]+" "+q[3]+" | "+g0+" | "+g1+" | "+wd);}}}
+ System.out.println("razem "+Arrays.toString(n)+" sens "+Arrays.toString(ok)+" wykonane dobrze "+Arrays.toString(pd)+" wykonane zle "+Arrays.toString(pz)+" bez dyktowania "+Arrays.toString(sz));}}

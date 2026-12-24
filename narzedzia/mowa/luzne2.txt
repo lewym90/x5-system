@@ -1,0 +1,126 @@
+muzyka.nastepna | weź to zmień na inny kawałek
+muzyka.nastepna | lecimy dalej z muzyką
+muzyka.nastepna | przełącz to
+muzyka.poprzednia | puść to jeszcze raz
+muzyka.pauza | ucisz tę muzykę na moment
+muzyka.graj | zapodaj jakąś muzę
+muzyka.graj | włącz mi coś do słuchania
+muzyka.co | jak się nazywa ten utwór
+muzyka.co | co to jest za wykonawca
+glos.wiecej | słabo słychać
+glos.wiecej | weź pogłośnij
+glos.wiecej | dołóż trochę głośności
+glos.mniej | weź ścisz to trochę
+glos.mniej | strasznie głośno
+glos.ustaw | daj głośność na dwanaście
+radio.wlacz | wrzuć radio
+radio.wylacz | zgaś to radio
+radio.nastepna | znajdź jakąś inną stację radiową
+radio.rmf | daj na rmf
+radio.zet | weź włącz radio zet
+radio.fm | dziewięćdziesiąt osiem i siedem
+tel.oddzwon | oddzwoń do niego
+tel.zadzwon | potrzebuję zadzwonić
+kalendarz.dzis | jak wygląda mój dzień
+kalendarz.dzis | co mam na jutro
+kalendarz.nastepne | o której mam następną wizytę
+nawi.spotkanie | jedźmy na to spotkanie
+nawi.dom | kieruj się do domu
+nawi.dom | no to wracamy do domku
+nawi.dom | zabierz nas do domu
+nawi.praca | muszę być w pracy
+nawi.koniec | koniec trasy
+nawi.koniec | nie potrzebuję już nawigacji
+nawi.ile | ile to jeszcze potrwa
+nawi.ile | za ile dotrzemy
+nawi.ile | jak długo jeszcze
+nawi.ile | o której dojadę do celu
+nawi.korki | ominiemy jakoś ten zator
+nawi.korki | pojedźmy jakoś inaczej
+nawi.korki | co tam na drodze przed nami
+nawi.platne | tylko bez opłat za drogę
+nawi.autostrady | wolę bez autostrady
+nawi.cicho | nawigacja niech siedzi cicho
+nawi.powtorz | nie dosłyszałem co mówiłaś
+nawi.powtorz | w prawo czy w lewo
+nawi.powtorz | dokąd teraz mam skręcić
+nawi.trasa | pokaż którędy pojedziemy
+nawi.mapa | chcę zobaczyć mapę
+droga.radar | misiaki stoją z suszarką
+droga.radar | tutaj łapią na prędkość
+droga.radar | zaznacz tu radar
+droga.limit | ile tu jest dozwolone
+droga.limit | jakie jest ograniczenie
+droga.gdzieradar | są tu gdzieś fotoradary
+droga.gdzie | co to za wioska
+droga.gdzie | na jakiej ulicy jesteśmy
+droga.predkosc | jaka jest moja prędkość
+jazda.start | jadę na służbę
+jazda.start | zapisz tę jazdę jako służbową
+jazda.koniec | skończyłem służbową
+auto.parking | gdzie jest mój samochód
+auto.tankowanie | wlałem trzydzieści litrów
+auto.tankowanie | zatankowałem do pełna
+auto.zasieg | wystarczy mi paliwa do krakowa
+auto.zasieg | ile kilometrów zrobię na tym co mam w baku
+auto.spalanie | ile on pali na sto
+auto.serwis | do kiedy mam przegląd
+auto.serwis | kiedy trzeba wymienić olej
+auto.przebieg | ile kilometrów zrobiłem dzisiaj
+auto.wydatki | ile mnie kosztuje ten samochód
+pogoda | zapowiadają deszcz
+pogoda | zimno jest na dworze
+pogoda | jaka pogoda na weekend
+pogoda | będzie burza
+pogoda.slonce | o której robi się ciemno
+godzina | podaj godzinę
+godzina | jaką mamy dzisiaj datę
+ekran.jasniej | zrób jaśniej ten ekran
+ekran.ciemniej | ten ekran strasznie razi
+ekran.zgas | zgaś mi ten ekran
+ekran.noc | daj tryb nocny
+otworz.start | pokaż ekran startowy
+otworz.telefon | otwórz książkę telefoniczną
+otworz.aplikacje | gdzie są aplikacje
+asystent.nic | nie było pytania
+asystent.nic | dobra zostaw to
+asystent.pomoc | co mogę ci powiedzieć
+punkty.paliwo | trzeba by zatankować
+punkty.paliwo | zjedź gdzieś na stację
+punkty.paliwo | jest tu jakiś orlen
+punkty.paliwo | brakuje mi paliwa
+punkty.paliwo | gdzie jest tania benzyna
+punkty.myjnia | gdzie tu mogę umyć auto
+punkty.gumy | poszła mi opona
+punkty.gumy | mam flaka
+punkty.kompresor | gdzie mogę sprawdzić ciśnienie w oponach
+punkty.warsztat | coś mi stuka w silniku
+punkty.warsztat | szukam dobrego warsztatu
+punkty.wc | muszę za potrzebą
+punkty.wc | szukam ubikacji
+punkty.mop | muszę się zdrzemnąć
+punkty.mop | zatrzymajmy się gdzieś na chwilę
+punkty.mop | muszę rozprostować nogi
+punkty.parking | gdzie tu zostawić samochód
+punkty.fastfood | jedziemy na burgera
+punkty.fastfood | zjadłbym frytki
+punkty.kawiarnia | weźmy gdzieś kawę
+punkty.kawiarnia | mam ochotę na coś słodkiego
+punkty.restauracja | umieram z głodu
+punkty.restauracja | coś bym zjadł
+punkty.restauracja | gdzie dają dobry obiad
+punkty.restauracja | znajdź pizzerię
+punkty.hotel | gdzie możemy się przespać
+punkty.bankomat | potrzebuję kasy z bankomatu
+punkty.paczkomat | mam do odebrania przesyłkę
+punkty.poczta | gdzie jest poczta
+punkty.urzad | muszę do skarbówki
+punkty.budowlany | szukam marketu budowlanego
+punkty.market | skoczmy do sklepu po wodę
+punkty.market | trzeba kupić coś do jedzenia
+punkty.market | gdzie jest lidl
+punkty.szpital | jedź na pogotowie
+punkty.szpital | potrzebujemy lekarza
+punkty.apteka | potrzebuję czegoś na ból głowy
+punkty.apteka | gdzie kupię leki
+punkty.policja | muszę jechać na komendę

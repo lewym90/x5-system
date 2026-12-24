@@ -18,7 +18,7 @@ final class Rozkazy {
         int ikona = R.drawable.ic_mik; String tytul = "", opis = "", przycisk = "Zrób to"; Runnable co;
         boolean odpowiedz;                                      // gotowa odpowiedź: nic nie odlicza, przycisk tylko prowadzi dalej
         final List<Wybor> wybor = new ArrayList<>();
-        boolean niepewny; boolean przezNawigacje; String zapytaj;   // pytanie do nawigacji, jej zdanie jest odpowiedzią
+        boolean niepewny; boolean przezNawigacje; String zapytaj, trasa;   // pytanie do nawigacji, jej zdanie jest odpowiedzią
     }
     static final class Wybor { String tytul, opis = ""; int ikona; Runnable co; Wybor(String t, String o, int i, Runnable r) { tytul = t; opis = o; ikona = i; co = r; } }
 
@@ -40,11 +40,14 @@ final class Rozkazy {
         });
     }
 
+    private void glosnoscNa(int n) { Asystent.ROB.execute(() -> Sterowanie.wolaj(Sterowanie.U_AUDIO, Sterowanie.AUDIO, "setMasterVolume", Math.max(0, Math.min(PasekGlosnosci.max, n)))); }
+
     // ================================================================== polecenia bez nazw
     /** Czyn dla polecenia z listy; tekst = co usłyszało radio. Może czytać bazę miejsc – nie na wątku ekranu. */
     Czyn dla(String id, String tekst) {
         if (id == null) return null;
         if (id.startsWith("punkty.")) return punkty(id.substring(7), tekst);
+        if (id.equals("radio.fm")) return fm(Polecenia.czestotliwosc(tekst) / 10);
         if (id.startsWith("radio.")) return radio(id.substring(6));
         SharedPreferences p = Motyw.prefs(g);
         switch (id) {
@@ -62,6 +65,11 @@ final class Rozkazy {
             case "glos.wiecej": return czyn(R.drawable.ic_glos, "Głośniej", "", "Głośniej", () -> glosnosc(4));
             case "glos.mniej": return czyn(R.drawable.ic_glos, "Ciszej", "", "Ciszej", () -> glosnosc(-4));
             case "glos.cisza": return czyn(R.drawable.ic_glos_nie, "Wycisz", "Wróci po „włącz dźwięk” albo pokrętłem", "Wycisz", () -> glosnosc(Integer.MIN_VALUE));
+            case "glos.ustaw": {
+                String q = Polecenia.prosto(tekst); int mx = PasekGlosnosci.max, n = q.matches(".*\\b(maks|max|pelny|caly|cala pare|najglosniej).*") ? mx : q.contains("polow") ? mx / 2 : q.contains("zero") ? 0 : Nazwy.liczbaZ(tekst);
+                if (n > mx) n = mx; if (n <= 0 && !q.contains("zero")) return odp(R.drawable.ic_glos, "Na ile ustawić głośność?", "Powiedz na przykład „głośność dwanaście”. Najwięcej jest " + mx);
+                final int fn = n; return czyn(R.drawable.ic_glos, "Głośność " + n, "Z " + mx, "Ustaw", () -> glosnoscNa(fn));
+            }
             case "glos.wlacz": return czyn(R.drawable.ic_glos, "Włącz dźwięk", "", "Włącz", () -> glosnosc(Integer.MAX_VALUE));
             case "dzwiek.bas+": case "dzwiek.bas-": case "dzwiek.sopran+": case "dzwiek.sopran-":
                 return czyn(R.drawable.ic_eq, "Zmień brzmienie", "Radio pozwala to zmienić tylko w swoim Korektorze", "Otwórz Korektor", g::korektor);
@@ -94,9 +102,22 @@ final class Rozkazy {
             case "nawi.platne": return nawi(R.drawable.ic_turn, "Omijaj płatne drogi", "", "Omijaj", "omiń płatne drogi", false);
             case "nawi.autostrady": return nawi(R.drawable.ic_turn, "Omijaj autostrady", "", "Omijaj", "bez autostrad", false);
             case "nawi.cicho": return nawi(R.drawable.ic_glos_nie, "Wycisz głos nawigacji", "", "Wycisz", "wycisz nawigację", false);
+            case "nawi.mow": return nawi(R.drawable.ic_glos, "Włącz głos nawigacji", "", "Włącz", "włącz głos nawigacji", false);
+            case "nawi.powtorz": {
+                if (!g.nawi.prowadzi || g.nawi.tekst.isEmpty()) return odp(R.drawable.ic_nav, "Teraz nie prowadzę", "");
+                String t = g.nawi.tekst; if (!Mowa.TEST) g.nawi.powiedz((g.nawi.dyst.isEmpty() ? "" : "Za " + g.nawi.dyst + " ") + t);
+                return odp(R.drawable.ic_turn, t, g.nawi.dyst.isEmpty() ? "" : "Za " + g.nawi.dyst);
+            }
+            case "nawi.trasa": return !g.nawi.prowadzi ? odp(R.drawable.ic_nav, "Teraz nie prowadzę", "") : nawi(R.drawable.ic_maps, "Pokaż całą trasę", "Sama wróci do jazdy po kilku sekundach", "Pokaż", "pokaż całą trasę", true);
+            case "nawi.zapamietaj": return !g.nawi.prowadzi ? odp(R.drawable.ic_nav, "Najpierw ustaw trasę", "Albo powiedz „zawsze jedź do Krakowa przez Rzeszów”") : nawi(R.drawable.ic_serce, "Zapamiętaj tę trasę", "Następnym razem poprowadzę tak samo", "Zapamiętaj", "zapamiętaj tę trasę", false);
             case "nawi.mapa": return czyn(R.drawable.ic_maps, "Pokaż mapę", "", "Pokaż", g::otworzNawigacje);
             case "droga.radar": return czyn(R.drawable.ic_warn, "Zgłoś fotoradar", "W tym miejscu", "Zgłoś", () -> Fotoradary.zglos(g, g.nawi.prowadzi ? g.limitNawi() : 0));
             case "droga.limit": { int l = g.nawi.prowadzi ? g.limitNawi() : 0; return l > 0 ? odp(R.drawable.ic_info, "Ograniczenie do " + l, "") : odp(R.drawable.ic_info, "Nie znam tu ograniczenia", g.nawi.prowadzi ? "" : "Pokazuję je w czasie prowadzenia"); }
+            case "droga.predkosc": { float v = g.predkoscTeraz(); return v < 0 ? odp(R.drawable.ic_predkosc, "Czekam na GPS", "") : odp(R.drawable.ic_predkosc, Math.round(v) + " km/h", g.nawi.prowadzi && g.limitNawi() > 0 ? "Ograniczenie do " + g.limitNawi() : ""); }
+            case "droga.gdzie": {
+                if (Double.isNaN(g.lat)) return odp(R.drawable.ic_pin, "Czekam na GPS", "");
+                String[] t = Adresy.tu(g, g.lat, g.lon); return t[0].isEmpty() && t[1].isEmpty() ? odp(R.drawable.ic_pin, "Nie wiem, jak nazywa się to miejsce", "", "Mapa", g::otworzNawigacje) : odp(R.drawable.ic_pin, t[0].isEmpty() ? t[1] : t[0], t[0].isEmpty() ? "" : t[1], "Mapa", g::otworzNawigacje);
+            }
             case "droga.gdzieradar": {
                 if (Double.isNaN(g.lat)) return odp(R.drawable.ic_warn, "Czekam na GPS", "");
                 Zagrozenia.Punkt n = null; double nd = 1e9;
@@ -112,16 +133,37 @@ final class Rozkazy {
             }
             case "auto.zasieg": { double z = Komputer.zasieg(g); return z < 0 ? odp(R.drawable.ic_paliwo, "Jeszcze nie wiem", "Policzę po dwóch tankowaniach do pełna", "Paliwo", () -> { KomputerEkran.karta = 1; g.pokaz("komputer"); }) : odp(R.drawable.ic_paliwo, "Przejedziesz ok. " + Math.round(z) + " km", String.format(Glowna.PL, "W baku ok. %.0f l", Komputer.wBaku(Komputer.tankowania(g), Komputer.przebieg(g)))); }
             case "auto.spalanie": { double s = Komputer.spalanie(Komputer.tankowania(g)); return s <= 0 ? odp(R.drawable.ic_paliwo, "Jeszcze nie wiem", "Policzę po dwóch tankowaniach do pełna") : odp(R.drawable.ic_paliwo, "Średnio " + Komputer.ulamek(s, 1) + " l na 100 km", "Z ostatnich tankowań"); }
+            case "auto.przebieg": {
+                String q = Polecenia.prosto(tekst); double km; String ile, co;
+                if (q.contains("miesi") || q.contains("rok")) { boolean r = q.contains("rok"); km = Komputer.statystyki(g, r ? 1 : 0, System.currentTimeMillis()).suma; ile = Komputer.liczba(km) + " km"; co = r ? "W tym roku" : "W tym miesiącu"; }
+                else if (q.matches(".*\\b(dzis|dzisiaj).*") || q.matches(".*(przejechal|zrobil|nakrecil).*")) { km = Komputer.etap(g, 1).km; ile = Komputer.ulamek(km, 1) + " km"; co = "Dzisiaj"; }
+                else { km = Komputer.przebieg(g); if (km <= 0) return odp(R.drawable.ic_car, "Nie znam przebiegu", "Wpisz stan licznika w Komputerze", "Komputer", () -> g.pokaz("komputer")); ile = Komputer.liczba(km) + " km"; co = "Stan licznika"; }
+                return odp(R.drawable.ic_car, ile, co, "Komputer", () -> { KomputerEkran.karta = 3; g.pokaz("komputer"); });
+            }
+            case "auto.wydatki": {
+                String q = Polecenia.prosto(tekst); boolean r = q.contains("rok"), wsz = q.matches(".*(auto|samoch).*"); Komputer.Stat t = Komputer.statystyki(g, r ? 1 : 0, System.currentTimeMillis()); double zl = wsz ? t.wydatki() : t.paliwo;
+                return odp(R.drawable.ic_paliwo, Komputer.zl(zl) + " zł", (wsz ? "Wszystko na samochód " : "Paliwo ") + (r ? "w tym roku" : "w tym miesiącu"), "Komputer", () -> { KomputerEkran.karta = 3; g.pokaz("komputer"); });
+            }
             case "auto.serwis": return czyn(R.drawable.ic_klucz, "Pokaż terminy serwisu", "", "Pokaż", () -> { KomputerEkran.karta = 2; g.pokaz("komputer"); });
             case "pogoda": {
                 Dane.Pogoda q = g.pogoda; Runnable r = () -> g.pokaz("pogoda"); long t = System.currentTimeMillis();
                 if (q == null) return odp(R.drawable.ic_slonce, "Pogoda jeszcze się nie wczytała", "", "Pogoda", r);
+                Dane.Dzien dt = dzienTygodnia(q, Polecenia.prosto(tekst)); if (dt != null) return odp(Prognoza.ikona(dt.kod, false, dt.max, !g.m.ciemny), wielka(new SimpleDateFormat("EEEE", Glowna.PL).format(new Date(dt.t))) + ", od " + Prognoza.st(dt.min) + " do " + Prognoza.st(dt.max), Prognoza.opis(dt.kod, false, dt.max) + (dt.szansa >= 0 ? ", szansa opadów " + dt.szansa + "%" : ""), "Pokaż", r);
                 boolean jutro = Polecenia.prosto(tekst).contains("jutr");
                 if (jutro && q.dni.size() > 1) { Dane.Dzien d = q.dni.get(1); return odp(Prognoza.ikona(d.kod, false, d.max, !g.m.ciemny), "Jutro od " + Prognoza.st(d.min) + " do " + Prognoza.st(d.max), Prognoza.opis(d.kod, false, d.max), "Pokaż", r); }
                 return odp(Prognoza.ikona(q.kod, q.noc(t), q.temp, !g.m.ciemny), Prognoza.st(q.temp) + ", " + male(Prognoza.opis(q.kod, q.noc(t), q.temp)), Prognoza.zdanie(q, t), "Pokaż", r);
             }
+            case "pogoda.slonce": {
+                Dane.Pogoda q = g.pogoda; if (q == null || q.wschod <= 0) return odp(R.drawable.ic_slonce, "Pogoda jeszcze się nie wczytała", ""); SimpleDateFormat h = new SimpleDateFormat("H:mm", Glowna.PL); String t = Polecenia.prosto(tekst); boolean ws = t.matches(".*(wsch|wzejdz|jasno|swit).*"), jutro = t.contains("jutr") || ws && System.currentTimeMillis() > q.wschod;
+                Dane.Dzien d = jutro && q.dni.size() > 1 && q.dni.get(1).wschod > 0 ? q.dni.get(1) : null; long a = d == null ? q.wschod : d.wschod, b = d == null ? q.zachod : d.zachod;
+                return odp(ws ? R.drawable.ic_slonce : R.drawable.ic_ksiezyc, (ws ? "Wschód słońca o " : "Zachód słońca o ") + h.format(new Date(ws ? a : b)), (d != null ? "Jutro, " : "") + (ws ? "zachód o " + h.format(new Date(b)) : "wschód o " + h.format(new Date(a))));
+            }
             case "godzina": { Date d = new Date(); return odp(R.drawable.ic_clock, new SimpleDateFormat("H:mm", Glowna.PL).format(d), wielka(new SimpleDateFormat("EEEE, d MMMM", Glowna.PL).format(d))); }
             case "ekran.jasniej": case "ekran.ciemniej": { boolean j = id.endsWith("jasniej"); return czyn(j ? R.drawable.ic_slonce : R.drawable.ic_ksiezyc, j ? "Jaśniejszy ekran" : "Ciemniejszy ekran", "", j ? "Jaśniej" : "Ciemniej", () -> SzybkieUstawienia.zmienJasnosc(g, j ? .2f : -.2f)); }
+            case "ekran.ustaw": {
+                String q = Polecenia.prosto(tekst); int n = q.matches(".*(maks|max|najjasn|pelna).*") ? 100 : q.matches(".*(minim|najciemn).*") ? 5 : q.contains("polow") ? 50 : Math.min(100, Nazwy.liczbaZ(tekst)); if (n < 5) return odp(R.drawable.ic_slonce, "Na ile ustawić jasność?", "Powiedz na przykład „jasność pięćdziesiąt procent”");
+                final float v = n / 100f; return czyn(R.drawable.ic_slonce, "Jasność " + n + "%", "", "Ustaw", () -> SzybkieUstawienia.zmienJasnosc(g, v - SzybkieUstawienia.teraz(g)));
+            }
             case "ekran.zgas": return czyn(R.drawable.ic_ekran, "Wygaś ekran", "Dotknij, żeby wrócić", "Wygaś", () -> { if (g.szybkie == null) g.szybkie = new SzybkieUstawienia(g); g.szybkie.wygas(); });
             case "ekran.noc": case "ekran.dzien": { String t = id.endsWith("noc") ? "ciemny" : "jasny"; return czyn(id.endsWith("noc") ? R.drawable.ic_ksiezyc : R.drawable.ic_slonce, wielka(t) + " wygląd", "", "Włącz", () -> { p.edit().putString("tryb", t).apply(); g.zbuduj(); }); }
             case "ekran.wyglad": return czyn(R.drawable.ic_palette, "Zmień wygląd", "", "Pokaż wyglądy", () -> { g.sekcja = "wyglad"; g.pokaz("ustawienia"); });
@@ -129,6 +171,8 @@ final class Rozkazy {
             case "otworz.telefon": return czyn(R.drawable.ic_phone, "Otwórz Telefon", "", "Otwórz", () -> g.pokaz("telefon"));
             case "otworz.ustawienia": return czyn(R.drawable.ic_gear, "Otwórz Ustawienia", "", "Otwórz", () -> g.pokaz("ustawienia"));
             case "otworz.aplikacje": return czyn(R.drawable.ic_apps, "Otwórz Aplikacje", "", "Otwórz", () -> g.pokaz("aplikacje"));
+            case "otworz.komputer": return czyn(R.drawable.ic_predkosc, "Otwórz Komputer", "", "Otwórz", () -> g.pokaz("komputer"));
+            case "otworz.spotify": return czyn(R.drawable.ic_spot, "Otwórz Spotify", "", "Otwórz", () -> g.uruchom(Odtwarzacz.P_SPOTIFY, "Spotify"));
             case "otworz.youtube": return czyn(R.drawable.ic_yt, "Otwórz YouTube", "", "Otwórz", () -> g.uruchom(Odtwarzacz.P_YT, "YouTube"));
             case "otworz.carplay": return czyn(R.drawable.ic_carplay, "Otwórz CarPlay", "", "Otwórz", g::carPlay);
             case "asystent.pomoc": return pomoc();
@@ -150,8 +194,23 @@ final class Rozkazy {
     }
 
     // ================================================================== radio
+    /** „Włącz sto jeden i pięć”: stacja spod tej częstotliwości albo sama częstotliwość. */
+    private Czyn fm(int f) {
+        if (f < 8750 || f > 10800) return odp(R.drawable.ic_radio, "Nie znam tej częstotliwości", "Powiedz na przykład „dziewięćdziesiąt trzy i trzy”");
+        Stacje.wczytaj(g); Stacje.Stacja s = Stacje.stacja(g, f, null); boolean zna = !s.id.startsWith("#");
+        return czyn(R.drawable.ic_radio, zna ? "Włącz " + s.nazwa : "Ustaw " + Stacje.mhz(f) + " MHz", zna ? Stacje.mhz(f) + " MHz" : "", "Włącz", () -> { if (zna) RadioEkran.wybierz(g, s); else RadioEkran.naFm(g, f); });
+    }
+
+    private static final String[] DNI = { "niedziel", "poniedzial", "wtorek", "srod", "czwart", "piat", "sobot" };
+    private static Dane.Dzien dzienTygodnia(Dane.Pogoda q, String t) {
+        int cel = t.contains("pojutrze") ? -2 : t.contains("weekend") ? 6 : -1; for (int i = 0; i < 7; i++) if (t.contains(DNI[i])) cel = i; if (cel == -1) return null;
+        if (cel == -2) return q.dni.size() > 2 ? q.dni.get(2) : null;
+        for (Dane.Dzien d : q.dni) { Calendar k = Calendar.getInstance(); k.setTimeInMillis(d.t); if (k.get(Calendar.DAY_OF_WEEK) - 1 == cel) return d; } return null;
+    }
+
     private Czyn radio(String s) {
         switch (s) {
+            case "wylacz": return czyn(R.drawable.ic_pause, "Wyłącz radio", "", "Wyłącz", () -> { if (RadioInternet.aktywne()) RadioInternet.pauza(); else g.odt.pauza(); });
             case "wlacz": return czyn(R.drawable.ic_radio, "Włącz radio", "", "Włącz", g::otworzRadio);
             case "nastepna": case "poprzednia": { int o = s.startsWith("n") ? 1 : -1; return czyn(R.drawable.ic_radio, o > 0 ? "Następna stacja" : "Poprzednia stacja", "Z ulubionych", "Zmień", () -> { if (!RadioEkran.skok(g, o)) g.pokaz("radio"); }); }
             case "ulubiona": {
@@ -223,6 +282,12 @@ final class Rozkazy {
         List<String> n = Adresy.nazwy; List<Integer> ro = Adresy.rodzaje;
         boolean cel = pierwszy.id != null && !pierwszy.id.equals("nawi.do") && (pierwszy.id.startsWith("nawi.") || pierwszy.id.startsWith("punkty."));
         if (r.l.isEmpty()) return pewnyPierwszy && cel ? dla(pierwszy.id, pierwszy.tekst) : null;
+        // „do żabki” słyszane jako „Żarki”: sklep usłyszany w poleceniach i małe, dalekie miasto to dwie możliwości, nie jedna
+        if (r.pewne && pewnyPierwszy && pierwszy.id != null && pierwszy.id.startsWith("punkty.") && ro.get(r.l.get(0).nr) == Nazwy.MIASTA) {
+            Czyn p = dla(pierwszy.id, pierwszy.tekst), m = doMiejsca(n.get(r.l.get(0).nr), Nazwy.MIASTA, 0); if (p == null) return m; if (m == null) return p;
+            Czyn c = new Czyn(); c.ikona = R.drawable.ic_nav; c.tytul = "Dokąd prowadzić?"; c.opis = "Stuknij albo powiedz „pierwsza” lub „druga”.";
+            c.wybor.add(new Wybor(p.tytul.replaceFirst("^Prowadź:? ", ""), p.wybor.isEmpty() ? p.opis : "Pokażę najbliższe", 0, () -> { if (p.wybor.isEmpty() && !p.odpowiedz) Asystent.wykonaj(g, p); else Asystent.pokazCzyn(g, p); })); c.wybor.add(new Wybor(n.get(r.l.get(0).nr), "Miasto", 0, () -> Asystent.wykonaj(g, m))); return c;
+        }
         if (r.pewne) return doMiejsca(n.get(r.l.get(0).nr), ro.get(r.l.get(0).nr), r.numer);
         Czyn c = new Czyn(); c.ikona = R.drawable.ic_nav; c.tytul = "Dokąd prowadzić?"; c.opis = "Stuknij albo powiedz „pierwsza”, „druga”, „trzecia”.";
         java.util.Set<String> byly = new java.util.HashSet<>();
@@ -240,9 +305,32 @@ final class Rozkazy {
         return cel(d, "Prowadź: " + d, rodzaj == Nazwy.ULICE ? numer > 0 ? "Najbliższa ulica o tej nazwie" : "Bez numeru domu" : "");
     }
 
+    /** „Do Krakowa przez Rzeszów”, „trasą S19”, „omiń Radom”, „zawsze jeźdź przez Rzeszów”. */
+    Czyn trasa(Trasa.Wybrana t) {
+        List<String> n = Adresy.nazwy; List<double[]> gd = Adresy.gdzie; List<Integer> ro = Adresy.rodzaje; Trasa z = t.z;
+        if (!g.nawiWlasna()) return czyn(R.drawable.ic_nav, "Otwórz nawigację", "Taką trasę ułoży tylko Moja nawigacja", "Otwórz", g::otworzNawigacje);
+        if (t.cel >= 0 && ro.get(t.cel) == Nazwy.GOTOWE) return null;
+        try {
+            org.json.JSONObject j = new org.json.JSONObject(), om = new org.json.JSONObject(); List<String> pn = new ArrayList<>(), on = new ArrayList<>(); org.json.JSONArray pj = new org.json.JSONArray(), oj = new org.json.JSONArray();
+            for (int i : t.przez) { pn.add(n.get(i)); pj.put(new org.json.JSONObject().put("nazwa", n.get(i)).put("lat", gd.get(i)[0]).put("lng", gd.get(i)[1])); }
+            for (int i : t.omin) { on.add(n.get(i)); oj.put(new org.json.JSONObject().put("nazwa", n.get(i)).put("lat", gd.get(i)[0]).put("lng", gd.get(i)[1])); }
+            String cel = t.cel < 0 ? z.dom ? "do domu" : z.praca ? "do pracy" : "" : n.get(t.cel) + (t.celTekst.isEmpty() ? "" : " " + t.celTekst);
+            if (t.cel >= 0) { double[] q = gd.get(t.cel); j.put("cel", q == null ? cel : new org.json.JSONObject().put("main", n.get(t.cel)).put("sub", "").put("lat", q[0]).put("lng", q[1])); }
+            om.put("miasta", oj).put("drogi", new org.json.JSONArray(z.ominDrogi)); if (z.platne) om.put("platne", true); if (z.autostrady) om.put("autostrady", true);
+            j.put("przez", pj).put("drogi", new org.json.JSONArray(z.drogi)).put("omin", om).put("dom", z.dom).put("praca", z.praca).put("zapamietaj", z.zapamietaj).put("zapomnij", z.zapomnij).put("jedz", z.jedz); if (!z.pref.isEmpty()) j.put("pref", z.pref);
+            List<String> oms = new ArrayList<>(on); oms.addAll(z.ominDrogi); if (z.platne) oms.add("płatne drogi"); if (z.autostrady) oms.add("autostrady");
+            String jak = Trasa.opis(pn, z.drogi, oms); if (jak.isEmpty()) jak = z.pref.equals("fast") ? "najszybszą trasą" : z.pref.equals("short") ? "najkrótszą trasą" : z.ulubiona ? "tak jak zwykle" : "";
+            boolean bezCelu = cel.isEmpty();
+            if (bezCelu && !g.nawi.prowadzi && !z.zapomnij) return odp(R.drawable.ic_nav, "Dokąd jedziemy?", "Powiedz na przykład „do Krakowa przez Rzeszów”");
+            String tyt = z.zapomnij ? "Zapomnij trasę" + (bezCelu ? "" : ": " + cel) : z.zapamietaj ? "Zapamiętaj trasę" + (bezCelu ? "" : ": " + cel) : bezCelu ? wielka(jak) : z.dom || z.praca ? "Prowadź " + cel : "Prowadź: " + cel;
+            Czyn c = czyn(z.zapamietaj ? R.drawable.ic_serce : R.drawable.ic_nav, tyt, bezCelu && !z.zapamietaj ? "" : wielka(jak), z.zapomnij ? "Zapomnij" : z.zapamietaj ? "Zapamiętaj" : bezCelu ? "Zmień trasę" : "Prowadź", z.zapamietaj || z.zapomnij ? null : g::otworzNawigacje);
+            c.przezNawigacje = true; c.trasa = j.toString(); c.zapytaj = (z.zapamietaj ? "zawsze " : "") + (bezCelu ? "jedź" : z.dom || z.praca ? "jedź " + cel : "jedź do " + cel) + (jak.isEmpty() ? "" : " " + jak); return c;
+        } catch (Exception e) { return null; }
+    }
+
     // ================================================================== drobiazgi
     /** „zatankowałem pięćdziesiąt dwa litry” → „52”. */
     static String[] litryCena(String t) { int n = Nazwy.liczbaZ(t); return new String[] { n > 0 && n <= 120 ? String.valueOf(n) : "" }; }
     static String wielka(String s) { return s.isEmpty() ? s : Character.toUpperCase(s.charAt(0)) + s.substring(1); }
-    private static String male(String s) { return s.isEmpty() ? s : Character.toLowerCase(s.charAt(0)) + s.substring(1); }
+    static String male(String s) { return s.isEmpty() ? s : Character.toLowerCase(s.charAt(0)) + s.substring(1); }
 }

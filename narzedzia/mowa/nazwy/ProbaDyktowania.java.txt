@@ -1,0 +1,12 @@
+package pl.lewym90.x5;
+import java.nio.*;import java.nio.file.*;import java.util.*;
+public class F{static float[] w(String f)throws Exception{byte[] b=Files.readAllBytes(Path.of(f));ShortBuffer s=ByteBuffer.wrap(b).order(ByteOrder.LITTLE_ENDIAN).asShortBuffer();float[] x=new float[b.length/2];for(int i=0;i<x.length;i++)x[i]=s.get(i);return x;}
+public static void main(String[] a)throws Exception{
+ System.setOut(new java.io.PrintStream(System.out,true,"UTF-8"));System.setProperty("jna.encoding","UTF-8"); org.vosk.LibVosk.setLogLevel(org.vosk.LogLevel.WARNINGS);
+ org.vosk.Model m=new org.vosk.Model("/tmp/vosk/m/vosk-model-small-pl-0.22");
+ Polecenia p=new Polecenia(new String(Files.readAllBytes(Path.of("/home/claude/x5-system/system/src/main/assets/glos/polecenia.json")),"UTF-8"));
+ try(java.io.PrintWriter o=new java.io.PrintWriter(System.getProperty("wy"),"UTF-8")){ long tg=0,tf=0; double sek=0;
+ for(String l:Files.readAllLines(Path.of(System.getProperty("lista")))){String[] q=l.split("\\|");if(q[0].equals("3")&&System.getProperty("max")==null)continue;float[] x=w(q[1]);sek+=x.length/16000.0;
+  TorMowy.Wynik[] g=TorMowy.nazwy(m,p.gramatyka,x),f=TorMowy.nazwy(m,null,x);tg+=g[0].liczenieMs+g[1].liczenieMs;tf+=f[0].liczenieMs+f[1].liczenieMs;
+  o.println(String.join("|",q[0],q[2],q[3],g[0].tekst,""+Math.round(g[0].pewnoscSlow*100),g[1].tekst,""+Math.round(g[1].pewnoscSlow*100),f[0].tekst,""+Math.round(f[0].pewnoscSlow*100),f[1].tekst,""+Math.round(f[1].pewnoscSlow*100)));}
+ System.out.println("sekund "+sek+" slownik ms "+tg+" dowolna ms "+tf);}}}

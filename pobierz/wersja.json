@@ -1,1 +1,6 @@
-{"versionCode": 40, "versionName": "1.25", "sha256": "71325dcaf16edbc0d3bbbe4b1d9e46d2ffc59f47d836c5ba9c4fb1590ad3de4a", "opis": "Asystent „Hej BMW” i osobne głośności muzyki, nawigacji i rozmów"}
+{
+  "versionCode": 41,
+  "versionName": "1.26",
+  "sha256": "c7c65a9332a216285ede5e1ad7edc06348f6dfd768eaa0552cabe27aa81f1a59",
+  "opis": "Trasa po swojemu („do Krakowa przez Rzeszów”, „trasą S19”, „omiń Radom”) i asystent, który rozumie zwykłą mowę"
+}

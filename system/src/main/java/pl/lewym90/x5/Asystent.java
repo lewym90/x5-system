@@ -91,7 +91,7 @@ final class Asystent {
                     @Override public void slysze(String s) { Mowa.H.post(() -> { if (moj == nr && naZywo != null) naZywo.setText(s); }); }
                     @Override public boolean przerwane() { return moj != nr; }
                     @Override public void licze() { Mowa.H.post(() -> { if (moj == nr && doWyboru == null) ustaw(g, LICZE); }); }
-                    @Override public Nazwy nazwy(String s) { return doWyboru != null ? null : Polecenia.oDzwonieniu(s) ? Adresy.kontakty : Polecenia.oJezdzie(s) ? Adresy.miejsca : null; }
+                    @Override public Nazwy nazwy(String s) { return doWyboru != null ? null : Polecenia.oDzwonieniu(s) ? Adresy.kontakty : Polecenia.oJezdzie(s) || Polecenia.oTrasie(s) ? Adresy.miejsca : null; }
                 });
                 poziom = 0;
             } catch (InterruptedException e) { return; } catch (Throwable e) { log("błąd: " + e); }
@@ -110,11 +110,13 @@ final class Asystent {
         if (w == null || w.blad != null && !w.blad.isEmpty()) return nieUslyszalem(w == null ? "" : w.blad);
         String t = w.mowa.tekst; Polecenia.Wynik p = w.mowa.polecenie;
         boolean dzwoni = Polecenia.oDzwonieniu(t);
-        log((dzwoni ? "zadzwoń do…" : "„" + t + "”") + " → " + p + ", ocena " + Math.round(w.mowa.ocena() * 100) + ", odpowiedź po " + w.odpowiedzMs + " ms\n" + (dzwoni ? w.opis.replaceAll("„[^”]*”", "„…”") : w.opis));
+        boolean tajne = dzwoni || Polecenia.prosto(w.opis + " " + t).matches(".*\\b(zadzwon|dzwon|oddzwon|polacz|telefon)\\w*.*");      // któreś słuchanie mogło usłyszeć nazwisko
+        log((tajne ? "zadzwoń do…" : "„" + t + "”") + " → " + p + ", ocena " + Math.round(w.mowa.ocena() * 100) + ", odpowiedź po " + w.odpowiedzMs + " ms\n" + (tajne ? w.opis.replaceAll("„[^”]*”", "„…”") : w.opis));
         if (t.isEmpty() || p.id == null) return nieUslyszalem("");
         if (p.id.equals("asystent.nic") && w.mowa.pewny()) return null;
         Rozkazy.Czyn c = null;
-        if (w.nazwa != null) c = dzwoni ? r.osoba(w.nazwa) : r.miejsce(w.nazwa, p, w.mowa.ocena() >= .9);
+        if (w.trasa != null && !dzwoni && (w.trasa.pewna || !w.mowa.pewny() || p.id.startsWith("nawi.do"))) { Rozkazy.Czyn t1 = r.trasa(w.trasa); if (t1 != null) return w.trasa.pewna || t1.odpowiedz ? t1 : pytanie(t1, w.trasa.tekst); }
+        if (w.nazwa != null && (dzwoni || Polecenia.oJezdzie(t) || !w.mowa.pewny())) c = dzwoni ? r.osoba(w.nazwa) : r.miejsce(w.nazwa, p, w.mowa.ocena() >= .9);
         if (c == null && w.mowa.pewny()) c = r.dla(p.id, t);
         return c != null ? c : niepewny(r, p, t);
     }
@@ -123,6 +125,12 @@ final class Asystent {
         Rozkazy.Czyn c = new Rozkazy.Czyn(); c.niepewny = true; c.tytul = "Nie usłyszałem polecenia"; c.opis = blad.isEmpty() ? "Mów zwyczajnie, na przykład:" : blad;
         c.wybor.add(new Rozkazy.Wybor("Jedź do domu", "", R.drawable.ic_nav, null)); c.wybor.add(new Rozkazy.Wybor("Włącz RMF FM", "", R.drawable.ic_radio, null));
         return c;
+    }
+
+    /** Trasa złożona z niepewnych słów: X5 pokazuje, co zrozumiał, i czeka na stuknięcie. */
+    private static Rozkazy.Czyn pytanie(Rozkazy.Czyn d, String t) {
+        Rozkazy.Czyn c = new Rozkazy.Czyn(); c.niepewny = true; c.tytul = "Dobrze zrozumiałem?"; c.opis = "Usłyszałem „" + t + "”.";
+        c.wybor.add(new Rozkazy.Wybor(d.tytul + (d.opis.isEmpty() ? "" : ", " + Rozkazy.male(d.opis)), "", d.ikona, () -> { Glowna g = Glowna.ja; if (g != null) wykonaj(g, d); })); return c;
     }
 
     private static Rozkazy.Czyn niepewny(Rozkazy r, Polecenia.Wynik p, String t) {
@@ -158,7 +166,8 @@ final class Asystent {
         zamknij(g); log("wykonuję: " + (c.ikona == R.drawable.ic_phone ? "telefon" : c.tytul));
         try {
             if (c.co != null) c.co.run();
-            if (c.przezNawigacje) g.nawi.polecenie(c.zapytaj, w -> { if (stan == NIC && (w == null || !w.isEmpty())) odpowiedz(g, w == null ? "Nawigacja tego nie przyjęła" : w); });
+            Nawigacja.Wynik po = w -> { if (stan == NIC && (w == null || !w.isEmpty())) odpowiedz(g, w == null ? "Nawigacja tego nie przyjęła" : w); };
+            if (c.trasa != null) g.nawi.trasa(c.trasa, c.zapytaj, po); else if (c.przezNawigacje) g.nawi.polecenie(c.zapytaj, po);
         } catch (Throwable t) { log("błąd wykonania: " + t); g.toast("Nie udało się"); }
     }
     static void odpowiedz(Glowna g, String t) { pokazCzyn(g, Rozkazy.odp(R.drawable.ic_nav, t, "")); }

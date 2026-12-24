@@ -1,8 +1,8 @@
 # X5 System
 
-## ⬇️ [POBIERZ X5 SYSTEM 1.25 (stuknij tutaj)](https://github.com/lewym90/x5-system/raw/main/pobierz/x5-system.apk)
+## ⬇️ [POBIERZ X5 SYSTEM 1.26 (stuknij tutaj)](https://github.com/lewym90/x5-system/raw/main/pobierz/x5-system.apk)
 
-**Aktualna wersja: 1.25** (24.12.2026). Numer wersji widać w X5 System: Ustawienia → System. Od 1.10 kolejne wersje instalują się jednym stuknięciem w pigułkę „Nowa wersja” na ekranie.
+**Aktualna wersja: 1.26** (24.12.2026). Numer wersji widać w X5 System: Ustawienia → System. Od 1.10 kolejne wersje instalują się jednym stuknięciem w pigułkę „Nowa wersja” na ekranie.
 
 **Mapa Polski bez internetu:** [wydanie „mapa-polska”](https://github.com/lewym90/x5-system/releases/tag/mapa-polska) – pobierasz ją w X5 System: Ustawienia → Mapa → Mapa Polski w radiu → Pobierz (ok. 0,9 GB, najlepiej przez Wi-Fi). GitHub odświeża ją co miesiąc.
 
@@ -25,6 +25,13 @@ Działa jak zwykła aplikacja (nie zastępuje ekranu fabrycznego). Radio, telefo
 **Wersja 1.4.3:** mapa Polski bez internetu na kafelku mapy na Starcie – pozycja i okolica widać bez zasięgu (ulice z nazwami, budynki, lasy, woda, tory). Poza Polską mapa dalej z internetu.
 
 **Wersja 1.5:** głos nawigacji już nie wyłącza radia ani muzyki z iPhone'a – na czas komunikatu muzyka się ścisza, a jeśli mimo to stanie, X5 System sam włącza ją z powrotem (Ustawienia → Nawigacja → „Głos nawigacji a muzyka”: ściszaj / zatrzymaj i wznów / mów na muzykę, przycisk „Posłuchaj”). Nawigacja płynniejsza: na radiu jakość „Radio” (ok. 5 razy więcej klatek w pomiarze). Mapa na Starcie obraca się w kierunku jazdy – droga przed autem zawsze u góry, płynny obrót i przesuw, nazwy ulic zawsze czytelne; kompas usunięty. Ustawienia przewijają się palcem.
+
+**Wersja 1.26:** trasa po swojemu i asystent, który rozumie zwykłą mowę.
+- „Jedź do Krakowa przez Rzeszów”, „na Rzeszów i Kraków”, „trasą S19”, „siódemką do Gdańska”, „do Krakowa, ale nie przez Radom”. Działa też w trakcie jazdy: „jedź przez Rzeszów”, „omiń Radom”.
+- „Zawsze jeźdź do Krakowa przez Rzeszów” albo w czasie jazdy „zapamiętaj tę trasę”: następnym razem wystarczy „jedź do Krakowa”. Z powrotem prowadzi tak samo. „Zapomnij trasę do Krakowa” kasuje.
+- Nie trzeba trafiać w gotowe zwroty. X5 słucha każdego zdania na trzy sposoby i wykonuje, gdy się zgadzają, a gdy nie – pyta.
+- Nowe polecenia: głośność i jasność na liczbę, częstotliwość FM, „powtórz”, „gdzie jestem”, „ile jadę”, „pokaż całą trasę”, przebieg i wydatki na paliwo, wschód i zachód słońca, pogoda na dzień tygodnia, Spotify, Komputer, „wyłącz radio”.
+- Pomiar na sztucznych głosach, 151 luźnych zdań: w ciszy X5 od razu dobrze wykonał 91%, przy lekkim szumie 81%, przy dmuchawie na maksimum 52% (w pozostałych prawie zawsze pyta). W aucie jeszcze niesprawdzone.
 
 **Wersja 1.25:** asystent „Hej BMW” i osobne głośności.
 - Powiedz „Hej BMW” albo stuknij mikrofon przy zegarze. X5 pokaże „Słucham”, a potem „Usłyszałem…” i po 3 sekundach sam wykona polecenie. „Nie, powiem jeszcze raz” cofa pomyłkę.

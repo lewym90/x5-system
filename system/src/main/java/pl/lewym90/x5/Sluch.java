@@ -36,7 +36,7 @@ final class Sluch {
     }
 
     static final class Wynik {
-        TorMowy.Wynik mowa; String blad, opis = ""; double[] odstep = new double[3]; int kanal = SREDNIA; short[][] nagranie; long odpowiedzMs; Nazwy slownik; Nazwy.Razem nazwa;
+        TorMowy.Wynik mowa; String blad, opis = ""; double[] odstep = new double[3]; int kanal = SREDNIA; short[][] nagranie; long odpowiedzMs; Nazwy slownik; Nazwy.Razem nazwa; Trasa.Wybrana trasa;
         boolean pewny() { return mowa != null && mowa.pewny(); }
         double najlepszyOdstep() { return odstep[kanal]; }
     }
@@ -76,7 +76,7 @@ final class Sluch {
     static Wynik sluchaj(Context c, int zrodlo, Polecenia inne, int najdluzej, Stan s) {
         Wynik w = new Wynik();
         AudioRecord ar = null;
-        TorMowy a = null, b = null;
+        TorMowy a = null, b = null, d = null;
         try {
             org.vosk.Model m = Mowa.model(c);
             Polecenia pol = inne != null ? inne : polecenia(c);
@@ -90,7 +90,8 @@ final class Sluch {
             Probki pr = new Probki(hz, kan);
             int wybrany = kan == 1 ? L : Motyw.prefs(c).getInt(P_KANAL, SREDNIA);
             a = new TorMowy(m, pol, false); b = new TorMowy(m, pol, true);
-            a.start(); b.start();
+            if (inne == null) { d = TorMowy.dyktowanie(m, pol); d.setPriority(Thread.NORM_PRIORITY - 1); }      // dyktowanie ustępuje listom, gdy procesor nie nadąża
+            a.start(); b.start(); if (d != null) d.start();
             ar.startRecording();
             short[] we = new short[hz / 10 * kan];
             List<float[][]> wszystko = new ArrayList<>();
@@ -106,12 +107,13 @@ final class Sluch {
                 if (jest < we.length) { w.blad = "Mikrofon nic nie nadaje."; return w; }
                 float[][] k = pr.dodaj(we);
                 wszystko.add(k);
-                a.daj(k[wybrany]); b.daj(k[wybrany]);
+                a.daj(k[wybrany]); b.daj(k[wybrany]); if (d != null) d.daj(k[wybrany]);
                 if (i == CISZA - 1) s.mow();
                 if (i < CISZA) continue;
                 float nad = b.filtr.nadSzumem;
                 s.poziom(Math.round(Math.min(3000, Math.max(0, nad - 1) * 700)));
                 String t = b.czesciowy.length() >= a.czesciowy.length() ? b.czesciowy : a.czesciowy;
+                String dt = d == null ? "" : d.czesciowy; if (dt.length() > t.length()) t = dt;
                 if (!t.equals(kz.ost)) s.slysze(t);
                 if (kz.juz(t, nad)) break;
             }
@@ -121,25 +123,28 @@ final class Sluch {
             s.licze();
             TorMowy.Wynik wa = a.koniec(), wb = b.koniec();
             a = b = null;
-            w.mowa = TorMowy.lepszy(wa, wb);
+            TorMowy.Wynik wd = null; boolean nazwy = d != null && (nazw(s, wa.tekst) != null || nazw(s, wb.tekst) != null);
+            if (d != null) { if (!nazwy && Rozum.oczywiste(wa, wb)) d.porzuc(); else { wd = d.koniec(5000); if (wd != null && wd.blad != null) wd = null; } }
+            final TorMowy.Wynik fd = wd; d = null;
+            w.mowa = inne != null ? TorMowy.lepszy(wa, wb) : Rozum.glosuj(wa, wb, wd);
             w.kanal = wybrany;
             float[][] ca = polacz(wszystko);
             for (int i = 0; i < 3; i++) w.odstep[i] = odstep(ca[i]);
             StringBuilder o = new StringBuilder(String.format(Locale.US, "    mikrofon „%s” %d Hz ×%d, kanał %s; nagranie %.1f s", zrodlo(zrodlo), hz, kan, KANAL[wybrany], ca[0].length / 16000.0));
             for (int i = 0; i < (kan == 1 ? 1 : 3); i++) o.append(String.format(Locale.US, "\n    %s: szum %d, mowa ponad szum %.1f dB, przesterowane %.1f%%", KANAL[i], Math.round(szum(ca[i])), w.odstep[i], pr.ucieteProc(i)));
-            o.append("\n    ").append(wa).append("\n    ").append(wb);
+            o.append("\n    ").append(wa).append("\n    ").append(wb); if (wd != null) o.append("\n    ").append(wd); else if (inne == null) o.append("\n    dyktowanie niepotrzebne albo nie zdążyło");
             int naj = wybrany;
             if (kan == 2) for (int i = 0; i < 3; i++) if (w.odstep[i] > w.odstep[naj] + (naj == wybrany ? 2 : 0)) naj = i;
             if (naj != wybrany) {                                         // drugi kanał słyszy wyraźnie lepiej – liczymy z niego i tak już zostaje
-                TorMowy.Wynik d = TorMowy.policz(m, pol, ca[naj]);
-                o.append("\n    kanał ").append(KANAL[naj]).append(" lepszy: ").append(d);
-                if (d.ocena() >= w.mowa.ocena()) w.mowa = d;
+                TorMowy.Wynik dr = TorMowy.policz(m, pol, ca[naj]);
+                o.append("\n    kanał ").append(KANAL[naj]).append(" lepszy: ").append(dr);
+                if (dr.ocena() >= w.mowa.ocena()) w.mowa = dr;
                 w.kanal = naj;
                 Motyw.prefs(c).edit().putInt(P_KANAL, naj).apply();
             }
-            Nazwy nz = w.mowa.blad == null && !s.przerwane() ? s.nazwy(w.mowa.tekst) : null;
+            Nazwy nz = null; if (w.mowa.blad == null && !s.przerwane()) { nz = s.nazwy(w.mowa.tekst); if (nz == null && !w.mowa.pewny()) for (TorMowy.Wynik x : new TorMowy.Wynik[] { wa, wb, fd }) if (nz == null && x != null) nz = s.nazwy(x.tekst); }
             if (nz != null) {
-                w.slownik = nz; w.nazwa = nz.razem(TorMowy.nazwy(m, nz.gramatyka, ca[w.kanal]));
+                w.slownik = nz; TorMowy.Wynik[] nt = TorMowy.nazwy(m, nz.gramatyka, ca[w.kanal]); nt = new TorMowy.Wynik[] { nt[0], nt[1], fd }; w.nazwa = nz.razem(nt); if (nz == Adresy.miejsca) { w.trasa = Trasa.zloz(nz, nt, Adresy.gdzie, Adresy.pozycja()); if (w.trasa != null) o.append("\n    trasa: ").append(w.trasa); }
                 o.append("\n    nazwy (").append(nz.ile()).append("): ").append(w.nazwa.l.size()).append(w.nazwa.pewne ? " pewna" : " niepewna");
             }
             w.odpowiedzMs = System.currentTimeMillis() - koniec;
@@ -149,10 +154,12 @@ final class Sluch {
         } catch (Throwable t) { w.blad = "Rozpoznawanie nie ruszyło (" + t.getClass().getSimpleName() + ")."; w.opis = "    " + t; }
         finally {
             if (ar != null) { try { ar.stop(); } catch (Throwable ignored) { } ar.release(); }
-            try { if (a != null) a.koniec(); if (b != null) b.koniec(); } catch (InterruptedException ignored) { }
+            if (d != null) d.porzuc(); try { if (a != null) a.koniec(); if (b != null) b.koniec(); } catch (InterruptedException ignored) { }
         }
         return w;
     }
+
+    private static Nazwy nazw(Stan s, String t) { return s.nazwy(t); }
 
     // ================================================================== próbki
     /** 48 kHz stereo (albo 16 kHz mono) → 16 kHz osobno: lewy, prawy, średnia. */

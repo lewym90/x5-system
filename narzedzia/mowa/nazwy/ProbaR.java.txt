@@ -1,0 +1,17 @@
+package pl.lewym90.x5;
+import java.nio.*;import java.nio.file.*;import java.util.*;
+public class R{ static boolean my(org.json.JSONArray m,int i)throws Exception{return m.getJSONArray(i).getString(0).equals("Lubin");}public static void main(String[] a)throws Exception{
+ System.setOut(new java.io.PrintStream(System.out,true,"UTF-8"));System.setProperty("jna.encoding","UTF-8"); org.vosk.LibVosk.setLogLevel(org.vosk.LogLevel.WARNINGS);
+ org.vosk.Model m=new org.vosk.Model("/tmp/vosk/m/vosk-model-small-pl-0.22");com.sun.jna.Function f=com.sun.jna.NativeLibrary.getInstance("vosk").getFunction("vosk_model_find_word");
+ Odmiana.Zna z=w->f.invokeInt(new Object[]{m.getPointer(),w})>=0; Polecenia p=new Polecenia(new String(Files.readAllBytes(Path.of("/home/claude/x5-system/system/src/main/assets/glos/polecenia.json")),"UTF-8"));
+ List<String> mi=new ArrayList<>();List<Integer> rm=new ArrayList<>();List<double[]> gd=new ArrayList<>();for(String x:Files.readAllLines(Path.of("miejsca.txt"))){if(x.startsWith("2"))continue;rm.add(1);mi.add(x.substring(2));}
+ org.json.JSONArray ma=new org.json.JSONArray(new String(Files.readAllBytes(Path.of("/home/claude/x5-system/system/src/main/assets/glos/miasta.json")),"UTF-8"));for(int i=0;i<ma.length();i++)if(ma.getJSONArray(i).getInt(1)>=15&&!my(ma,i)){mi.add(ma.getJSONArray(i).getString(0));rm.add(2);while(gd.size()<mi.size()-1)gd.add(null);gd.add(new double[]{ma.getJSONArray(i).getDouble(2),ma.getJSONArray(i).getDouble(3)});}
+ for(String x:p.cele()){mi.add(x);rm.add(3);gd.add(null);} long t0=System.currentTimeMillis(); Nazwy nm=new Nazwy(z,mi,rm);System.out.println("hasel "+nm.ile()+" gramatyka "+nm.gramatyka.length());
+ int[] n=new int[4],pd=new int[4],nd=new int[4],pz=new int[4],nic=new int[4];
+ for(String l:Files.readAllLines(Path.of(System.getProperty("lista")))){String[] q=l.split("\\|");int w=Integer.parseInt(q[0]);float[] x=F.w(q[1]);n[w]++;
+  TorMowy.Wynik[] nt=TorMowy.nazwy(m,nm.gramatyka,x);TorMowy d=TorMowy.dyktowanie(m,p);d.start();for(int i=0;i<x.length;i+=1600)d.daj(Arrays.copyOfRange(x,i,Math.min(x.length,i+1600)));TorMowy.Wynik wd=d.koniec();
+  Trasa.Wybrana t=Trasa.zloz(nm,new TorMowy.Wynik[]{nt[0],nt[1],wd},gd,new double[]{51.2465,22.5684});String k="";
+  if(t!=null){List<String> pr=new ArrayList<>(),om=new ArrayList<>();for(int i:t.przez)pr.add(mi.get(i));for(int i:t.omin)om.add(mi.get(i));om.addAll(t.z.ominDrogi);k=(t.cel<0?t.celNieznany?"?":"":mi.get(t.cel))+";"+String.join(",",pr)+";"+String.join(",",t.z.drogi)+";"+String.join(",",om)+";"+(t.z.zapamietaj?"Z":"");}
+  boolean ok=k.equals(q[2].trim());if(t==null)nic[w]++;else if(ok&&t.pewna)pd[w]++;else if(ok)nd[w]++;else if(t.pewna)pz[w]++;
+  if((!ok||!t.pewna)&&w<3)System.out.println((t==null?"NIC ":ok?"niep ":t.pewna?"ZLE! ":"zle ")+w+" "+q[3]+" -> "+k+" | "+nt[0].tekst+" | "+nt[1].tekst+" | "+wd.tekst);}
+ System.out.println("n "+Arrays.toString(n)+" pewnie dobrze "+Arrays.toString(pd)+" pyta i dobrze "+Arrays.toString(nd)+" pewnie ZLE "+Arrays.toString(pz)+" nic "+Arrays.toString(nic));}}

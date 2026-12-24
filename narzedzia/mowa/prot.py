@@ -15,5 +15,7 @@ def wczytaj(p='polecenia.txt'):
         i,n,z=[x.strip() for x in l.split('|',2)]
         zw=[]
         for x in z.split(';'): zw+=rozwin(x.strip().replace('{szukaj}',SZUK))
-        R.append((i,n,list(dict.fromkeys(zw))))
+        s=next((r for r in R if r[0]==i),None)              # to samo polecenie w kilku wierszach
+        if s: s[2].extend(x for x in dict.fromkeys(zw) if x not in s[2])
+        else: R.append((i,n,list(dict.fromkeys(zw))))
     return R

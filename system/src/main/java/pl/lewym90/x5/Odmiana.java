@@ -23,6 +23,7 @@ final class Odmiana {
         Set<String> s = new LinkedHashSet<>(); int n = w.length();
         if (n < 3) { s.add(w); return s; }
         String t = bez(w, 1);
+        if (w.equals("białystok")) { d(s, "białegostoku"); return s; } if (w.equals("krasnystaw")) { d(s, "krasnegostawu"); return s; } if (w.equals("wysokie")) d(s, "wysokiego");
         if (w.endsWith("ski") || w.endsWith("cki") || w.endsWith("dzki")) d(s, w + "ego");
         else if (w.endsWith("ska") || w.endsWith("cka") || w.endsWith("dzka")) d(s, t + "iej", t + "i");
         else if (w.endsWith("skie") || w.endsWith("ckie")) d(s, t + "ego", bez(w, 2) + "ich", w + "go");

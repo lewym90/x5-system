@@ -1,0 +1,263 @@
+muzyka.nastepna | dawaj następny kawałek
+muzyka.nastepna | nie podoba mi się ta piosenka
+muzyka.nastepna | przeskocz to
+muzyka.nastepna | weź puść coś innego
+muzyka.nastepna | następny proszę
+muzyka.poprzednia | wróć do poprzedniej piosenki
+muzyka.poprzednia | puść jeszcze raz tamtą piosenkę
+muzyka.poprzednia | poprzedni kawałek poproszę
+muzyka.pauza | zatrzymaj to na chwilę
+muzyka.pauza | wyłącz tę muzykę
+muzyka.pauza | możesz zatrzymać muzykę
+muzyka.graj | puść jakąś muzykę
+muzyka.graj | wznów muzykę
+muzyka.graj | niech coś zagra
+muzyka.graj | możesz włączyć muzykę
+muzyka.co | co to za kawałek leci
+muzyka.co | jaki tytuł ma ta piosenka
+muzyka.co | kto to gra
+muzyka.co | powiedz co teraz leci w radiu
+glos.wiecej | zrób trochę głośniej
+glos.wiecej | nic nie słyszę
+glos.wiecej | daj trochę głośniej
+glos.wiecej | podgłośnij muzykę
+glos.wiecej | za cicho gra
+glos.mniej | przycisz trochę
+glos.mniej | możesz trochę ciszej
+glos.mniej | zmniejsz głośność radia
+glos.mniej | za głośno gra ta muzyka
+glos.cisza | wycisz to wszystko
+glos.cisza | cicho bądź
+nawi.cicho | wyłącz głos
+glos.wlacz | przywróć dźwięk
+glos.wlacz | włącz z powrotem dźwięk
+glos.ustaw | ustaw głośność na dziesięć
+glos.ustaw | głośność piętnaście
+glos.ustaw | zrób głośność na dwadzieścia
+radio.wlacz | przełącz na radio
+radio.wlacz | chcę posłuchać radia
+radio.wlacz | odpal radio
+radio.wylacz | wyłącz radio
+radio.wylacz | nie chcę radia
+radio.nastepna | poszukaj innej stacji
+radio.nastepna | daj inną stację
+radio.nastepna | następna stacja proszę
+radio.poprzednia | wróć do poprzedniej stacji
+radio.ulubiona | zapamiętaj tę stację radiową
+radio.ulubiona | dodaj to radio do ulubionych
+radio.rmf | puść mi rmf
+radio.rmf | chcę posłuchać rmf fm
+radio.zet | przełącz na radio zet
+radio.zet | daj zetkę
+radio.eska | odpal eskę
+radio.trojka | puść trójkę
+radio.jedynka | włącz program pierwszy polskiego radia
+radio.maxx | przełącz na rmf maxx
+radio.zlote | chcę posłuchać złotych przebojów
+radio.vox | puść radio vox
+radio.lublin | włącz radio lublin
+radio.fm | włącz sto jeden i pięć
+radio.fm | ustaw częstotliwość dziewięćdziesiąt trzy i trzy
+dzwiek.korektor | ustawienia dźwięku
+dzwiek.bas+ | podbij basy
+dzwiek.bas- | za dużo basów
+tel.zadzwon | chcę zadzwonić
+tel.zadzwon | muszę do kogoś zadzwonić
+tel.zadzwon | wykonaj połączenie
+tel.oddzwon | oddzwoń
+tel.oddzwon | zadzwoń do ostatniego numeru
+tel.oddzwon | kto ostatnio dzwonił
+kalendarz.dzis | co mam dzisiaj w planach
+kalendarz.dzis | jaki mam plan na dziś
+kalendarz.dzis | co mnie dzisiaj czeka
+kalendarz.dzis | mam coś jutro
+kalendarz.nastepne | kiedy mam następne spotkanie
+kalendarz.nastepne | o której mam być na spotkaniu
+kalendarz.nastepne | z kim mam najbliższe spotkanie
+nawi.spotkanie | zawieź mnie na najbliższe spotkanie
+nawi.spotkanie | prowadź na spotkanie z kalendarza
+nawi.dom | jedziemy już do domu
+nawi.dom | chcę wrócić do domu
+nawi.dom | wracajmy do domu
+nawi.dom | jak najszybciej do domu
+nawi.dom | poprowadź mnie do domu
+nawi.dom | ustaw trasę do domu
+nawi.praca | jadę teraz do pracy
+nawi.praca | ustaw nawigację do pracy
+nawi.koniec | nie prowadź już
+nawi.koniec | wyłącz nawigację
+nawi.koniec | dobra już wiem jak jechać
+nawi.koniec | skończ prowadzić
+nawi.koniec | dziękuję już trafię
+nawi.ile | ile nam jeszcze zostało
+nawi.ile | długo jeszcze będziemy jechać
+nawi.ile | o której będziemy na miejscu
+nawi.ile | kiedy dojedziemy
+nawi.ile | ile czasu jeszcze zostało
+nawi.ile | ile kilometrów do celu
+nawi.ile | daleko jeszcze do celu
+nawi.korki | jest jakaś szybsza droga
+nawi.korki | czy są jakieś korki na trasie
+nawi.korki | stoimy w korku
+nawi.korki | znajdź jakiś objazd
+nawi.korki | da się to jakoś objechać
+nawi.platne | nie chcę płacić za autostradę
+nawi.platne | bez płatnych dróg proszę
+nawi.autostrady | nie jedź autostradą
+nawi.autostrady | omijaj autostrady i ekspresówki
+nawi.cicho | niech nawigacja nic nie mówi
+nawi.cicho | wyłącz głos nawigacji
+nawi.cicho | przestań do mnie mówić
+nawi.mow | włącz głos nawigacji
+nawi.mow | niech nawigacja znowu mówi
+nawi.powtorz | co mówiłaś
+nawi.powtorz | powtórz co powiedziałeś
+nawi.powtorz | gdzie mam skręcić
+nawi.powtorz | jaki jest następny manewr
+nawi.trasa | pokaż całą trasę
+nawi.mapa | pokaż mi mapę
+nawi.mapa | otwórz mapę
+nawi.zapamietaj | zapamiętaj tę trasę
+nawi.zapamietaj | zawsze tędy jedź
+droga.radar | tu stoi policja
+droga.radar | zgłoś kontrolę policji
+droga.radar | policja stoi
+droga.radar | suszą tutaj
+droga.radar | dodaj tutaj fotoradar
+droga.limit | ile tu można jechać
+droga.limit | jakie tu jest ograniczenie prędkości
+droga.limit | jak szybko tu wolno
+droga.gdzieradar | czy jest gdzieś blisko fotoradar
+droga.gdzieradar | gdzie jest najbliższy radar
+droga.gdzie | gdzie my jesteśmy
+droga.gdzie | jaka to ulica
+droga.gdzie | gdzie teraz jestem
+droga.gdzie | w jakiej jesteśmy miejscowości
+droga.predkosc | ile teraz jadę
+droga.predkosc | jaką mam prędkość
+jazda.start | zaczynam jazdę służbową
+jazda.start | jadę teraz służbowo
+jazda.koniec | koniec jazdy służbowej
+jazda.koniec | teraz jadę prywatnie
+auto.parking | gdzie zostawiłem samochód
+auto.parking | gdzie ja zaparkowałem
+auto.tankowanie | zatankowałem czterdzieści litrów
+auto.tankowanie | zapisz tankowanie pięćdziesiąt litrów
+auto.tankowanie | właśnie zatankowałem
+auto.zasieg | na ile kilometrów mam jeszcze paliwa
+auto.zasieg | czy dojadę na tym paliwie
+auto.zasieg | ile jeszcze przejadę na tym baku
+auto.zasieg | dużo mam jeszcze paliwa
+auto.spalanie | ile pali ten samochód
+auto.spalanie | jakie mam spalanie
+auto.serwis | kiedy muszę zrobić przegląd
+auto.serwis | kiedy kończy mi się ubezpieczenie
+auto.serwis | kiedy wymiana oleju
+auto.przebieg | ile mam przejechane
+auto.przebieg | jaki jest przebieg
+auto.przebieg | ile dzisiaj przejechałem
+auto.wydatki | ile wydałem na paliwo
+auto.wydatki | ile kosztowało paliwo w tym miesiącu
+pogoda | jaka jest dzisiaj pogoda
+pogoda | będzie dzisiaj padać
+pogoda | jaka będzie jutro pogoda
+pogoda | czy jest ślisko na drodze
+pogoda | jaka jest temperatura na dworze
+pogoda | czy będzie śnieg
+pogoda | ile jest stopni na zewnątrz
+pogoda | wziąć jutro parasol
+pogoda.slonce | o której zachodzi słońce
+pogoda.slonce | kiedy będzie ciemno
+pogoda.slonce | o której wschód słońca
+godzina | która jest godzina
+godzina | jaki dzisiaj mamy dzień
+godzina | powiedz mi która godzina
+godzina | którego dzisiaj mamy
+ekran.jasniej | za ciemno na ekranie
+ekran.jasniej | rozjaśnij ekran
+ekran.jasniej | nic nie widzę na ekranie
+ekran.ciemniej | za jasno świeci ten ekran
+ekran.ciemniej | przyciemnij trochę ekran
+ekran.zgas | wyłącz ekran
+ekran.zgas | wygaś ten ekran
+ekran.noc | włącz ciemny motyw
+ekran.noc | przełącz na tryb nocny
+ekran.dzien | przełącz na jasny wygląd
+ekran.wyglad | zmień wygląd ekranu
+otworz.start | wróć na ekran główny
+otworz.start | wróć do początku
+otworz.telefon | pokaż kontakty
+otworz.ustawienia | wejdź w ustawienia
+otworz.ustawienia | otwórz mi ustawienia
+otworz.aplikacje | pokaż wszystkie aplikacje
+otworz.youtube | odpal youtube
+otworz.komputer | pokaż komputer pokładowy
+asystent.nic | dobra nieważne
+asystent.nic | nic już nie chcę
+asystent.nic | pomyliłem się
+asystent.pomoc | co ty umiesz
+asystent.pomoc | jakie znasz polecenia
+asystent.pomoc | w czym możesz mi pomóc
+punkty.paliwo | gdzie tu mogę zatankować
+punkty.paliwo | kończy mi się paliwo
+punkty.paliwo | muszę szybko zatankować
+punkty.paliwo | jest tu gdzieś stacja benzynowa
+punkty.paliwo | zajedź na stację
+punkty.paliwo | znajdź mi najbliższą stację benzynową
+punkty.paliwo | mam mało paliwa
+punkty.paliwo | gdzie jest najtańsza stacja
+punkty.paliwo | rezerwa mi się zapaliła
+punkty.myjnia | muszę umyć samochód
+punkty.myjnia | samochód jest brudny
+punkty.gumy | złapałem kapcia
+punkty.gumy | mam przebitą oponę
+punkty.kompresor | muszę dopompować koła
+punkty.kompresor | mam mało powietrza w kole
+punkty.warsztat | samochód mi się zepsuł
+punkty.warsztat | potrzebuję mechanika
+punkty.wc | chce mi się do toalety
+punkty.wc | muszę iść do łazienki
+punkty.wc | muszę siku
+punkty.wc | gdzie tu jest jakaś toaleta
+punkty.mop | jestem zmęczony
+punkty.mop | chcę się na chwilę zatrzymać
+punkty.mop | zróbmy sobie przerwę
+punkty.mop | chce mi się spać
+punkty.parking | gdzie mogę tu stanąć
+punkty.parking | znajdź jakiś wolny parking
+punkty.parking | szukam miejsca do parkowania
+punkty.fastfood | mam ochotę na kebaba
+punkty.fastfood | zjadłbym jakiegoś burgera
+punkty.fastfood | zajedźmy do maka
+punkty.fastfood | gdzie jest najbliższy mcdonald
+punkty.kawiarnia | napiłbym się kawy
+punkty.kawiarnia | muszę się napić kawy
+punkty.kawiarnia | gdzie wypiję dobrą kawę
+punkty.restauracja | jestem głodny
+punkty.restauracja | gdzie tu można coś zjeść
+punkty.restauracja | zjedzmy coś po drodze
+punkty.restauracja | szukam dobrej restauracji
+punkty.restauracja | chcemy zjeść obiad
+punkty.hotel | gdzie tu można przenocować
+punkty.hotel | znajdź nam jakiś hotel
+punkty.hotel | szukamy noclegu
+punkty.bankomat | muszę wypłacić gotówkę
+punkty.bankomat | gdzie jest jakiś bankomat
+punkty.paczkomat | muszę odebrać paczkę
+punkty.poczta | muszę podjechać na pocztę
+punkty.urzad | jedziemy do urzędu miasta
+punkty.budowlany | muszę kupić farbę
+punkty.budowlany | jedźmy do castoramy
+punkty.galeria | jedziemy do galerii
+punkty.market | muszę kupić chleb
+punkty.market | jedziemy na zakupy
+punkty.market | gdzie jest najbliższa biedronka
+punkty.market | wstąpmy do sklepu
+punkty.market | podjedź pod żabkę
+punkty.szpital | muszę do lekarza
+punkty.szpital | gdzie jest najbliższy szpital
+punkty.szpital | źle się czuję
+punkty.apteka | muszę kupić tabletki
+punkty.apteka | boli mnie głowa
+punkty.apteka | jest tu gdzieś apteka
+punkty.policja | gdzie jest najbliższy komisariat

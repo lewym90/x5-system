@@ -1,0 +1,121 @@
+# id | wzory rozdzielone „ ;; ” – działają na tekście małymi literami, bez ogonków. Pierwszy pasujący wiersz wygrywa, więc szczegółowe są wyżej.
+# {wl} = włącz/puść/daj…  {wy} = wyłącz/zgaś…  {pok} = pokaż/otwórz…  {szu} = szukam/potrzebuję/muszę…
+asystent.nic | ^(\w+ )?(niewazne|nic|anuluj|zostaw|dziekuje|dzieki|nie trzeba|zapomnij|pomylka|cofam)$ ;; ^nie( nie| dziekuje| trzeba| chce)?$ ;; ^nic (juz )?(nie|z tego)( (chce|potrzebuje|mowilem|trzeba|bedzie))?$ ;; \bpomyl\w+ sie\b ;; \bniewazne$ ;; ^zapomnij( o tym)?$ ;; \b(nie bylo|to nie do ciebie|nie do ciebie)\b ;; ^(\w+ )?zostaw( to| juz)?$
+asystent.pomoc | \b(co|jak\w*|czego) (ty |)?(potrafisz|umiesz|mozesz|znasz)\b(?!.* (zagra|pusci)) ;; \bjakie (znasz|sa) (polecenia|komendy) ;; \bw czym mozesz ;; ^(pomoc|pomoz)( mi)?$ ;; \bco moge (powiedziec|mowic) ;; \bjak (ciebie|cie) uzywac
+nawi.powtorz | \bpowtorz\b(?!.*(piosenk|utwor|polacz)) ;; \bco (mowil\w*|powiedzial\w*) ;; \bgdzie (mam|teraz|trzeba)?( teraz| dalej)? ?(skrecic|jechac|zjechac|skrecam)\b ;; \b(jaki|nastepny|kolejny|najblizszy)( jest)?( nastepny)? (manewr|skret|zakret|zjazd) ;; \bktory(m|)? zjazd ;; \bw (ktora|jaka) strone (teraz|dalej|mam|skrecic|jechac) ;; \b(prawo|lewo) czy (w )?(lewo|prawo)\b ;; \bnie (doslyszalem|slyszalem|zrozumialem|uslyszalem)\b
+nawi.mow | \b(wlacz|przywroc) (\w+ )?(glos|dzwiek|komunikaty|mowienie)( \w+)? (nawigacj|lektor) ;; \bniech nawigacja (znowu |juz |zacznie |)?(mow|gada) ;; \b(mow|gadaj) (do mnie|dalej|dalej do mnie|znowu)\b ;; \b(wlacz|przywroc) (glos|lektora|komunikaty)$ ;; \bnawigacja ma mowic
+nawi.cicho | \b(wycisz|ucisz|scisz)\w* (\w+ )?(glos|lektor\w*|komunikat\w*|nawigacj\w*) ;; \bwylacz\w* (\w+ )?(glos|lektor\w*|komunikat\w*) ;; \bniech (nawigacja|ona|on) (juz |nic |)?(nic |)?nie (mowi|gada) ;; \b(nie|przestan)( juz)? (gadaj|gadac|mow|mowic|do mnie mowic|do mnie nie mow)\b ;; \bprzestan do mnie mowic ;; \bnawigacja (ma )?(byc )?cicho ;; \bnawigacj\w* .*\bcicho\b
+nawi.zapamietaj | \b(zapamietaj|zapisz|zachowaj) (\w+ ){0,2}(tras|droge) ;; \b(zawsze|od teraz) (\w+ )?(tedy|ta droga|ta trasa) ;; \btak chce (zawsze )?jezdzic
+nawi.trasa | \b(cala|calej|caly) (tras|drog|przebieg) ;; \b(podglad|przebieg|plan) tras ;; \bpokaz (\w+ )?(tras[ey]|droge)$ ;; \bktoredy (jedziemy|jade|pojedziemy|prowadzisz|prowadzi)
+nawi.koniec | \b(zakoncz|koniec|skoncz|przerwij|wylacz|anuluj|zamknij|usun|przestan) (\w+ )?(\w+ )?(nawigacj|prowadz|tras) ;; \b(nie|przestan) (juz )?(prowadz\w*|nawigowac|nawiguj)\b ;; \bnie prowadz ;; \bjuz (trafie|wiem jak|wiem gdzie|znam droge|nie musisz) ;; \bznam (juz )?droge ;; \bdalej (sobie )?(sam|poradze|trafie) ;; \bnie (potrzebuje|chce|trzeba) (juz )?(mnie )?(nawigac|prowadz)
+nawi.platne | \b(bez|omin\w*|omijaj\w*|unikaj\w*|nie chce) (\w+ )?(\w+ )?(platn|oplat|bramek|bramk|placi) ;; \bbezplatn\w* (drog|tras) ;; \bza darmo (droga|jechac)
+nawi.autostrady | \b(bez|omin\w*|omijaj\w*|omijac|unikaj\w*|nie chce|nie jedz\w*|nie jechac|zjedz z)( \w+)? (autostrad|ekspresow) ;; \b(bocznymi|lokalnymi) drogami ;; \bbokami\b
+nawi.spotkanie | \b(jedz|jedziemy|prowadz|poprowadz|zawiez|trasa|nawiguj|jade|dojechac|ustaw)\w*\b.*\bspotkani
+nawi.dom | \bdo domu\b(?!.*(zadzwon|dzwon|polacz)) ;; \bwraca\w* do (siebie|domu) ;; ^(dom|domek|chata|na chate)$ ;; \bdo (chaty|domku)\b
+nawi.praca | \b(do|w strone) (pracy|roboty|firmy|biura|komendy)\b(?!.*(zadzwon|dzwon)) ;; \bbyc (w )?(pracy|biurze|firmie)$
+nawi.korki | \b(kork|zator|objazd|objedz|objechac)\w* ;; \b(szybsz|inn|lepsz|krotsz)\w+ (tras|drog)\w* ;; \binaczej (pojechac|jechac)\b ;; \bczy (jest )?(cos|przejezdn)\w* na trasie ;; \bstoimy\b ;; \binaczej\b.*\b(jedz|pojedz|jechac|da sie) ;; \b(jedz|pojedz|jechac)\w* (\w+ )?inaczej ;; \bco (tam |jest )?(na drodze|przed nami|sie dzieje na drodze)
+droga.gdzieradar | \b(gdzie|kiedy|czy|blisko|najblizsz\w*|daleko|sa|jest)\b.*\b(fotoradar|radar)\w* ;; \b(fotoradar|radar)\w* (przede|przed|po drodze|na trasie|w poblizu|w okolicy)
+droga.radar | \b(zglos|dodaj|zaznacz|oznacz|zapisz|uwaga|uwazaj)\w*\b.*\b(fotoradar|radar|policj|kontrol|patrol|suszark|kamer|misk|misiaki) ;; \b(stoi|stoja|sa|lapia|susza)\b.*\b(policj|patrol|suszark|kontrol|radar|misiaki|tutaj|tu)\w* ;; \b(policj|patrol|kontrol)\w* (tu |tutaj |)?(stoi|stoja|lapi\w*|susz\w*) ;; \b(tu|tutaj) (jest |stoi )?(fotoradar|patrol|kontrola|suszarka) ;; \b(lapia|susza|mierza)\b ;; ^(?!najbliz|gdzie|znajdz|szukam|do )(\w+ )?policja( \w+)?$
+droga.limit | \bogranicz\w* ;; \b(ile|jak szybko|z jaka predkoscia) (\w+ )?(\w+ )?(wolno|mozna|moge|dozwolon)\w*(?!.*(zaparkow|zjesc|stanac|zatank)) ;; \b(jaki|jaka) (\w+ )?(\w+ )?(limit|dozwolona)
+droga.predkosc | \b(ile|jak szybko) (\w+ )?(jade|jedziemy|jedziesz)( teraz)?$ ;; \b(jaka|moja|aktualna|obecna) (\w+ )?predkosc ;; \bile mam na (liczniku|budziku)
+droga.gdzie | \bgdzie (\w+ )?(jestem|jestesmy|sie znajduj\w*) ;; \bjaka to (jest )?(ulica|miejscowosc|wies|droga) ;; \bw jakim (jestem|jestesmy|miescie) ;; \bw jakiej (jestesmy|jestem|miejscowosci|wsi) ;; \bna jakiej (ulicy|jestem|jestesmy|drodze) ;; \bco to (jest )?za (miejscowosc|ulica|wies|wioska|miasteczko|dziura|miasto|droga|okolica)
+pogoda.slonce | \b(zachod|zachodzi|wschod|wschodzi)\w* (slonc|dzis|jutro) ;; \bslonce (zachodzi|wschodzi|zajdzie|wzejdzie) ;; \b(kiedy|o ktorej) (\w+ )?(\w+ )?(ciemno|jasno|zmrok|sciemni|zmierzch|swit)\w*
+jazda.koniec | \b(zakoncz|skoncz|koniec|wylacz|zatrzymaj)\w* .*(sluzbow|kilometrowk) ;; \b(jade|jazda|jedziemy|teraz)\b.*\bprywatn ;; ^prywatn\w*$
+jazda.start | \bsluzbow\w* ;; \b(zacznij|wlacz|rozpocznij|start) .*kilometrowk
+auto.parking | \bgdzie\b.*\b(zaparkowal\w*|zostawil\w*|stoi (moje |moj |)?(auto|samochod)|jest (moje |moj |)?(auto|samochod)|postawil\w*) ;; \b(zapamietaj|zapisz) (gdzie|miejsce|parking) ;; ^gdzie (ja )?(jest )?(zaparkowac|zaparkowany|zaparkowane)( auto| samochod| to)?$
+auto.wydatki | \b(ile|koszt\w*)\b.*\b(wydal\w*|wydaje|kosztowal\w*|kosztuje mnie|zaplacil\w*)\b.*(paliw|tankow|benzyn|rop|auto|samoch|miesiac)? ;; \b(wydatki|koszty)\b.*(paliw|auto|samoch|miesi)
+auto.zasieg | \b(ile|na ile|daleko|duzo|starczy|wystarczy|dojade|dojedziemy)\b.*\b(paliw\w*|baku?|baku|ropy)\b(?!.*(litr|wydal|koszt)) ;; \bzasieg\w* ;; \b(ile|na ile) (\w+ )?(\w+ )?(przejade|przejedziemy|starczy) ;; \b(stan|poziom) paliwa ;; \bile (mam|jest|zostalo) (\w+ )?paliwa ;; \bpaliwa (mi )?(zostalo|mam|wystarczy|starczy)
+auto.tankowanie | \b(zatankowal|tankowal|wlal|zalal|dolal|nalal)\w* ;; \b(zapisz|dodaj|wpisz) (\w+ )?(tankowanie|paliwo) ;; \btankowanie (\w+ )*(litr|zlot) ;; \bzatankowa[cn]\w* (\w+ ){1,3}(litr|zlot)\w* ;; \bzatankowan\w* ;; \bzatankowa\w* do (pelna|pelny|kaw\w)$
+auto.spalanie | \b(spalani\w*|spala|pali|pale)\b(?!.*(papieros|sie)) ;; \bile (\w+ )?(litrow|bierze) (\w+ )?na sto
+auto.przebieg | \bprzebieg\w* ;; \bile (\w+ )?(\w+ )?(przejechal|nakrecil|zrobil|przejechan)\w* ;; \bile kilometrow (\w+ )?(\w+ )?(dzis|dzisiaj|wczoraj)$ ;; \bstan licznika
+auto.serwis | \b(kiedy|do kiedy|ile do|czy|za ile|termin\w*)\b.*\b(przeglad|ubezpiecz|olej|serwis|oc|polis|rozrzad|filtr|klock)\w* ;; \b(terminy|termin) (serwis|przegl) ;; \bwymian\w* oleju
+otworz.komputer | \bkomputer\w*( pokladow\w*)? ;; \bstatystyki\b ;; \bdane (o )?(auta|samochodu|jazdy)
+kalendarz.nastepne | ^(?!.*\b(dzis|dzisiaj|jutro)\b).*\b(kiedy|o ktorej|gdzie|z kim|jakie|co|ile do|nastepne|najblizsze|kolejne)\b.*\b(spotkani|wizyt|termin)\w*(?!.*(dzis|jutro)) ;; \bco (mam |)?(teraz|nastepne|najblizsze|pozniej) (mam |)?w (kalendarzu|planach|planie)
+kalendarz.dzis | \bkalendarz\w* ;; \bco (\w+ )?(\w+ )?(mam|robie|czeka|robimy|zaplanowal\w*)\b.*\b(dzis|dzisiaj|jutro|plan\w*|poniedzialek|wtorek|srode|czwartek|piatek|sobote|niedziele|zrobienia)\b ;; \b(plan|plany|grafik|spotkania) (\w+ )?(na )?(dzis|dzisiaj|jutro|dnia|tydzien|dzien) ;; \b(mam|mamy) (cos|jakies|jakis) (\w+ )?(dzis|dzisiaj|jutro|plan\w*|spotkani\w*) ;; \bco (mnie |nas )?(dzis|dzisiaj|jutro) (\w+ )?czeka ;; \bjak (wyglada|zapowiada sie) (moj )?(dzis|dzien|jutro|plan) ;; \bco (mam )?(na|w) (dzis|dzisiaj|jutro|poniedzialek|weekend)
+ekran.zgas | \b(zgas|wylacz|wygas)\w* (\w+ )?(ekran|wyswietlacz) ;; \bekran (wylacz|zgas|na czarno)
+ekran.ustaw | \bjasnosc\w* (\w+ )?(na )?(\w+ ){0,2}(procent|maksimum|maksa|max|minimum|polowe) ;; \b(najjasniej|najciemniej)\b
+ekran.noc | \b(tryb|motyw|wyglad)\w* (nocn|ciemn) ;; \b(nocn|ciemn)\w* (tryb|motyw|wyglad|mod)
+ekran.dzien | \b(tryb|motyw|wyglad)\w* (dzienn|jasn) ;; \b(dzienn|jasn)\w* (tryb|motyw|wyglad)
+ekran.jasniej | \b(jasniej|rozjasnij|podswietl)\w* ;; \bza ciemno\b ;; \b(nic nie widze|slabo widac|nie widac)\b.*\b(ekran|nic|tu)\w* ;; \b(zwieksz|podnies|podkrec|wiecej|dodaj) (\w+ )?jasnos
+ekran.ciemniej | \b(ciemniej|przyciemnij|sciemnij|przygas)\w* ;; \bza jasno\b ;; \b(razi|oslepia|daje po oczach)\b ;; \b(zmniejsz|obniz|mniej) (\w+ )?jasnos
+ekran.wyglad | \b(zmien|inn\w*|nastepn\w*|wybierz) (\w+ )?(wyglad|motyw|skork|kolor)\w* ;; ^(wyglad|motyw)y?$
+glos.ustaw | \b(glosnosc|glosnosci|glos|dzwiek|muzyk\w*|radio)\b.*\bna (\w+ )?({l})\b ;; \bglosnosc (\w+ )?({l})\b ;; \b(na (maksa|maksimum|max|pelny regulator|caly regulator)|na cala pare|glosnosc maksymalna|najglosniej)\b ;; \bna polowe (glosnosci)?
+glos.wlacz | \b(wlacz|przywroc|oddaj)\b (\w+ )?(\w+ )?dzwiek ;; \b(wylacz|cofnij|zdejmij) wyciszenie ;; \bodcisz
+glos.cisza | \b(wycisz|ucisz(?!.* (muzyk|na moment|na chwile))|wylacz (\w+ )?dzwiek|wylacz glos|calkiem cicho|cisza|zamknij sie|badz cicho|cicho badz)\b
+glos.wiecej | \b(glosniej|podglosnij|podglosnic|podkrec|poglosnij|poglosnic)\b(?!.*bas) ;; \bza cicho\b ;; \b(nic nie|slabo|nie) (slysze|slychac)\b ;; \b(zwieksz|podnies|wiecej|dodaj) (\w+ )?(glosnos|glosu|dzwieku)
+glos.mniej | \b(ciszej|przycisz|scisz|sciszyc|przyciszyc|przycis)\b ;; \bza glosno\b ;; \b(zmniejsz|obniz|mniej) (\w+ )?(glosnos|glosu|dzwieku)
+dzwiek.bas+ | \b(wiecej|podbij|podkrec|zwieksz|dodaj|mocniejsz\w*) (\w+ )?bas ;; \bza malo bas ;; \bbas\w* (w gore|mocniej)
+dzwiek.bas- | \b(mniej|zmniejsz|odejmij|obniz|slabsz\w*) (\w+ )?bas ;; \bza (duzo|mocn\w*) bas ;; \bbas\w* (w dol|slabiej|za mocn\w*) ;; \bdudni
+dzwiek.sopran+ | \bwiecej (\w+ )?(wysokich|sopran)
+dzwiek.sopran- | \bmniej (\w+ )?(wysokich|sopran)
+dzwiek.korektor | \b(korektor|equalizer|ekualizer)\w* ;; \b(ustawieni\w*|brzmieni\w*) (dzwieku|muzyki) ;; \bzmien (dzwiek|brzmienie)
+radio.wylacz | \b(wylacz|zgas|zatrzymaj|skoncz|nie chce|dosc) (\w+ )?radi\w* ;; \bnie chce (juz )?(sluchac )?radi
+radio.ulubiona | \b(dodaj|zapisz|zapamietaj|zachowaj)\w* (\w+ )?(\w+ )?(stacj|radi|ulubion)\w*(?!.*(piosenk|utwor|tras)) ;; \bpodoba mi sie (ta stacja|to radio)
+radio.poprzednia | \b(poprzedni|tamt|wczesniejsz)\w* stacj\w* ;; \b(wroc|cofnij) (na |do )?(\w+ )?(stacj|radi)
+radio.nastepna | \b(nastepn|inn|kolejn|zmien|przelacz|poszukaj|szukaj|jaka)\w* (\w+ )?stacj\w*(?! (paliw|benzyn|kontroli|diagn)) ;; \bstacj\w* (dalej|nastepna|obok)
+muzyka.co | \b(co|jak\w*|kto|czyje) (\w+ )?(\w+ )?(\w+ )?(gra|leci|spiewa|piosenk\w*|utwor|kawalek|tytul|wykonawca|zespol|slysze)\b(?!.*(wlacz|pusc)) ;; \bpowiedz co (\w+ )?(leci|gra) ;; \btytul (piosenki|utworu)
+muzyka.poprzednia | \b(poprzedni|tamt|ostatni)\w* (piosenk|utwor|kawalek)\w* ;; \b(wroc|cofnij)\w* (\w+ )?(\w+ )?(piosenk|utwor|kawalek)\w* ;; \b(jeszcze raz|od poczatku|od nowa) (\w+ )?(piosenk|to samo|utwor|kawalek)\w* ;; ^(od poczatku|jeszcze raz|poprzedni\w*)( prosze)?$
+muzyka.nastepna | \b(nastepn|kolejn|inn|nowy|zmien|pomin|przelacz|przeskocz|przewin|omin)\w* (\w+ )?(piosenk|utwor|kawalek|numer|track)\w* ;; \b(przeskocz|pomin|przewin)( to| ja| dalej)?$ ;; \bcos innego\b(?!.*(zjesc|do jedzenia)) ;; \bnie (podoba|lubie|chce) (\w+ )?(\w+ )?(piosenk|kawalk|utwor|tego sluchac)\w* ;; ^(nastepn\w*|kolejn\w*|dalej)( prosze)?$ ;; \bdalej z muzyk ;; ^(\w+ )?(przelacz|zmien|przewin)( to| dalej)$
+muzyka.pauza | \b(pauza|pauze|zapauzuj|spauzuj)\b ;; \b(wylacz|ucisz|zatrzymaj|przerwij|wstrzymaj|zastopuj|stop|skoncz|zgas)\w* (\w+ )?(\w+ )?(muzyk|piosenk|granie|utwor|odtwarz)\w* ;; ^(\w+ )?(stop|zatrzymaj|wstrzymaj)( to)?( na chwile)?$ ;; \bniech (nie gra|przestanie grac)
+otworz.spotify | \bspotif\w*
+otworz.youtube | \b(youtube|jutub\w*|jutjub\w*|you tube)\b
+otworz.carplay | \bcar ?play\w*
+radio.fm | {czest}
+radio.maxx | \b(rmf|er em ef) (maxx|max|maks)\b
+radio.rmf | \b(rmf|er em ef|rmfu)\b(?!.*(classic|klasik|maxx|max|maks))
+radio.classic | \b(rmf |er em ef )?(classic|klasik|klasyk)\b
+radio.zlote | \bzlot\w* przeb\w*
+radio.eskarock | \besk\w* rock
+radio.zet | \b(radi\w* zet|zetk\w*|radiozet)\b ;; ^(\w+ )?zet$
+radio.eska | \besk(a|e|i|ie|o)\b(?!.*(dziewiet|siedem|osiem|trasa|droga|jedz|krakow|warszaw))
+radio.trojka | \b(trojk\w*|program trzeci|radiowa trojka)\b(?!.*(jedz|tras|drog))
+radio.dwojka | \b(dwojk\w*|program drugi)\b(?!.*(jedz|tras|drog))
+radio.jedynka | \b(jedynk\w*|program pierwszy)\b(?!.*(jedz|tras|drog))
+radio.vox | \bvox\b
+radio.tok | \btok ?(fm|fem|ef em)?\b
+radio.maryja | \bmaryj\w*
+radio.melo | \bmelo ?radi\w* ;; \bradi\w* melo\b
+radio.chilli | \bchill\w*
+radio.wnet | \bwnet\b
+radio.pogoda | \bradi\w* pogod\w*
+radio.krakow | \bradi\w* krakow\w*
+radio.lublin | \bradi\w* lublin\w*
+radio.plus | \bradi\w* plus\b
+radio.wlacz | \b({wl}|wrzuc|rzuc|odrzuc|przelacz|posluchac|posluchal\w*|wroc)\b.*\bradi\w* ;; ^radi\w*( fm)?$ ;; \bniech (gra|leci) radio
+muzyka.graj | \b({wl}|graj|zagraj|odtworz|wznow\w*|posluchac)\b.*\b(muzyk|piosenk|telefonu|playlist|granie)\w* ;; \bniech (cos |)?(za)?gra\b ;; ^(graj|zagraj|wznow|play)( dalej| cos)?$ ;; \b(zagraj|pusc|wlacz) cos$ ;; \b(zapodaj|zarzuc|pusc|wlacz|daj) (\w+ )?(\w+ )?(muze|muzyczke|kawalek|do sluchania|na uszy) ;; \bcos do sluchania
+tel.oddzwon | \boddzwon\w* ;; \b(zadzwon|dzwon|polacz)\w* .*(ostatni|jeszcze raz|ponownie) ;; \bkto (\w+ )?(\w+ )?dzwonil ;; \bpowtorz polaczenie ;; \b(nieodebran|ostatni)\w* polacz
+tel.rozlacz | \b(rozlacz|zakoncz rozmowe|zakoncz polaczenie|skoncz rozmowe)\w*
+tel.odrzuc | \b(odrzuc(?! radi)|nie odbieraj|nie odbieram|nie odbiore)\b
+tel.odbierz | \b(odbierz|odbieram|odbior)\b(?!.*pacz)
+tel.zadzwon | \b(zadzwon|dzwon|polacz|wykonaj polaczenie|zatelefonuj|przedzwon|wybierz numer)\w*
+otworz.telefon | \b({pok})\b.*\b(kontakt\w*|telefon|polaczenia|ksiazk\w* telefon\w*)\b ;; ^(telefon|kontakty)$
+otworz.ustawienia | \bustawieni\w*$ ;; \b(wejdz|{pok}) (\w+ )?(\w+ )?ustawien
+otworz.aplikacje | \baplikacj\w*
+otworz.start | \b(wroc|idz|przejdz|{pok}) (\w+ )?(\w+ )?(start|glown\w*|poczatk\w*|menu)\b ;; \b(ekran|strona) glown ;; ^(start|menu|wroc|wstecz|cofnij)$ ;; \bekran (start|glown|domow)\w*
+nawi.ile | \b(ile|jak dlugo|dlugo|daleko|kiedy|o ktorej|za ile)\b.*\b(zostalo|do celu|na miejscu|dojedziemy|dojade|bedziemy|jeszcze|dotrzemy|dojazd\w*|kilometrow|bede|przyjazd\w*)\b(?!.*(padac|deszcz|cieplo|zimno|paliw|zjesc|spotkani)) ;; \bdaleko jeszcze ;; \bile (jeszcze )?(do|drogi)\b ;; \b(czas|godzina) (dojazdu|przyjazdu)
+pogoda | ^(?!.*(sklep|zakup|kup)).*\b(pogod|deszcz|snieg|burz|grad|wiatr|mroz|parasol|temperatur|upal|gololedz|mgl)\w* ;; \b(pada|padac|popada|leje|slisko|sniezyc|wieje|zimno|cieplo|goraco|stopni)\b
+godzina | \b(ktora|jaka) (\w+ )?(\w+ )?godzin\w* ;; \bktora (jest|mamy|teraz)$ ;; \b(jaki|jaka|ktory|ktorego|co to za) (\w+ )?(\w+ )?(dzien|data|date|dzisiaj|dzis|mamy|jest|miesiac)\b(?!.*(plan|wolny)) ;; ^(godzina|data)$
+nawi.mapa | \b({pok}|daj) (\w+ )?(\w+ )?(map|nawigacj)\w* ;; ^(\w+ )?(mapa|mapy|nawigacja)$ ;; \b(wlacz|uruchom|odpal) (\w+ )?(nawigacje|mape) ;; \b(zobaczyc|widziec) (\w+ )?map
+punkty.paliwo | \b(stacj\w* (paliw|benzyn\w*)|tankow\w*|zatank\w*|cpn|orlen\w*|shell\w*|lotos\w*|circle k|moya|amic|rezerw\w*|benzyn\w*|lpg)\b ;; \b(malo|konczy|brakuje|skonczylo|skonczy)\w* (\w+ )?(\w+ )?(paliw|rop|benzyn|wach)\w* ;; \b(najblizsz|najtansz|jakas|zajedz|zajedzmy|zjedz|podjedz|gdzie|szukam|tani\w*) (\w+ )?(\w+ )?stacj\w*$ ;; ^stacja$ ;; \btanie paliwo ;; \b({szu}|najtansz\w*|najblizsz\w*) (\w+ )?(\w+ )?paliw\w*
+punkty.przeglad | \bstacj\w* (kontroli|diagnost)\w* ;; \b(zrobic|robic|na) (\w+ )?przeglad ;; \bdiagnost\w*
+punkty.kompresor | \b(kompresor|pompow|napompow|dopompow|powietrz|podpompow)\w* ;; \bcisnieni\w* (w |)?(kol|opon)\w*
+punkty.gumy | \b(wulkaniz|kapc|kapec|flak)\w* ;; \b(zlapal|mam|przebi|pekl|strzelil|zmien|wymien|wymian)\w* (\w+ )?(gum|opon|kol)\w* ;; \b(poszl|zeszl|siadl)\w* (mi )?(\w+ )?(gum|opon|kol|powietrz)\w* ;; \bzapasow\w* kolo
+punkty.myjnia | \b(myjni|umyc|umyje|myc auto|odkurzyc)\w* ;; \b(auto|samochod)\w* (\w+ ){0,2}brudn ;; \bbrudn\w* (\w+ )?(auto|samochod)
+punkty.warsztat | \b(warsztat|mechanik|holowni|lawet|pomoc drogow|elektryk samochod)\w* ;; \b(auto|samochod|silnik|fur)\w* (\w+ ){0,3}(zepsul|psuje|nawal|nie odpala|dymi|padl)\w* ;; \b(zepsul|popsul|padl)\w* (\w+ ){0,2}(auto|samochod|fur)\w* ;; \b(stuka|puka|cieknie|dymi|zgasl|trzeszczy|hamulce)\b
+punkty.wc | \b(toalet|ubikacj|kibel|kibl|wucet|lazienk|siku|sikac|wysikac|klopa)\w* ;; \bza potrzeba\b
+punkty.fastfood | \b(kebab|burger|hamburger|frytk|mcdonald|kfc|kaefce|hot ?dog|zapiekank|fast ?f|subway|burger king)\w* ;; \b(maka|maczka|macu|maku|mak drive|donalda)\b ;; \bcos szybkiego
+punkty.kawiarnia | \b(kaw[aeyi]|kawk\w*|kawus\w*|kawiarni\w*|starbucks\w*|costa|ciastk\w*|lody|lodow|lodziarni\w*|espresso|cappuccino|latte)\b ;; \bchce mi sie pic
+punkty.restauracja | \b(?<!kupic cos do )(restaurac|knajp|karczm|pizz|pierog|sushi|obiad|kolacj|sniadani|jedzeni|zjesc|zjadl|zjemy|zjedz|zjesz|jesc|glodn|zarcie|bar mleczny|przekasi|wszama)\w* ;; \b(z glodu|glod|burczy)\b
+punkty.hotel | \b(hotel|motel|hostel|nocleg|pensjonat|przenocow|przespac|agroturyst|nocowac)\w* ;; \bgdzie (\w+ )?(\w+ )?(spac|spania)
+punkty.mop | \b(odpocz|odsapn|przerw[aey]|postoj|zdrzemn|drzemk|zmeczon|rozprostow)\w* ;; \bchce mi sie spac ;; \bzatrzyma\w* sie\b ;; \bsie (\w+ )?(\w+ )?zatrzyma\w* ;; \bmop(ie|u|a)?\b ;; \bspiacy\b
+punkty.parking | \b(parking|parkow|zaparkow|garaz podziem)\w* ;; \bgdzie (\w+ )?(\w+ )?(stanac|postawic|zostawic)\b ;; \bmiejsc\w* (parking|postoj|do park)\w*
+punkty.bankomat | \b(bankomat|wyplac|gotowk|wplatomat)\w* ;; \b(pobrac|wyjac|potrzebuje) (pieniadz|kas)\w* ;; \bbanku?\b
+punkty.paczkomat | \b(paczkomat|paczk|inpost)\w* ;; \bprzesylk\w*
+punkty.poczta | \b(poczt|awizo|list polecon)\w*
+punkty.urzad | \b(urzed|urzad|starostw|ratusz|skarbowk|gmin[aeyi]|magistrat|zus)\w* ;; \bsad(u|zie)?\b
+punkty.budowlany | \b(castoram|leroy|obi|bricomarche|budowlan|farb|srub|wkret|gwozdz|cement|zarowk|narzedzi)\w*
+punkty.galeria | \b(galeri|centrum handlow)\w*
+punkty.apteka | \b(aptek|tablet|lekarstw|leki|lekow|syrop|plastr|przeciwbol|apap|ibuprom)\w* ;; \bboli mnie\b ;; \bbol glowy
+punkty.szpital | \b(szpital|pogotowi|przychodni|dentyst|lekarz|sor|izba przyjec|izby przyjec|ostry dyzur)\w* ;; \b(zle|slabo) (sie |mi )?(\w+ )?(czuje|jest)\b ;; \bwypadek\b
+punkty.market | \b(sklep|market|supermarket|hipermarket|spozywcz|zakup|biedronk|lidl|zabk|kaufland|auchan|carrefour|stokrotk|dino|netto|aldi|lewiatan)\w* ;; \b(kupic|kupie|kupimy|kup) \w+ ;; \bcos do (picia|jedzenia)
+punkty.policja | \b(komisariat|komend|posterun)\w* ;; \b({szu}|najblizsz\w*|gdzie|do) (\w+ )?(\w+ )?policj\w*

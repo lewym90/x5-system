@@ -1,0 +1,34 @@
+Kraków;Rzeszów;;; | jedź do Krakowa przez Rzeszów
+Kraków;;S19;; | jedź do Krakowa trasą es dziewiętnaście
+Kraków;;S19;; | do Krakowa drogą es dziewiętnaście
+Kraków;Rzeszów;;; | jedź na Rzeszów i Kraków
+Kraków;Rzeszów;;; | prowadź do Krakowa na Rzeszów
+Kraków;Rzeszów;;; | chcę jechać do Krakowa przez Rzeszów
+Kraków;Rzeszów;;; | przez Rzeszów do Krakowa
+Kraków;;;Radom; | jedź do Krakowa ale nie przez Radom
+Kraków;;;Radom; | do Krakowa omijając Radom
+Gdańsk;;7;; | jedziemy do Gdańska siódemką
+Gdańsk;;A1;; | jedź do Gdańska autostradą a jeden
+Wrocław;;A4;; | jedź do Wrocławia autostradą a cztery
+Warszawa;;S17;; | jedź do Warszawy trasą es siedemnaście
+Warszawa;Radom;;; | jedziemy do Warszawy przez Radom
+Zakopane;Kraków;;; | prowadź do Zakopanego przez Kraków
+;Rzeszów;;; | jedź przez Rzeszów
+;Rzeszów;;; | pojedźmy przez Rzeszów
+;;;Radom; | omiń Radom
+;;;Warszawa; | omijaj Warszawę
+;;S19;; | jedź trasą es dziewiętnaście
+Kraków;Rzeszów;;;Z | zawsze jedź do Krakowa przez Rzeszów
+Lublin;Zamość;;; | jedź do Lublina przez Zamość
+Chełm;Świdnik;;; | jedź do Chełma przez Świdnik
+Kielce;;74;; | jedź do Kielc drogą siedemdziesiąt cztery
+Katowice;;A4;; | do Katowic autostradą a cztery
+Łódź;Radom;;; | jedź do Łodzi przez Radom
+Poznań;;A2;; | jedź do Poznania autostradą a dwa
+Kraków;Rzeszów;S19;; | jedź do Krakowa przez Rzeszów trasą es dziewiętnaście
+Kraków;Stalowa Wola;;; | jedź do Krakowa przez Stalową Wolę
+Kraków;Rzeszów,Tarnów;;; | jedź do Krakowa przez Rzeszów i Tarnów
+Rzeszów;;19;; | jedź do Rzeszowa drogą krajową dziewiętnaście
+Białystok;Biała Podlaska;;; | jedź do Białegostoku przez Białą Podlaską
+Kraków;Rzeszów;;; | wolę jechać do Krakowa przez Rzeszów
+Kraków;Rzeszów;;Radom; | do Krakowa przez Rzeszów a nie przez Radom

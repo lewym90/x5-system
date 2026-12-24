@@ -43,8 +43,8 @@ public class AsystentTest {
 
     private Sluch.Wynik mowa(String tekst, double pew) throws Exception {
         Sluch.Wynik w = new Sluch.Wynik(); w.mowa = new TorMowy.Wynik(); w.mowa.tekst = tekst; w.mowa.pewnoscSlow = pew; w.mowa.polecenie = Sluch.polecenia(c).rozumiej(tekst);
-        Nazwy n = Polecenia.oDzwonieniu(tekst) ? Adresy.kontakty : Polecenia.oJezdzie(tekst) ? Adresy.miejsca : null;
-        if (n != null) { w.slownik = n; w.nazwa = n.razem(new TorMowy.Wynik[] { w.mowa, w.mowa }); }
+        Nazwy n = Polecenia.oDzwonieniu(tekst) ? Adresy.kontakty : Polecenia.oJezdzie(tekst) || Polecenia.oTrasie(tekst) ? Adresy.miejsca : null;
+        if (n != null) { w.slownik = n; w.nazwa = n.razem(new TorMowy.Wynik[] { w.mowa, w.mowa }); if (n == Adresy.miejsca) w.trasa = Trasa.zloz(n, new TorMowy.Wynik[] { w.mowa, w.mowa, w.mowa }, Adresy.gdzie, Adresy.pozycja()); }
         return w;
     }
     private static Telefon.Kontakt osoba(String n, String nr) { Telefon.Kontakt k = new Telefon.Kontakt(); k.nazwa = n; k.numery.add(new Telefon.Numer(nr, "komórka")); return k; }
@@ -101,6 +101,51 @@ public class AsystentTest {
         ac.pause().stop().destroy();
     }
 
+    /** Zdania mówione po ludzku, których nie ma na liście zwrotów (od 1.26). */
+    @Test public void luzneZdania() throws Exception {
+        Polecenia p = Sluch.polecenia(c); int n = 0, ok = 0; StringBuilder zle = new StringBuilder();
+        for (String f : new String[] { "luzne.txt", "luzne2.txt" }) for (String l : java.nio.file.Files.readAllLines(new File("../narzedzia/mowa/" + f).toPath())) {
+            if (l.trim().isEmpty()) continue; String[] x = l.split(" \\| "); Polecenia.Wynik w = p.rozumiej(x[1]); n++; if (x[0].equals(w.id) && w.pewnosc >= .7 && !w.remis) ok++; else zle.append(l).append(" -> ").append(w).append('\n');
+        }
+        assertTrue(n > 380); assertTrue(ok + " z " + n + "\n" + zle, ok >= n * .99);
+        assertEquals(93300, Polecenia.czestotliwosc("ustaw dziewięćdziesiąt trzy i trzy")); assertEquals(101500, Polecenia.czestotliwosc("włącz sto jeden przecinek pięć")); assertEquals(88000, Polecenia.czestotliwosc("częstotliwość osiemdziesiąt osiem")); assertEquals(0, Polecenia.czestotliwosc("zatankowałem pięćdziesiąt i pięć")); assertEquals(0, Polecenia.czestotliwosc("jedź na lipową sto pięć"));
+        assertNull(p.rozumiej("trochę proszę").id);
+    }
+
+    private static String opis(Trasa t) { return t == null ? "nic" : t.toString(); }
+    @Test public void zdaniaOTrasie() {
+        String[][] t = { { "jedź do krakowa przez rzeszów", "[C:krakowa, P:rzeszów]" }, { "jedź na rzeszów i kraków", "[P:rzeszów, C:kraków]" }, { "do krakowa trasą es dziewiętnaście", "[C:krakowa] D[S19]" }, { "siódemką do gdańska omijając warszawę", "[C:gdańska, O:warszawę] D[7]" },
+            { "do wrocławia autostradą a cztery", "[C:wrocławia] D[A4]" }, { "do krakowa drogą krajową siedemdziesiąt cztery", "[C:krakowa] D[74]" }, { "do krakowa ale nie przez radom", "[C:krakowa, O:radom]" }, { "do krakowa tylko nie siódemką", "[C:krakowa] OD[7]" }, { "zawsze jeźdź do krakowa przez rzeszów", "[C:krakowa, P:rzeszów] ZAP" },
+            { "do domu trasą es siedemnaście", "DOM [] D[S17]" }, { "przez rzeszów", "[P:rzeszów]" }, { "do krakowa przez stalową wolę potem rzeszów", "[C:krakowa, P:stalową wolę, P:rzeszów]" }, { "omiń korki", "nic" }, { "jedź na lipową dwanaście", "nic" }, { "jedź do lublina na lipową dwanaście", "nic" }, { "wyłącz radio", "nic" }, { "omijaj płatne drogi", "nic" }, { "", "nic" } };
+        for (String[] x : t) assertEquals(x[0], x[1], opis(Trasa.rozbierz(x[0])));
+    }
+
+    @Test public void trasaPoSwojemu() throws Exception {
+        ActivityController<Glowna> ac = Robolectric.buildActivity(Glowna.class).create(); Glowna a = start(ac); a.getSharedPreferences("x5", 0).edit().putString("nawigacja", "moja").commit(); Rozkazy r = new Rozkazy(a); assertTrue(a.nawiWlasna());
+        Rozkazy.Czyn x = Asystent.zrozum(r, mowa("jedź do krakowa przez rzeszów trasą es dziewiętnaście", 1)); assertEquals("Prowadź: Kraków", x.tytul); assertEquals("Przez Rzeszów, trasą S19", x.opis); assertEquals("Prowadź", x.przycisk);
+        JSONObject j = new JSONObject(x.trasa); assertEquals("Kraków", j.getJSONObject("cel").getString("main")); assertEquals(50.06, j.getJSONObject("cel").getDouble("lat"), .1); assertEquals("Rzeszów", j.getJSONArray("przez").getJSONObject(0).getString("nazwa")); assertEquals("S19", j.getJSONArray("drogi").getString(0)); assertEquals("jedź do Kraków przez Rzeszów, trasą S19", x.zapytaj);
+        x = Asystent.zrozum(r, mowa("jedź na rzeszów i kraków", 1)); assertEquals("Prowadź: Kraków", x.tytul); assertEquals("Przez Rzeszów", x.opis);
+        x = Asystent.zrozum(r, mowa("jedź do krakowa omijając radom", 1)); assertEquals("Omijając Radom", x.opis);
+        x = Asystent.zrozum(r, mowa("zawsze jedź do krakowa przez rzeszów", 1)); assertEquals("Zapamiętaj trasę: Kraków", x.tytul); assertNull(x.co); assertTrue(new JSONObject(x.trasa).getBoolean("zapamietaj"));
+        x = Asystent.zrozum(r, mowa("jedź do domu przez lubartów", 1)); assertEquals("Prowadź do domu", x.tytul); assertEquals("Przez Lubartów", x.opis);
+        x = Asystent.zrozum(r, mowa("jedź przez rzeszów", 1)); assertEquals("bez celu X5 pyta, dokąd", "Dokąd jedziemy?", x.tytul);
+        a.nawi.prowadzi = true; x = Asystent.zrozum(r, mowa("omiń radom", 1)); assertEquals("Omijając Radom", x.tytul); assertEquals("Zmień trasę", x.przycisk);
+        a.nawi.tekst = "Skręć w prawo"; a.nawi.dyst = "350 m"; x = r.dla("nawi.powtorz", "powtórz"); assertEquals("Skręć w prawo", x.tytul); assertEquals("Za 350 m", x.opis);
+        // miasto zupełnie nie po drodze to przesłyszenie: X5 pyta zamiast jechać
+        x = Asystent.zrozum(r, mowa("jedź do krakowa przez szczecin", 1)); assertTrue(x.tytul, x.niepewny);
+        // zwykłe rzeczy zostają zwykłe
+        assertEquals("Omiń korki", Asystent.zrozum(r, mowa("omiń korki", 1)).tytul); assertEquals("Prowadź: Kraków", Asystent.zrozum(r, mowa("jedź do krakowa", 1)).tytul);
+        ac.pause().stop().destroy();
+    }
+
+    @Test public void glosowanie() throws Exception {
+        TorMowy.Wynik[] t = new TorMowy.Wynik[3]; Object[][] z = { { "głośniej", 1.0 }, { "głośniej", .9 }, { "ciszej", .5 } };
+        for (int i = 0; i < 3; i++) { t[i] = new TorMowy.Wynik(); t[i].tekst = (String) z[i][0]; t[i].pewnoscSlow = (Double) z[i][1]; t[i].polecenie = Sluch.polecenia(c).rozumiej(t[i].tekst); }
+        assertTrue(Rozum.oczywiste(t[0], t[1])); assertEquals("glos.wiecej", Rozum.glosuj(t).polecenie.id); assertTrue(Rozum.glosuj(t).pewny());
+        assertFalse("sprzeczne – X5 pyta", Rozum.glosuj(t[0], null, zmien(t[2])).pewny()); assertFalse(Rozum.glosuj(new TorMowy.Wynik(), new TorMowy.Wynik(), null).pewny());
+    }
+    private static TorMowy.Wynik zmien(TorMowy.Wynik w) { w.pewnoscSlow = .85; return w; }
+
     @Test public void odliczanieWyborZamykanie() throws Exception {
         ActivityController<Glowna> ac = Robolectric.buildActivity(Glowna.class).create(); Glowna a = start(ac); final int[] ile = { 0 };
         Rozkazy.Czyn x = new Rozkazy.Czyn(); x.tytul = "Próba"; x.co = () -> ile[0]++;
@@ -134,6 +179,8 @@ public class AsystentTest {
             Asystent.pokazCzyn(a, Asystent.zrozum(r, mowa("prowadź do biedronki", 1))); ma("Usłyszałem"); zrob(a, pf + "2-uslyszalem");
             Asystent.pokazCzyn(a, Asystent.zrozum(r, mowa("jedź do apteki", 1))); ma("Lidl"); zrob(a, pf + "3-wybor");
             Asystent.pokazCzyn(a, Asystent.zrozum(r, mowa("włącz radio", .4))); ma("Nie jestem pewien"); zrob(a, pf + "4-niepewny");
+            Asystent.pokazCzyn(a, Asystent.zrozum(r, mowa("jedź do krakowa przez rzeszów trasą es dziewiętnaście", 1))); ma("Przez Rzeszów, trasą S19"); zrob(a, pf + "8-trasa");
+            Asystent.pokazCzyn(a, Asystent.zrozum(r, mowa("jedź do krakowa przez szczecin", 1))); ma("Dobrze zrozumiałem?"); zrob(a, pf + "9-pytanie");
             Asystent.pokazCzyn(a, r.dla("pogoda", "jaka pogoda")); zrob(a, pf + "5-odpowiedz"); Asystent.zamknij(a);
             a.pokazSzybkie(); zrob(a, pf + "6-szybkie"); a.szybkie.zamknij();
             wywolaj(a, "pokaz", "radio"); zrob(a, pf + "7-podstrona");

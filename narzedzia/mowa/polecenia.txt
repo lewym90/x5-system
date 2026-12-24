@@ -105,3 +105,89 @@ punkty.market | Sklepy | {szukaj} (sklep|sklepu|supermarket|market|biedronka|bie
 punkty.szpital | Szpitale | {szukaj} (szpital|szpitala|pogotowie|lekarza|przychodnia|dentysta); jedź do szpitala; (najbliższa|najbliższy|najbliższe|znajdź|szukaj|gdzie jest|jedź do|prowadź do|zawieź mnie do|jedziemy do|chcę do|) (szpitala)
 punkty.apteka | Apteki | {szukaj} (apteka|aptekę|apteki); (muszę kupić|kupić|kup) (leki|lekarstwa); (najbliższa|najbliższy|najbliższe|znajdź|szukaj|gdzie jest|jedź do|prowadź do|zawieź mnie do|jedziemy do|chcę do|) (apteki)
 punkty.policja | Policja | {szukaj} (policja|policję|komisariat|komenda)
+# od 1.26: nowe polecenia
+glos.ustaw | Ustaw głośność | (ustaw|zrób|) głośność (na|) {liczba}; (ustaw|zrób) głośność na maksa; głośność na (maksa|połowę)
+radio.wylacz | Wyłącz radio | (wyłącz|zatrzymaj|zgaś) radio; nie chcę radia; dość radia
+radio.fm | Częstotliwość FM | (włącz|ustaw|) (częstotliwość|) (dziewięćdziesiąt|dziewięćdziesiąt jeden|dziewięćdziesiąt trzy|dziewięćdziesiąt osiem|osiemdziesiąt osiem|sto|sto dwa|sto cztery|sto siedem) i (jeden|dwa|trzy|cztery|pięć|sześć|siedem|osiem|dziewięć)
+nawi.mow | Włącz głos nawigacji | (włącz|przywróć) (głos nawigacji|lektora|komunikaty); mów do mnie; niech nawigacja mówi
+nawi.powtorz | Powtórz | (powtórz|co mówiłeś|co powiedziałeś|co mówiła|powiedz jeszcze raz); (gdzie|w którą stronę|kiedy) (mam|) (skręcić|jechać|zjechać); (następny|najbliższy|jaki następny) (manewr|zakręt|skręt|zjazd); który zjazd
+nawi.trasa | Cała trasa | (pokaż|zobacz) (całą trasę|przebieg trasy|trasę); którędy (jedziemy|jadę|prowadzisz)
+nawi.zapamietaj | Zapamiętaj trasę | (zapamiętaj|zapisz) (tę|) (trasę|drogę); zawsze (tędy|jedź tędy|tą drogą|tą trasą)
+droga.gdzie | Gdzie jestem | gdzie (teraz|my|) (jestem|jesteśmy); jaka to (ulica|miejscowość|droga|wieś); (na jakiej|w jakiej) (jestem|jesteśmy) (ulicy|miejscowości); co to za (miejscowość|ulica|miasto)
+droga.predkosc | Prędkość | (ile|jak szybko) (teraz|) (jadę|jedziemy); (jaka|jaką mam) prędkość
+auto.przebieg | Przebieg | (jaki|jaki mam|jaki jest) przebieg; ile (dzisiaj|dziś|w tym miesiącu|w tym tygodniu|) (przejechałem|zrobiłem kilometrów|przejechane); stan licznika
+auto.wydatki | Wydatki na paliwo | ile (wydałem|kosztowało|zapłaciłem) (na|za|) (paliwo|benzynę|auto|samochód) (w tym miesiącu|w tym roku|); (wydatki|koszty) (na paliwo|samochodu)
+pogoda.slonce | Wschód i zachód słońca | (kiedy|o której) (jest|) (zachód|wschód) słońca; (kiedy|o której) (zachodzi|wschodzi) słońce; kiedy (będzie|zrobi się) (ciemno|jasno)
+ekran.ustaw | Ustaw jasność | jasność (na|) (maksimum|minimum|połowę|{liczba} procent)
+otworz.komputer | Komputer | (pokaż|otwórz|) (komputer|komputer pokładowy|statystyki|dane samochodu)
+otworz.spotify | Spotify | (otwórz|włącz|puść) spotify
+# od 1.26: inne sposoby powiedzenia tego samego
+muzyka.nastepna | Następna piosenka | (dawaj|daj|weź) (następny|następną|inny|inną) (kawałek|piosenkę|utwór); przeskocz (to|dalej|piosenkę); nie (podoba mi się|lubię) (ta|tej) (piosenka|piosenki); następny proszę
+muzyka.poprzednia | Poprzednia piosenka | (wróć|cofnij) do (poprzedniej|tamtej) piosenki; (puść|włącz) (jeszcze raz|od nowa) (tamtą|tę) piosenkę
+muzyka.pauza | Pauza | zatrzymaj to (na chwilę|); wyłącz (tę|to) muzykę; niech nie gra; skończ grać
+muzyka.graj | Graj | niech coś (zagra|gra); (możesz|proszę) (włączyć|puścić) muzykę; zagraj coś; chcę posłuchać muzyki
+muzyka.co | Co to gra? | (jaki tytuł|jak się nazywa) (ma|) ta piosenka; kto to (gra|śpiewa); powiedz co (teraz|) (leci|gra); co leci w radiu
+glos.wiecej | Głośniej | (zrób|daj) (trochę|) głośniej; za cicho; nic nie (słyszę|słychać); podkręć (głośność|muzykę|)
+glos.mniej | Ciszej | (zrób|daj|możesz) (trochę|) ciszej; za głośno (gra|); przycisz (trochę|muzykę|radio|)
+glos.cisza | Wycisz | bądź cicho; cicho bądź; (zupełna|) cisza
+glos.wlacz | Włącz dźwięk | włącz z powrotem dźwięk; włącz znowu dźwięk
+radio.wlacz | Włącz radio | (chcę|chciałbym) posłuchać radia; niech gra radio; (odpal|uruchom|daj) radio
+radio.nastepna | Następna stacja | (poszukaj|szukaj|daj) (innej|inną|następnej|następną) (stacji|stację)
+radio.poprzednia | Poprzednia stacja | (wróć|cofnij) do (poprzedniej|tamtej) stacji
+radio.rmf | RMF FM | (chcę posłuchać|daj|przełącz na|puść mi) (rmf|radia rmf)
+radio.zet | Radio ZET | (chcę posłuchać|daj|przełącz na|puść mi) (radia zet|radio zet|zet)
+radio.eska | Radio Eska | (chcę posłuchać|daj|przełącz na|puść mi) (eski|eskę|radio eska)
+radio.zlote | Złote Przeboje | (chcę posłuchać|daj|przełącz na|puść mi) (złotych przebojów|złote przeboje)
+tel.zadzwon | Zadzwoń | (chcę|muszę|chciałbym) (do kogoś|) zadzwonić (do|); wykonaj połączenie
+tel.oddzwon | Oddzwoń | (kto|kto to) (ostatnio|do mnie|teraz|) dzwonił; zadzwoń (ponownie|do ostatniego numeru)
+kalendarz.dzis | Kalendarz | (jaki|jakie) mam (plan|plany) (na|) (dziś|dzisiaj|jutro); co mnie (dziś|dzisiaj|jutro) czeka; (mam|mamy) coś (dziś|dzisiaj|jutro)
+kalendarz.nastepne | Następne spotkanie | z kim mam (spotkanie|następne spotkanie|najbliższe spotkanie); o której mam (być na spotkaniu|najbliższe spotkanie)
+nawi.dom | Do domu | (chcę|muszę|chciałbym) (wrócić|wracać|jechać|już wracać) do domu; (poprowadź|zabierz|wieź|kieruj) (mnie|nas|) do domu; ustaw (trasę|nawigację) do domu; lecimy do domu; ruszamy do domu
+nawi.praca | Do pracy | (chcę|muszę) (jechać|dojechać) do pracy; ustaw (trasę|nawigację) do pracy; (poprowadź|zabierz) (mnie|) do (pracy|firmy)
+nawi.do | Prowadź | (poprowadź|kieruj|zabierz mnie|wieź|lecimy|ruszamy|pojedziemy|pojedź|zajedź|skocz|chcę dojechać|muszę dojechać|muszę jechać|muszę być|ustaw trasę|ustaw nawigację|wyznacz trasę|jak dojechać) (do|na|pod|przez|przed); (jedź|jedziemy|pojedziemy|prowadź|jechać|poprowadź) (przez|trasą|drogą|autostradą|omijając)
+nawi.koniec | Zakończ trasę | nie prowadź (już|mnie|); (przestań|skończ) prowadzić; już (trafię|wiem jak jechać|znam drogę); dalej (trafię|pojadę) sam
+nawi.ile | Ile zostało | ile (nam|) (jeszcze|) (kilometrów|czasu) (zostało|do celu|); jak długo (jeszcze|) (będziemy jechać|jedziemy); (długo|daleko) jeszcze (będziemy jechać|do celu|); kiedy (dojedziemy|dojadę|będziemy na miejscu); która będzie na miejscu
+nawi.korki | Omiń korki | (stoimy|stoję) w korku; (znajdź|jest) (jakiś|jakaś) (objazd|szybsza droga|inna droga); da się to (ominąć|objechać); czy są (jakieś|) korki (na trasie|przed nami|)
+nawi.platne | Bez opłat | nie chcę płacić (za autostradę|); bez płatnych (dróg|odcinków)
+nawi.autostrady | Bez autostrad | nie jedź autostradą; nie chcę (autostradą|jechać autostradą); bocznymi drogami
+nawi.cicho | Wycisz nawigację | niech nawigacja (nic|) nie mówi; nie mów (nic|do mnie|); przestań do mnie mówić; wyłącz (lektora|komunikaty)
+droga.radar | Zgłoś fotoradar | (tu|tutaj) (stoi|stoją) (policja|policjanci|patrol); policja (stoi|tutaj); uwaga (policja|fotoradar|radar)
+droga.limit | Ograniczenie | (ile|jak szybko) (tu|tutaj) (można|wolno|mogę) (jechać|); jaki (jest|tu jest) limit
+droga.gdzieradar | Najbliższy fotoradar | (gdzie|jak daleko) (jest|) (najbliższy|następny) radar; (są|czy są) (tu|przed nami) (radary|fotoradary)
+jazda.start | Jazda służbowa: start | (zaczynam|teraz) (jazdę|jadę) (służbową|służbowo)
+jazda.koniec | Jazda służbowa: koniec | (teraz|) jadę prywatnie
+auto.parking | Gdzie zaparkowałem | gdzie (ja|) (zostawiłem|zaparkowałem|postawiłem) (samochód|auto|)
+auto.tankowanie | Tankowanie | (właśnie|) zatankowałem; (właśnie|) tankowałem
+auto.zasieg | Zasięg | (na ile|ile) (kilometrów|) mam jeszcze paliwa; ile jeszcze (przejadę|przejedziemy|ujadę) (na tym baku|na tym paliwie|); czy (dojadę|starczy paliwa|wystarczy paliwa); (dużo|ile) mam paliwa
+auto.serwis | Terminy serwisu | (kiedy|do kiedy) (mam|muszę|kończy mi się|trzeba) (przegląd|zrobić przegląd|ubezpieczenie|wymienić olej)
+pogoda | Pogoda | (czy|) (będzie|jest) (dzisiaj|jutro|teraz|) (padać|deszcz|śnieg|ślisko|mróz|wiatr|burza|gorąco|upał|zimno|mgła); ile jest stopni (na dworze|na zewnątrz|); (jaka|jaka jest|) temperatura (na dworze|na zewnątrz|); (wziąć|potrzebuję|brać) parasol
+godzina | Godzina | powiedz (mi|) która (jest|) godzina; (jaki|który|którego) (mamy|jest|dzisiaj mamy) (dzień|dzisiaj|dziś)
+ekran.jasniej | Jaśniej | za ciemno (na ekranie|); (zrób|) jaśniejszy ekran; nic nie widzę na ekranie
+ekran.ciemniej | Ciemniej | za jasno (świeci|na ekranie|); razi mnie (ten|) ekran; oślepia mnie
+ekran.zgas | Zgaś ekran | (wyłącz|zgaś) (ten|) ekran
+otworz.start | Start | (wróć|wracaj) (na|do) (ekran główny|początku|menu|start); cofnij
+otworz.ustawienia | Ustawienia | (wejdź|przejdź) (w|do) (ustawienia|ustawień)
+asystent.nic | Nieważne | (dobra|a|) nieważne; już nic; nic już nie chcę; nie trzeba; pomyłka; zapomnij; dzięki
+asystent.pomoc | Co możesz | co (ty|) (umiesz|potrafisz); jakie (znasz|są) (polecenia|komendy); w czym możesz (mi|) pomóc; jak (cię|ciebie) używać
+punkty.paliwo | Stacje paliw | (gdzie|gdzie tu) mogę zatankować; (kończy|skończyło) mi się paliwo; mam mało paliwa; (jest|gdzie) (tu|gdzieś|) (jakaś|) stacja; (zajedź|podjedź|zajedźmy|zjedź) na (stację|paliwo|orlen|orlena|shella); (najtańsza|gdzie jest najtańsza) stacja; rezerwa (mi się świeci|); świeci się rezerwa
+punkty.myjnia | Myjnie | (muszę|chcę) umyć (samochód|auto); (samochód|auto) jest brudne; brudny samochód
+punkty.gumy | Wulkanizacja | (przebiłem|mam przebitą|muszę zmienić|muszę wymienić) (oponę|koło|opony)
+punkty.kompresor | Kompresory | (muszę|chcę) (napompować|pompować) (koła|koło|opony|oponę); mam mało powietrza w (kole|oponie|kołach)
+punkty.warsztat | Warsztaty | (zepsuł mi się|psuje mi się|padł mi) (samochód|silnik); potrzebuję (mechanika|lawety|holowania)
+punkty.wc | Toalety | (muszę|chcę) (iść|) do (toalety|łazienki|kibla); muszę siku; gdzie (jest|tu jest) (jakaś|) (toaleta|łazienka)
+punkty.mop | Miejsca odpoczynku | jestem zmęczony; chce mi się spać; (chcę|muszę) się (na chwilę|) zatrzymać; zatrzymajmy się; zróbmy (sobie|) przerwę; odpocznijmy
+punkty.parking | Parkingi | gdzie (mogę|można) (tu|) (stanąć|zaparkować|postawić samochód); szukam (miejsca|parkingu|miejsca do parkowania); jakiś (wolny|) parking
+punkty.fastfood | Fast foody | (mam ochotę na|zjadłbym|chcę) (kebaba|burgera|hamburgera|frytki|hot doga|pizzę); (zajedź|zajedźmy|wjedź) do (maka|mcdonalda)
+punkty.kawiarnia | Kawiarnie | (muszę|chcę|chciałbym) (się|) napić (się|) kawy; gdzie (wypiję|kupię|jest) (dobrą|dobra|) (kawę|kawa); mam ochotę na (lody|ciastko|coś słodkiego)
+punkty.restauracja | Restauracje | (zjedzmy|zjemy|chcę|chcemy|muszę) (coś|) (zjeść|jeść|obiad|zjeść obiad|zjeść coś); gdzie (tu|) (można|mogę) (coś|dobrze|) zjeść; głodny jestem; jesteśmy głodni; szukam (dobrej|) restauracji; (śniadanie|obiad|kolacja)
+punkty.hotel | Noclegi | (szukam|szukamy|potrzebuję) (noclegu|hotelu); gdzie (można|tu można) (przenocować|spać); jakiś hotel
+punkty.bankomat | Bankomaty | (muszę|chcę) (wypłacić|wybrać|pobrać) (gotówkę|pieniądze|kasę); nie mam gotówki
+punkty.paczkomat | Paczkomaty | (muszę|chcę) (odebrać|nadać|wysłać) (paczkę|przesyłkę)
+punkty.poczta | Poczta | (muszę|chcę) (jechać|iść|) na pocztę; odebrać list
+punkty.urzad | Urzędy | (jedziemy|jadę|muszę) do (urzędu|urzędu miasta|sądu|skarbówki|gminy|starostwa)
+punkty.budowlany | Sklepy budowlane | (muszę kupić|kupić) (farbę|śruby|żarówkę|narzędzia|cement)
+punkty.galeria | Galerie handlowe | (jedziemy|jadę) do (galerii|centrum handlowego)
+punkty.market | Sklepy | (muszę|chcę) kupić (chleb|mleko|wodę|coś|coś do picia|coś do jedzenia|jedzenie|piwo|papierosy); (jedziemy|jadę) na zakupy; (wstąpmy|zajedź|zajedźmy|podjedź) (do|pod) (sklepu|sklep|biedronki|biedronkę|lidla|żabki|żabkę); gdzie (tu|) jest (jakiś|) sklep
+punkty.szpital | Szpitale | (muszę|chcę) do (lekarza|szpitala|dentysty); (źle|słabo) się czuję; słabo mi; potrzebuję lekarza
+punkty.apteka | Apteki | (muszę kupić|potrzebuję) (tabletki|leki|lekarstwa|coś na głowę); boli mnie (głowa|brzuch|ząb|gardło)
+punkty.policja | Policja | (najbliższy|gdzie jest) (komisariat|najbliższy komisariat|policja)
