@@ -1,0 +1,25 @@
+package pl.lewym90.x5;
+import java.nio.*;import java.nio.file.*;import java.util.*;
+public class N{public static void main(String[] a)throws Exception{
+ System.setOut(new java.io.PrintStream(System.out,true,"UTF-8"));System.setProperty("jna.encoding","UTF-8"); org.vosk.LibVosk.setLogLevel(org.vosk.LogLevel.WARNINGS);
+ org.vosk.Model m=new org.vosk.Model("/tmp/vosk/m/vosk-model-small-pl-0.22");
+ com.sun.jna.Function f=com.sun.jna.NativeLibrary.getInstance("vosk").getFunction("vosk_model_find_word");
+ Odmiana.Zna z=w->f.invokeInt(new Object[]{m.getPointer(),w})>=0;
+ Polecenia p=new Polecenia(new String(Files.readAllBytes(Path.of("/home/claude/x5-system/system/src/main/assets/glos/polecenia.json")),"UTF-8"));
+ List<String> k=Files.readAllLines(Path.of("kontakty.txt")),mi=new ArrayList<>();List<Integer> rk=new ArrayList<>(),rm=new ArrayList<>();for(String x:k)rk.add(0);
+ for(String x:Files.readAllLines(Path.of("miejsca.txt"))){rm.add(Integer.parseInt(x.substring(0,1)));mi.add(x.substring(2));}
+ int gc=mi.size();for(String x:p.cele()){mi.add(x);rm.add(3);}
+ Nazwy nk=new Nazwy(z,k,rk),nm=new Nazwy(z,mi,rm);System.out.println("hasel "+nk.ile()+" "+nm.ile()+"/"+mi.size()+" cele "+p.cele().size());
+ Map<String,int[]> st=new TreeMap<>();
+ for(String l:Files.readAllLines(Path.of("lista.txt"))){String[] q=l.split("\\|");String t=q[0];int w=Integer.parseInt(q[1]);
+  byte[] b=Files.readAllBytes(Path.of(q[2]));ShortBuffer s=ByteBuffer.wrap(b).order(ByteOrder.LITTLE_ENDIAN).asShortBuffer();float[] x=new float[b.length/2];for(int i=0;i<x.length;i++)x[i]=s.get(i);
+  TorMowy.Wynik e=TorMowy.policz(m,p,x);int[] c=st.computeIfAbsent(t+w,y->new int[5]);c[4]++;
+  boolean kon=Polecenia.oDzwonieniu(e.tekst),jaz=Polecenia.oJezdzie(e.tekst);
+  if(!kon&&!jaz){c[3]++;if(w<2)System.out.println(w+" BEZ DROGI "+q[q.length-1]+" => "+e);continue;}
+  Nazwy g=kon?nk:nm;Nazwy.Razem r=g.razem(TorMowy.nazwy(m,g.gramatyka,x));int poz=-1;String opis="";
+  for(int i=0;i<Math.min(3,r.l.size());i++){int n=r.l.get(i).nr;String nn=(kon?k:mi).get(n);if(!kon&&rm.get(n)==3)nn=p.rozumiej("jedź do "+nn).id;opis+=nn+" "+Math.round(r.l.get(i).ocena*100)+"; ";
+   if(poz<0&&nn.equals(q[3])&&(!t.equals("a")||r.numer==Integer.parseInt(q[4])))poz=i;}
+  if(poz==0&&r.pewne)c[0]++;else if(poz>=0&&!r.pewne)c[1]++;else if(r.pewne)c[2]++;else c[3]++;
+  if(w<2&&!(poz==0&&r.pewne))System.out.println(w+" "+q[q.length-1]+" => "+(r.pewne?"PEWNE ":"")+opis+r.numer+" „"+r.tekst+"”");}
+ for(Map.Entry<String,int[]> e:st.entrySet())System.out.println(e.getKey()+" od razu "+e.getValue()[0]+", na liście "+e.getValue()[1]+", ŹLE pewne "+e.getValue()[2]+", nic "+e.getValue()[3]+" z "+e.getValue()[4]);
+}}

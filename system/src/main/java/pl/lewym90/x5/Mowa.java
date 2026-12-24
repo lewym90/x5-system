@@ -40,6 +40,7 @@ final class Mowa {
     interface Sluchacz { void uslyszal(String tekst, boolean koniec); }
 
     static final Handler H = new Handler(Looper.getMainLooper());
+    static final boolean TEST = "robolectric".equals(android.os.Build.FINGERPRINT);
     static volatile int procent = -1;
     static volatile boolean pobiera = false;
     static volatile String blad = null;

@@ -204,6 +204,8 @@ public class PogodaTest {
                 android.graphics.Rect r = prost(gr);
                 if (r.left < 0 || r.top < 0 || r.right > 1280) zle.add(s + " " + ek + ": poza ekranem " + r);
                 nachodza(a.ekran, gr, r, s + " " + ek, zle);
+                java.lang.reflect.Field fm = StatusIkony.class.getDeclaredField("mik"); fm.setAccessible(true); android.view.View mi = (android.view.View) fm.get(a.status); if (mi.getParent() != gr) nachodza(a.ekran, mi, prost(mi), s + " " + ek + " mikrofon", zle);
+                if (ek.startsWith("start")) SkrajneTest.zrob(a, "n125-ikonki-" + s + "-" + ek, true);
             }
         }
         assertTrue(String.join("\n", zle), zle.isEmpty());
@@ -252,7 +254,7 @@ public class PogodaTest {
         a.pokazSzybkie(); assertTrue(a.szybkie.otwarty());
         SzybkieUstawienia.Suwak[] su = { null }; szukaj(a.ekran, su); assertNotNull(su[0]);
         su[0].layout(0, 0, 760, 76);
-        palec(su[0], MotionEvent.ACTION_DOWN, 380, 0); palec(su[0], MotionEvent.ACTION_UP, 380, 50);
+        palec(su[0], MotionEvent.ACTION_DOWN, 417, 0); palec(su[0], MotionEvent.ACTION_UP, 417, 50);
         assertEquals(0.5f, a.getWindow().getAttributes().screenBrightness, 0.01f);
         assertEquals(0.5f, p.getFloat(a.nocTeraz() ? "jasnosc_noc" : "jasnosc_dzien", -1), 0.01f); assertFalse(p.contains(a.nocTeraz() ? "jasnosc_dzien" : "jasnosc_noc"));
         palec(su[0], MotionEvent.ACTION_DOWN, -50, 0); palec(su[0], MotionEvent.ACTION_UP, -50, 50);
@@ -276,7 +278,7 @@ public class PogodaTest {
         c.pause().stop().destroy();
     }
     private static void szukaj(android.view.View v, SzybkieUstawienia.Suwak[] w) {
-        if (v instanceof SzybkieUstawienia.Suwak) w[0] = (SzybkieUstawienia.Suwak) v;
+        if (v instanceof SzybkieUstawienia.Suwak && "Jasność ekranu".contentEquals(v.getContentDescription())) w[0] = (SzybkieUstawienia.Suwak) v;
         if (v instanceof android.view.ViewGroup) for (int i = 0; i < ((android.view.ViewGroup) v).getChildCount(); i++) szukaj(((android.view.ViewGroup) v).getChildAt(i), w);
     }
 }

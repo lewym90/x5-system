@@ -32,12 +32,15 @@ final class TorMowy extends Thread {
 
     private static final float[] KONIEC = new float[0];
     private final LinkedBlockingQueue<float[]> kolejka = new LinkedBlockingQueue<>();
-    private final Model model; private final Polecenia pol;
+    private final Model model; private final Polecenia pol; private final String gram;
     private final Wynik w = new Wynik();
     final Odszum filtr;
     volatile String czesciowy = "";
 
-    TorMowy(Model m, Polecenia p, boolean oczyszczony) { super(oczyszczony ? "mowa-czysty" : "mowa-surowy"); model = m; pol = p; w.oczyszczony = oczyszczony; filtr = oczyszczony ? new Odszum() : null; }
+    TorMowy(Model m, Polecenia p, boolean oczyszczony) { super(oczyszczony ? "mowa-czysty" : "mowa-surowy"); model = m; pol = p; gram = p == null ? null : p.gramatyka; w.oczyszczony = oczyszczony; filtr = oczyszczony ? new Odszum() : null; }
+
+    /** Inny słownik niż polecenia (nazwiska, ulice); null = dowolna mowa. */
+    TorMowy(Model m, String gramatyka, boolean oczyszczony) { super("mowa-nazwy"); model = m; pol = null; gram = gramatyka; w.oczyszczony = oczyszczony; filtr = oczyszczony ? new Odszum() : null; }
 
     void daj(float[] x) { kolejka.add(x); }
 
@@ -46,7 +49,7 @@ final class TorMowy extends Thread {
     @Override public void run() {
         StringBuilder t = new StringBuilder();
         double[] pew = new double[2];
-        try (Recognizer r = new Recognizer(model, 16000, pol.gramatyka)) {
+        try (Recognizer r = gram == null ? new Recognizer(model, 16000) : new Recognizer(model, 16000, gram)) {
             r.setWords(true);
             for (float[] x; (x = kolejka.take()) != KONIEC; ) {
                 long n0 = System.nanoTime();
@@ -61,7 +64,7 @@ final class TorMowy extends Thread {
             dodaj(r.getFinalResult(), t, pew);
             w.tekst = t.toString().trim();
             w.pewnoscSlow = pew[1] == 0 ? 0 : pew[0] / pew[1];
-            w.polecenie = pol.rozumiej(w.tekst);
+            if (pol != null) w.polecenie = pol.rozumiej(w.tekst);
         } catch (Throwable e) { w.blad = e.getClass().getSimpleName() + " " + e.getMessage(); }
     }
 
@@ -77,6 +80,14 @@ final class TorMowy extends Thread {
     }
 
     static Wynik lepszy(Wynik a, Wynik b) { return b.ocena() > a.ocena() ? b : a; }
+
+    /** To samo nagranie z innym słownikiem: {surowy, oczyszczony}. */
+    static Wynik[] nazwy(Model m, String gram, float[] x) throws InterruptedException {
+        TorMowy a = new TorMowy(m, gram, false), b = new TorMowy(m, gram, true);
+        a.start(); b.start();
+        for (int i = 0; i < x.length; i += 1600) { float[] k = java.util.Arrays.copyOfRange(x, i, Math.min(x.length, i + 1600)); a.daj(k); b.daj(k); }
+        return new Wynik[] { a.koniec(), b.koniec() };
+    }
 
     /** Całe nagranie naraz (np. z drugiego kanału mikrofonu). */
     static Wynik policz(Model m, Polecenia p, float[] x) throws InterruptedException {

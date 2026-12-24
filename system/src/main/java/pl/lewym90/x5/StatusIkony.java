@@ -14,19 +14,18 @@ import android.view.View;
 import android.view.ViewParent;
 import android.widget.FrameLayout;
 import android.widget.ImageView;
-import android.widget.LinearLayout;
 import android.widget.TextView;
 
 import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Ikonki przy zegarze na każdym ekranie (od 1.11, trzy od 1.18):
+ * Ikonki przy zegarze na każdym ekranie (od 1.11, cztery od 1.25 – doszedł mikrofon asystenta):
  *  • dwa suwaki – „Szybkie ustawienia” (jasność, wygląd, wygaszenie, Bluetooth),
  *  • stos aplikacji (od 1.12.1, zamiast Wi-Fi – radio łączy się z hotspotem samo) – otwiera panel „Otwarte aplikacje” (od 1.14 własny, OtwarteAplikacje)
  *    (karty, zamykanie przesunięciem, „Wyczyść wszystko”); radio nie ma takiego przycisku, był tylko na jego pulpicie,
  *  • teczka – jazda służbowa: stuknięcie zaczyna zapis trasy (teczka w kolorze akcentu), drugie stuknięcie pyta o koniec.
- * Ekran wskazuje zegar (kotwicę); ikonki same stają obok jego cyfr – z prawej albo z lewej, poziomo albo jedna pod drugą –
+ * Ekran wskazuje zegar (kotwicę); ikonki same stają obok jego cyfr – z prawej albo z lewej, w rzędzie albo dwa na dwa –
  * i w kolorze zegara, więc pasują do każdego wyglądu. Przesuwają się, gdy zmienia się szerokość godziny.
  */
 final class StatusIkony {
@@ -38,12 +37,13 @@ final class StatusIkony {
 
     private final Glowna g;
     private final List<Kotwica> kotwice = new ArrayList<>();
-    private LinearLayout grupa;
-    private FrameLayout szybkie, stos, teczka;
+    private FrameLayout grupa;
+    private FrameLayout szybkie, stos, teczka, mik;
     /** Ekran Pogoda: ciemne szkło pod ikonkami zamiast barw wyglądu – leżą na niebie. */
     boolean naNiebie = false;
-    private ImageView ivSzybkie, ivStos, ivTeczka;
-    private int rozm = 42, odst = 10;
+    private ImageView ivSzybkie, ivStos, ivTeczka, ivMik;
+    private static final int MIK_X = 1050;
+    private int rozm = 42, odst = 10, ileIkon = 4;
     /** Ciaśniejsze ikonki – gdy obok zegara jest mało miejsca (karta w „Mapie”). */
     StatusIkony male() { rozm = 38; odst = 6; return this; }
     private Kotwica aktywna;
@@ -53,7 +53,7 @@ final class StatusIkony {
 
     StatusIkony(Glowna g) { this.g = g; }
 
-    /** Ikonki obok tego zegara. zLewej – przed cyframi (zegar wyrównany do prawej); pion – jedna pod drugą. */
+    /** Ikonki obok tego zegara. zLewej – przed cyframi (zegar wyrównany do prawej); pion – dwa na dwa. */
     StatusIkony przy(TextView zegar, boolean zLewej, boolean pion) { return przy(zegar, zLewej, pion, null); }
 
     /** Jak wyżej, ale tylko gdy warunek jest spełniony (np. duża liczba w „Szybie” to zegar tylko bez prowadzenia). */
@@ -74,8 +74,8 @@ final class StatusIkony {
     void dodaj() {
         FrameLayout e = g.ekran;
         if (kotwice.isEmpty() || e == null) return;
-        grupa = Ui.poziom(g, odst);
-        grupa.setGravity(Gravity.CENTER);
+        if (kotwice.get(0).pion) { rozm = 40; odst = 6; }
+        grupa = new FrameLayout(g);
         szybkie = new FrameLayout(g);
         ivSzybkie = new ImageView(g);
         szybkie.addView(ivSzybkie, new FrameLayout.LayoutParams(24, 24, Gravity.CENTER));
@@ -89,12 +89,18 @@ final class StatusIkony {
         ivTeczka = new ImageView(g);
         teczka.addView(ivTeczka, new FrameLayout.LayoutParams(24, 24, Gravity.CENTER));
         teczka.setOnClickListener(v -> teczka());
+        mik = new FrameLayout(g); ivMik = new ImageView(g);
+        boolean osobno = g.biezacy.equals("start") && g.m.styl.equals(StartNowy.CERAMIKA);   // „Ceramika”: obok daty jest wcięcie, mikrofon stoi przy pogodzie
+        mik.addView(ivMik, new FrameLayout.LayoutParams(osobno ? 30 : 24, osobno ? 30 : 24, Gravity.CENTER));
+        mik.setOnClickListener(v -> Asystent.zacznij(g, "przycisk")); StartNowy.nacisk(mik);
         StartNowy.nacisk(stos);
         StartNowy.nacisk(teczka);
         // większe pole dotyku niż widać (radio w jeździe)
-        grupa.addView(szybkie, new LinearLayout.LayoutParams(rozm, rozm));
-        grupa.addView(stos, new LinearLayout.LayoutParams(rozm, rozm));
-        grupa.addView(teczka, new LinearLayout.LayoutParams(rozm, rozm));
+        grupa.addView(szybkie, new FrameLayout.LayoutParams(rozm, rozm));
+        grupa.addView(stos, new FrameLayout.LayoutParams(rozm, rozm));
+        grupa.addView(teczka, new FrameLayout.LayoutParams(rozm, rozm));
+        if (osobno) Ui.w(e, mik, MIK_X, 12, 58, 58); else grupa.addView(mik, new FrameLayout.LayoutParams(rozm, rozm));
+        ileIkon = osobno ? 3 : 4;
         grupa.setVisibility(View.INVISIBLE);
         nakladka = new FrameLayout(g) {
             @Override protected void onMeasure(int w, int h) { kierunek(); super.onMeasure(w, h); }
@@ -112,15 +118,21 @@ final class StatusIkony {
         kotwice.clear();
     }
 
-    /** Przed mierzeniem: przy którym zegarze stoją ikonki – od tego zależy, czy poziomo, czy jedna pod drugą, i ich kolor. */
+    /** Przed mierzeniem: przy którym zegarze stoją ikonki – od tego zależy, czy w rzędzie, czy dwa na dwa, i ich kolor. */
     private void kierunek() {
         Kotwica k = wybierz();
         if (k == null || k == aktywna) return;
         aktywna = k;
-        grupa.setOrientation(k.pion ? LinearLayout.VERTICAL : LinearLayout.HORIZONTAL);
+        for (int i = 0; i < grupa.getChildCount(); i++) {
+            FrameLayout.LayoutParams p = (FrameLayout.LayoutParams) grupa.getChildAt(i).getLayoutParams();
+            p.leftMargin = (kwadrat(k) ? i % 2 : i) * (rozm + odst); p.topMargin = kwadrat(k) ? i / 2 * (rozm + odst) : 0; grupa.getChildAt(i).setLayoutParams(p);
+        }
         int kol = k.v.getCurrentTextColor();
         if (kol != kolor) { kolor = kol; odswiez(); }
     }
+
+    /** Cztery ikonki dwa na dwa tam, gdzie obok zegara jest wąsko. */
+    private boolean kwadrat(Kotwica k) { return k.pion || ileIkon == 4 && !k.zLewej && g.m.styl.equals(StartNowy.MAPA); }
 
     private Kotwica wybierz() {
         for (Kotwica k : kotwice) {
@@ -158,7 +170,7 @@ final class StatusIkony {
         v.getPaint().getTextBounds("0", 0, 1, cyfra);
         float srodek = v.getBaseline() + (cyfra.top + cyfra.bottom) / 2f;
         int odstep = Math.round(Math.max(12, v.getTextSize() * 0.14f));
-        int dl = rozm * 3 + 2 * odst, gw = k.pion ? rozm : dl, gh = k.pion ? dl : rozm;
+        int gw = kwadrat(k) ? 2 * rozm + odst : rozm * ileIkon + (ileIkon - 1) * odst, gh = kwadrat(k) ? gw : rozm;
         int nx = Math.round(k.zLewej ? x + lewy - odstep - gw : x + prawy + odstep);
         int ny = Math.round(y + srodek - gh / 2f);
         // w trakcie układania warstwy – same marginesy, bez ponownego requestLayout
@@ -208,6 +220,8 @@ final class StatusIkony {
         ivStos.setAlpha(1f);
         stos.setBackground(cer ? Ceramika.owal(m.ciemny) : tlo(false));
         stos.setContentDescription("Otwarte aplikacje");
+        ivMik.setImageResource(R.drawable.ic_mik); ivMik.setColorFilter(ileIkon == 3 ? m.akcent : kolor);
+        mik.setBackground(cer ? Ceramika.owal(m.ciemny) : tlo(false)); mik.setContentDescription("Powiedz polecenie");
         boolean trwa = Kilometrowka.trwa(g);
         ivTeczka.setImageResource(R.drawable.ic_teczka);
         ivTeczka.setColorFilter(trwa ? m.naAkc : kolor);

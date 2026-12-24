@@ -18,13 +18,27 @@ radio.zet | Radio ZET | (włącz|puść|) (radio zet|zet)
 radio.eska | Radio Eska | (włącz|puść|) (eska|radio eska|eskę)
 radio.trojka | Trójka | (włącz|puść|) (trójkę|trójka|program trzeci)
 radio.jedynka | Jedynka | (włącz|puść|) (jedynkę|jedynka|program pierwszy)
+radio.maxx | RMF MAXX | (włącz|puść|) (maxx|rmf maxx|radio maxx|er em ef maxx)
+radio.classic | RMF Classic | (włącz|puść|) (classic|rmf classic|radio classic)
+radio.plus | Radio Plus | (włącz|puść|) radio plus
+radio.zlote | Złote Przeboje | (włącz|puść|) (złote przeboje|radio złote przeboje)
+radio.vox | VOX FM | (włącz|puść|) (vox|radio vox|vox fm)
+radio.tok | TOK FM | (włącz|puść|) (tok fm|radio tok fm)
+radio.maryja | Radio Maryja | (włącz|puść|) radio maryja
+radio.eskarock | ESKA ROCK | (włącz|puść|) (eska rock|eskę rock|radio eska rock)
+radio.melo | Meloradio | (włącz|puść|) (melo radio|radio melo)
+radio.chilli | Chillizet | (włącz|puść|) (chilli zet|radio chilli zet)
+radio.wnet | Radio Wnet | (włącz|puść|) radio wnet
+radio.pogoda | Radio Pogoda | (włącz|puść) radio pogoda
+radio.krakow | Radio Kraków | (włącz|puść|) radio kraków
+radio.dwojka | Dwójka | (włącz|puść|) (dwójkę|dwójka|program drugi)
 radio.lublin | Radio Lublin | (włącz|puść|) radio lublin
 dzwiek.bas+ | Więcej basu | więcej (basu|basów); (zwiększ|podkręć) (bas|basy); mocniejszy bas
 dzwiek.bas- | Mniej basu | mniej (basu|basów); zmniejsz (bas|basy); za dużo basu
 dzwiek.sopran+ | Więcej wysokich | więcej wysokich (tonów|); więcej sopranów
 dzwiek.sopran- | Mniej wysokich | mniej wysokich (tonów|); mniej sopranów
 dzwiek.korektor | Korektor | (otwórz|włącz|pokaż|) korektor; ustawienia dźwięku
-tel.zadzwon | Zadzwoń | (zadzwoń|dzwoń|połącz|połączyć) (mnie z|do) (mamy|mamą|taty|ojca|żony|narzeczonej|brata|siostry|babci|dziadka|kolegi|szefa|domu|pracy|dziewczyny); wybierz numer
+tel.zadzwon | Zadzwoń | (zadzwoń|dzwoń) do; połącz (mnie|) z; telefon do; (zadzwoń|dzwoń|połącz|połączyć) (mnie z|do) (mamy|mamą|taty|ojca|żony|narzeczonej|brata|siostry|babci|dziadka|kolegi|szefa|domu|pracy|dziewczyny); wybierz numer
 tel.oddzwon | Oddzwoń | (oddzwonić|zadzwoń) do ostatniego; oddzwonić; zadzwoń jeszcze raz; powtórz połączenie; kto dzwonił
 tel.odbierz | Odbierz | odbierz (telefon|połączenie|rozmowę|); (tak|) odbieram
 tel.odrzuc | Odrzuć | odrzuć (telefon|połączenie|rozmowę|); nie odbieraj; nie odbieram
@@ -34,6 +48,7 @@ kalendarz.nastepne | Następne spotkanie | (kiedy|o której|gdzie) (jest|mam|) n
 nawi.spotkanie | Trasa na spotkanie | (jedź|jedziemy|prowadź|zawieź mnie|trasa) na (następne|najbliższe|) spotkanie
 nawi.dom | Do domu | (jedź|jedziemy|jadę|prowadź|prowadź mnie|zawieź mnie|wracam|wracamy|trasa|nawigacja|nawigacja do|chcę jechać) do domu; do domu; wracamy do domu; jak dojechać do domu
 nawi.praca | Do pracy | (jedź|jedziemy|jadę|prowadź|zawieź mnie|trasa) do (pracy|biura|roboty)
+nawi.do | Prowadź | (jedź|jedziemy|prowadź|prowadź mnie|zawieź mnie|trasa|chcę jechać|nawigacja) (do|na|na ulicę|do miasta)
 nawi.koniec | Zakończ trasę | (zakończ|koniec|skończ|przerwij|wyłącz|anuluj) (trasę|trasy|nawigację|prowadzenie|nawigacji)
 nawi.ile | Ile zostało | ile (jeszcze|) (zostało|kilometrów|minut|czasu); daleko jeszcze; ile jeszcze (zostało|jedziemy|drogi|); (kiedy|o której) (będziemy|będę|dojedziemy) (na miejscu|); za ile (będziemy|dojedziemy|będę); jak daleko
 nawi.korki | Omiń korki | (omiń|omijaj|ominąć) (korki|korek|ten korek); (czy są|jakie są|sprawdź|pokaż) korki; (inna|szybsza) (droga|trasa); (szukaj|znajdź) (objazdu|objazd|innej drogi); objazd
@@ -67,26 +82,26 @@ otworz.youtube | YouTube | (otwórz|włącz|) (youtube|jutub|you tube)
 otworz.carplay | CarPlay | (otwórz|włącz|uruchom) (car play|telefon na ekranie)
 asystent.nic | Nieważne | nieważne; nic; anuluj; dziękuję; nie; zostaw; koniec
 asystent.pomoc | Co możesz | co (możesz|umiesz|potrafisz) (zrobić|powiedzieć|); pomoc; co mogę powiedzieć
-punkty.paliwo | Stacje paliw | {szukaj} (stacja paliw|stację paliw|stacja benzynowa|stację benzynową|stacji benzynowej|orlen|shell|bp); gdzie (zatankować|zatankuję); muszę zatankować; chcę zatankować; kończy się paliwo; jadę na rezerwie; tanie paliwo; najtańsze paliwo; stacja paliw po drodze
-punkty.myjnia | Myjnie | {szukaj} (myjnia|myjnię|myjni); chcę umyć auto; gdzie umyć (auto|samochód); brudne auto
+punkty.paliwo | Stacje paliw | {szukaj} (stacja paliw|stację paliw|stacja benzynowa|stację benzynową|stacji benzynowej|orlen|shell|bp); gdzie (zatankować|zatankuję); muszę zatankować; chcę zatankować; kończy się paliwo; jadę na rezerwie; tanie paliwo; najtańsze paliwo; stacja paliw po drodze; (najbliższa|najbliższy|najbliższe|znajdź|szukaj|gdzie jest|jedź do|prowadź do|zawieź mnie do|jedziemy do|chcę do|) (orlen|orlenu|shell|bp|lotos|lotosu|moya|mola|avia|circle k); (najbliższa|najbliższy|najbliższe|znajdź|szukaj|gdzie jest|jedź do|prowadź do|zawieź mnie do|jedziemy do|chcę do|) (stacji paliw|stacji benzynowej|stacja|stację)
+punkty.myjnia | Myjnie | {szukaj} (myjnia|myjnię|myjni); chcę umyć auto; gdzie umyć (auto|samochód); brudne auto; (najbliższa|najbliższy|najbliższe|znajdź|szukaj|gdzie jest|jedź do|prowadź do|zawieź mnie do|jedziemy do|chcę do|) (myjni)
 punkty.gumy | Wulkanizacja | {szukaj} (wulkanizacja|wulkanizację); złapałem gumę; mam gumę; przebita opona; wymiana opon; pękła opona
 punkty.kompresor | Kompresory | {szukaj} kompresor; napompować (koła|opony); sprawdzić ciśnienie w (kołach|oponach)
 punkty.przeglad | Stacje kontroli | {szukaj} (stacja kontroli|stację kontroli|stacja diagnostyczna); zrobić przegląd
 punkty.warsztat | Warsztaty | {szukaj} (warsztat|mechanik|mechanika); zepsuł mi się samochód; auto się zepsuło; popsuło się auto
-punkty.wc | Toalety | {szukaj} (toaleta|toaletę|toalety|ubikacja|ubikację); (muszę|chcę) do (toalety|ubikacji|łazienki); chce mi się siku
+punkty.wc | Toalety | {szukaj} (toaleta|toaletę|toalety|ubikacja|ubikację); (muszę|chcę) do (toalety|ubikacji|łazienki); chce mi się siku; (najbliższa|najbliższy|najbliższe|znajdź|szukaj|gdzie jest|jedź do|prowadź do|zawieź mnie do|jedziemy do|chcę do|) (toalety)
 punkty.mop | Miejsca odpoczynku | {szukaj} miejsce odpoczynku; (zróbmy|zrób|robimy) (przerwę|postój); (chcę|muszę) odpocząć; miejsce na postój
-punkty.parking | Parkingi | {szukaj} (parking|parkingi|parkingu|miejsce do parkowania); gdzie (mogę zaparkować|postawić auto|jest miejsce); muszę zaparkować; darmowy parking
-punkty.fastfood | Fast foody | {szukaj} (fast food|kebab|pizza|pizzę|burger|hamburger|hot dog); do maka; jedziemy do maka
-punkty.kawiarnia | Kawiarnie | {szukaj} (kawiarnia|kawiarnię|kawiarni|kawa|kawę); (napiłbym się|napił bym się|chcę|mam ochotę na) (kawy|kawę); kawa po drodze; chce mi się (kawy|pić)
-punkty.restauracja | Restauracje | {szukaj} (restauracja|restaurację|restauracji|obiad|coś do jedzenia|jakieś jedzenie); (jestem|jesteśmy) (głodny|głodni|głodna); chce mi się jeść; (restauracja|restaurację) po drodze; (zjadłbym|chcę zjeść|gdzie zjeść) (coś|obiad|) (po drodze|dobrego|); gdzie można (tu|) zjeść
-punkty.hotel | Noclegi | {szukaj} (hotel|nocleg|motel|pensjonat); gdzie (przenocować|spać)
-punkty.bankomat | Bankomaty | {szukaj} (bankomat|bank|bankomatu); wypłacić (pieniądze|gotówkę); potrzebuję gotówki
-punkty.paczkomat | Paczkomaty | {szukaj} (paczkomat|paczkomaty|paczkomatu); (odebrać|nadać|odbieram) paczkę
+punkty.parking | Parkingi | {szukaj} (parking|parkingi|parkingu|miejsce do parkowania); gdzie (mogę zaparkować|postawić auto|jest miejsce); muszę zaparkować; darmowy parking; (najbliższa|najbliższy|najbliższe|znajdź|szukaj|gdzie jest|jedź do|prowadź do|zawieź mnie do|jedziemy do|chcę do|) (parkingu)
+punkty.fastfood | Fast foody | {szukaj} (fast food|kebab|pizza|pizzę|burger|hamburger|hot dog); do maka; jedziemy do maka; (najbliższa|najbliższy|najbliższe|znajdź|szukaj|gdzie jest|jedź do|prowadź do|zawieź mnie do|jedziemy do|chcę do|) (maka|mcdonald|mcdonalda|kfc|burger king|burger kinga|subway)
+punkty.kawiarnia | Kawiarnie | {szukaj} (kawiarnia|kawiarnię|kawiarni|kawa|kawę); (napiłbym się|napił bym się|chcę|mam ochotę na) (kawy|kawę); kawa po drodze; chce mi się (kawy|pić); (najbliższa|najbliższy|najbliższe|znajdź|szukaj|gdzie jest|jedź do|prowadź do|zawieź mnie do|jedziemy do|chcę do|) (starbucks|costa)
+punkty.restauracja | Restauracje | {szukaj} (restauracja|restaurację|restauracji|obiad|coś do jedzenia|jakieś jedzenie); (jestem|jesteśmy) (głodny|głodni|głodna); chce mi się jeść; (restauracja|restaurację) po drodze; (zjadłbym|chcę zjeść|gdzie zjeść) (coś|obiad|) (po drodze|dobrego|); gdzie można (tu|) zjeść; (najbliższa|najbliższy|najbliższe|znajdź|szukaj|gdzie jest|jedź do|prowadź do|zawieź mnie do|jedziemy do|chcę do|) (restauracji)
+punkty.hotel | Noclegi | {szukaj} (hotel|nocleg|motel|pensjonat); gdzie (przenocować|spać); (najbliższa|najbliższy|najbliższe|znajdź|szukaj|gdzie jest|jedź do|prowadź do|zawieź mnie do|jedziemy do|chcę do|) (hotelu)
+punkty.bankomat | Bankomaty | {szukaj} (bankomat|bank|bankomatu); wypłacić (pieniądze|gotówkę); potrzebuję gotówki; (najbliższa|najbliższy|najbliższe|znajdź|szukaj|gdzie jest|jedź do|prowadź do|zawieź mnie do|jedziemy do|chcę do|) (bankomatu)
+punkty.paczkomat | Paczkomaty | {szukaj} (paczkomat|paczkomaty|paczkomatu); (odebrać|nadać|odbieram) paczkę; (najbliższa|najbliższy|najbliższe|znajdź|szukaj|gdzie jest|jedź do|prowadź do|zawieź mnie do|jedziemy do|chcę do|) (inpost|inpostu|paczkomatu)
 punkty.poczta | Poczta | {szukaj} (poczta|pocztę|poczty)
 punkty.urzad | Urzędy | {szukaj} (urząd|urząd miasta|urzędu|sąd|starostwo)
-punkty.budowlany | Sklepy budowlane | {szukaj} (sklep budowlany|market budowlany|castorama)
-punkty.galeria | Galerie handlowe | {szukaj} (galeria|galerię|galeria handlowa|centrum handlowe)
-punkty.market | Sklepy | {szukaj} (sklep|sklepu|supermarket|market|biedronka|biedronkę|lidl|żabka|żabkę|kaufland); (muszę|chcę) zrobić zakupy; zakupy
-punkty.szpital | Szpitale | {szukaj} (szpital|szpitala|pogotowie|lekarza|przychodnia|dentysta); jedź do szpitala
-punkty.apteka | Apteki | {szukaj} (apteka|aptekę|apteki); (muszę kupić|kupić|kup) (leki|lekarstwa)
+punkty.budowlany | Sklepy budowlane | {szukaj} (sklep budowlany|market budowlany|castorama); (najbliższa|najbliższy|najbliższe|znajdź|szukaj|gdzie jest|jedź do|prowadź do|zawieź mnie do|jedziemy do|chcę do|) (castorama|castoramy|leroy merlin|obi)
+punkty.galeria | Galerie handlowe | {szukaj} (galeria|galerię|galeria handlowa|centrum handlowe); (najbliższa|najbliższy|najbliższe|znajdź|szukaj|gdzie jest|jedź do|prowadź do|zawieź mnie do|jedziemy do|chcę do|) (galerii)
+punkty.market | Sklepy | {szukaj} (sklep|sklepu|supermarket|market|biedronka|biedronkę|lidl|żabka|żabkę|kaufland); (muszę|chcę) zrobić zakupy; zakupy; (najbliższa|najbliższy|najbliższe|znajdź|szukaj|gdzie jest|jedź do|prowadź do|zawieź mnie do|jedziemy do|chcę do|) (biedronka|biedronki|biedronkę|lidl|lidla|żabka|żabki|kaufland|auchan|carrefour|carrefoura|stokrotka|stokrotki|dino|netto|aldi|lewiatan|lewiatana|sklepu)
+punkty.szpital | Szpitale | {szukaj} (szpital|szpitala|pogotowie|lekarza|przychodnia|dentysta); jedź do szpitala; (najbliższa|najbliższy|najbliższe|znajdź|szukaj|gdzie jest|jedź do|prowadź do|zawieź mnie do|jedziemy do|chcę do|) (szpitala)
+punkty.apteka | Apteki | {szukaj} (apteka|aptekę|apteki); (muszę kupić|kupić|kup) (leki|lekarstwa); (najbliższa|najbliższy|najbliższe|znajdź|szukaj|gdzie jest|jedź do|prowadź do|zawieź mnie do|jedziemy do|chcę do|) (apteki)
 punkty.policja | Policja | {szukaj} (policja|policję|komisariat|komenda)

@@ -182,7 +182,7 @@ final class Stacje {
 
     static Stacja katalogDo(Context c, String id) { wczytaj(c); return katalog(id); }
 
-    private static Stacja kopia(Stacja k, int f, int sila) {
+    static Stacja kopia(Stacja k, int f, int sila) {
         Stacja s = new Stacja(); s.id = k.id; s.nazwa = k.nazwa; s.kafel = k.kafel; s.logo = k.logo; s.f = f; s.sila = sila;
         s.rds.addAll(k.rds); s.szukaj.addAll(k.szukaj); s.url.addAll(k.url);
         return s;

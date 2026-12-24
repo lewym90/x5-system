@@ -1,8 +1,8 @@
 # X5 System
 
-## ⬇️ [POBIERZ X5 SYSTEM 1.24 (stuknij tutaj)](https://github.com/lewym90/x5-system/raw/main/pobierz/x5-system.apk)
+## ⬇️ [POBIERZ X5 SYSTEM 1.25 (stuknij tutaj)](https://github.com/lewym90/x5-system/raw/main/pobierz/x5-system.apk)
 
-**Aktualna wersja: 1.24** (24.12.2026). Numer wersji widać w X5 System: Ustawienia → System. Od 1.10 kolejne wersje instalują się jednym stuknięciem w pigułkę „Nowa wersja” na ekranie.
+**Aktualna wersja: 1.25** (24.12.2026). Numer wersji widać w X5 System: Ustawienia → System. Od 1.10 kolejne wersje instalują się jednym stuknięciem w pigułkę „Nowa wersja” na ekranie.
 
 **Mapa Polski bez internetu:** [wydanie „mapa-polska”](https://github.com/lewym90/x5-system/releases/tag/mapa-polska) – pobierasz ją w X5 System: Ustawienia → Mapa → Mapa Polski w radiu → Pobierz (ok. 0,9 GB, najlepiej przez Wi-Fi). GitHub odświeża ją co miesiąc.
 
@@ -25,6 +25,13 @@ Działa jak zwykła aplikacja (nie zastępuje ekranu fabrycznego). Radio, telefo
 **Wersja 1.4.3:** mapa Polski bez internetu na kafelku mapy na Starcie – pozycja i okolica widać bez zasięgu (ulice z nazwami, budynki, lasy, woda, tory). Poza Polską mapa dalej z internetu.
 
 **Wersja 1.5:** głos nawigacji już nie wyłącza radia ani muzyki z iPhone'a – na czas komunikatu muzyka się ścisza, a jeśli mimo to stanie, X5 System sam włącza ją z powrotem (Ustawienia → Nawigacja → „Głos nawigacji a muzyka”: ściszaj / zatrzymaj i wznów / mów na muzykę, przycisk „Posłuchaj”). Nawigacja płynniejsza: na radiu jakość „Radio” (ok. 5 razy więcej klatek w pomiarze). Mapa na Starcie obraca się w kierunku jazdy – droga przed autem zawsze u góry, płynny obrót i przesuw, nazwy ulic zawsze czytelne; kompas usunięty. Ustawienia przewijają się palcem.
+
+**Wersja 1.25:** asystent „Hej BMW” i osobne głośności.
+- Powiedz „Hej BMW” albo stuknij mikrofon przy zegarze. X5 pokaże „Słucham”, a potem „Usłyszałem…” i po 3 sekundach sam wykona polecenie. „Nie, powiem jeszcze raz” cofa pomyłkę.
+- Ponad 100 poleceń: nawigacja (dom, praca, ulice w okolicy z numerem, polskie miasta, sklepy i stacje), dzwonienie do kontaktów, radio i muzyka, pogoda, Kalendarz, tankowanie, ekran.
+- Gdy X5 nie jest pewny, pyta zamiast zgadywać. Przy kilku trafieniach wystarczy powiedzieć „pierwsza”, „druga” albo „trzecia”.
+- Wszystko liczy radio, głos nie idzie do internetu. X5 słucha tylko wtedy, gdy jest na ekranie, i nie słucha w czasie rozmów. Wyłącznik: Ustawienia → System.
+- Szybkie ustawienia mają trzy suwaki: muzyka, nawigacja i rozmowy.
 
 **Wersja 1.24:** Radio FM zna stacje w całej Polsce.
 - Lista stacji i ulubione dopasowują się do miejsca, w którym jest auto, bez szukania i bez internetu. X5 liczy to z wykazu nadajników UKE (1266 nadajników, 155 stacji).

@@ -28,10 +28,15 @@ final class Sluch {
     private static final int HZ = 16000, KAWALEK = HZ / 10, CISZA = 6, NAJDLUZEJ = 70;
     private static final String[] KANAL = { "lewy", "prawy", "oba" };
 
-    interface Stan { void mow(); void poziom(int p); void slysze(String t); boolean przerwane(); }
+    interface Stan { void mow(); void poziom(int p); void slysze(String t); boolean przerwane();
+        /** Druga lista słów dla tego samego nagrania („zadzwoń do…” → kontakty, „jedź na…” → ulice i miasta); null = polecenie wystarczy. */
+        default Nazwy nazwy(String tekst) { return null; }
+        /** Kierowca skończył mówić, X5 liczy. */
+        default void licze() { }
+    }
 
     static final class Wynik {
-        TorMowy.Wynik mowa; String blad, opis = ""; double[] odstep = new double[3]; int kanal = SREDNIA; short[][] nagranie; long odpowiedzMs;
+        TorMowy.Wynik mowa; String blad, opis = ""; double[] odstep = new double[3]; int kanal = SREDNIA; short[][] nagranie; long odpowiedzMs; Nazwy slownik; Nazwy.Razem nazwa;
         boolean pewny() { return mowa != null && mowa.pewny(); }
         double najlepszyOdstep() { return odstep[kanal]; }
     }
@@ -65,13 +70,16 @@ final class Sluch {
     }
 
     /** Czeka na polecenie (nie na wątku ekranu). */
-    static Wynik sluchaj(Context c, int zrodlo, Stan s) {
+    static Wynik sluchaj(Context c, int zrodlo, Stan s) { return sluchaj(c, zrodlo, null, NAJDLUZEJ, s); }
+
+    /** inne: krótki słownik zamiast wszystkich poleceń („pierwsza”, „druga”…); najdluzej w 0,1 s. */
+    static Wynik sluchaj(Context c, int zrodlo, Polecenia inne, int najdluzej, Stan s) {
         Wynik w = new Wynik();
         AudioRecord ar = null;
         TorMowy a = null, b = null;
         try {
             org.vosk.Model m = Mowa.model(c);
-            Polecenia pol = polecenia(c);
+            Polecenia pol = inne != null ? inne : polecenia(c);
             int hz = 48000, kan = 2;
             for (int i = 0; i < 4 && ar == null && !s.przerwane(); i++) {      // mikrofon mógł jeszcze nie być oddany
                 hz = 48000; kan = 2; ar = otworz(zrodlo, hz, AudioFormat.CHANNEL_IN_STEREO);
@@ -88,7 +96,7 @@ final class Sluch {
             List<float[][]> wszystko = new ArrayList<>();
             TorMowy.KoniecZdania kz = new TorMowy.KoniecZdania();
             long koniec = 0;
-            for (int i = 0; i < NAJDLUZEJ && !s.przerwane(); i++) {
+            for (int i = 0; i < najdluzej && !s.przerwane(); i++) {
                 int jest = 0; long t0 = System.currentTimeMillis();
                 while (jest < we.length && System.currentTimeMillis() - t0 < 2000) {
                     int r = ar.read(we, jest, we.length - jest);
@@ -110,6 +118,7 @@ final class Sluch {
             koniec = System.currentTimeMillis();
             ar.stop(); ar.release(); ar = null;
             if (s.przerwane()) { w.blad = ""; return w; }
+            s.licze();
             TorMowy.Wynik wa = a.koniec(), wb = b.koniec();
             a = b = null;
             w.mowa = TorMowy.lepszy(wa, wb);
@@ -127,6 +136,11 @@ final class Sluch {
                 if (d.ocena() >= w.mowa.ocena()) w.mowa = d;
                 w.kanal = naj;
                 Motyw.prefs(c).edit().putInt(P_KANAL, naj).apply();
+            }
+            Nazwy nz = w.mowa.blad == null && !s.przerwane() ? s.nazwy(w.mowa.tekst) : null;
+            if (nz != null) {
+                w.slownik = nz; w.nazwa = nz.razem(TorMowy.nazwy(m, nz.gramatyka, ca[w.kanal]));
+                o.append("\n    nazwy (").append(nz.ile()).append("): ").append(w.nazwa.l.size()).append(w.nazwa.pewne ? " pewna" : " niepewna");
             }
             w.odpowiedzMs = System.currentTimeMillis() - koniec;
             w.opis = o.append("\n    odpowiedź po ").append(w.odpowiedzMs).append(" ms od końca nagrania").toString();

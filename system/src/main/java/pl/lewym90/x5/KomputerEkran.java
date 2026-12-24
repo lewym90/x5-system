@@ -79,7 +79,7 @@ final class KomputerEkran {
             b.setOnClickListener(v -> { karta = nr; wyborZrobione = false; g.zbuduj(); });
             r.addView(b, Ui.lpW(0, Ui.MATCH, 1));
         }
-        Ui.w(e, r, 296, m.klasyczny() ? 12 : 17, 644, 52);
+        if (m.klasyczny()) Ui.w(e, r, 296, 12, 644, 52); else Ui.w(e, r, 262, 17, 612, 52);
     }
 
     private FrameLayout pole(int px, int py, int pw, int ph, boolean kafel) {
@@ -442,11 +442,12 @@ final class KomputerEkran {
     }
 
     /** Tankowanie: nowe (przebieg podpowiada GPS) albo poprawka wpisu z listy. */
-    void tankuje(Komputer.Tank stare) {
+    void tankuje(Komputer.Tank stare) { tankuje(stare, ""); }
+    void tankuje(Komputer.Tank stare, String litry) {
         Formularz f = new Formularz(stare == null ? "Tankuję" : "Popraw tankowanie");
         List<Komputer.Tank> tk = Komputer.tankowania(g);
         double prz = Komputer.przebieg(g);
-        f.pola.add(new Pole("Litry", "l", Pole.ULAMEK, stare == null ? "" : Komputer.litry(stare.l), false));
+        f.pola.add(new Pole("Litry", "l", Pole.ULAMEK, stare == null ? litry : Komputer.litry(stare.l), false));
         f.pola.add(new Pole("Cena za litr", "zł", Pole.ULAMEK, stare == null ? (tk.isEmpty() ? "" : Komputer.ulamek(tk.get(tk.size() - 1).cena, 2)) : Komputer.ulamek(stare.cena, 2), false));
         f.pola.add(new Pole("Przebieg", stare == null && prz >= 0 ? "km, podpowiada GPS" : "km z licznika", Pole.CALA, stare == null ? (prz >= 0 ? String.valueOf(Math.round(prz)) : "") : String.valueOf(Math.round(stare.km)), false));
         f.a = "Do pełna"; f.b = "Nie do pełna"; f.aWybrane = stare == null || stare.pelno;

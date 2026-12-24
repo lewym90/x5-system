@@ -113,6 +113,7 @@ final class PasekGlosnosci {
     static void zmiana(int v) {
         if (v == glosnosc) return;
         glosnosc = v; if (v > max) max = v;
+        Glowna g = Glowna.ja; if (g != null && g.szybkie != null && g.szybkie.otwarty()) { g.szybkie.glosnosc(v, max); return; }
         if (System.currentTimeMillis() < cichoDo) return;
         if (v > 0) wyciszone = false;
         muzyka();
@@ -184,6 +185,7 @@ final class PasekGlosnosci {
         H.removeCallbacks(CHOWAJ); H.postDelayed(CHOWAJ, 3500);   // odrobinę dłużej niż fabryczny
     }
 
+    static boolean widzi() { return nasluch != null; }
     static boolean widac() { return w != null && w.getVisibility() == View.VISIBLE; }
 
     /** Pasek wypełnienia: gładki, bez przebudowy układu przy każdym naciśnięciu. */

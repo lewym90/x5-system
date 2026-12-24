@@ -375,6 +375,9 @@ final class Rozmowa {
         try { AudioManager a = (AudioManager) app.getSystemService(Context.AUDIO_SERVICE); glosMax = Math.max(1, a.getStreamMaxVolume(AudioManager.STREAM_VOICE_CALL)); glos = a.getStreamVolume(AudioManager.STREAM_VOICE_CALL); } catch (Throwable ignored) { }
     }
 
+    static int maksGlos(Context c) { if (app == null) app = c.getApplicationContext(); if (glos < 0) czytajGlos(); return glosMax; }
+    static int czytajGlos(Context c) { if (app == null) app = c.getApplicationContext(); czytajGlos(); return Math.max(1, glos); }
+    static void ustawGlos(Context c, int v) { if (app == null) app = c.getApplicationContext(); ustawGlos(v); }
     static void ustawGlos(int v) {
         final int x = Math.max(1, Math.min(glosMax, v)); glos = x;
         ROB.execute(() -> { if (x != glos) return; AudioManager a = (AudioManager) app.getSystemService(Context.AUDIO_SERVICE); for (int s : new int[] { AudioManager.STREAM_VOICE_CALL, 6 }) try { a.setStreamVolume(s, x, 0); } catch (Throwable t) { log("głośność rozmowy: " + t.getClass().getSimpleName()); } });

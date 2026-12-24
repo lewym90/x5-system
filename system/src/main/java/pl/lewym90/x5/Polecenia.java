@@ -21,7 +21,7 @@ import java.util.Set;
  */
 final class Polecenia {
     static final class Wynik {
-        String id, nazwa = ""; double pewnosc; boolean remis;
+        String id, nazwa = "", id2, nazwa2 = "", tekst = ""; double pewnosc, pewnosc2; boolean remis;   // id2: drugie najbliższe, na pytanie „o co chodziło?”
         @Override public String toString() { return id == null ? "nic" : id + " " + Math.round(pewnosc * 100) + "%" + (remis ? " (niejednoznaczne)" : ""); }
     }
     private static final class Zwrot { int nr; int[] s; double waga; }
@@ -32,7 +32,7 @@ final class Polecenia {
     private static final double OBCE = 0.34;                       // waga słowa, którego nie ma w żadnym zwrocie
 
     final String gramatyka;                                         // dla rozpoznawania mowy
-    private final List<String> id = new ArrayList<>(), nazwy = new ArrayList<>(), slowa = new ArrayList<>();
+    private final List<String> id = new ArrayList<>(), nazwy = new ArrayList<>(), slowa = new ArrayList<>(), teksty = new ArrayList<>();
     private final List<Zwrot> zwroty = new ArrayList<>();
     private final double[] waga;
 
@@ -46,7 +46,7 @@ final class Polecenia {
             id.add(p.getString(0)); nazwy.add(p.getString(1));
             Set<Integer> w = new HashSet<>();
             for (int j = 0; j < z.length(); j++) {
-                gr.put(z.getString(j));
+                gr.put(z.getString(j)); if (p.getString(0).startsWith("nawi") || p.getString(0).startsWith("punkty")) teksty.add(z.getString(j));
                 LinkedHashSet<Integer> s = new LinkedHashSet<>();
                 for (String x : slowa(z.getString(j))) { Integer n = nr.get(x); if (n == null) { nr.put(x, n = slowa.size()); slowa.add(x); } s.add(n); }
                 if (!bylo.add(i + " " + s)) continue;
@@ -91,7 +91,7 @@ final class Polecenia {
     }
 
     Wynik rozumiej(String tekst) {
-        Wynik w = new Wynik();
+        Wynik w = new Wynik(); w.tekst = tekst;
         LinkedHashSet<String> s = new LinkedHashSet<>(Arrays.asList(slowa(tekst)));
         if (s.isEmpty()) return w;
         double suma = 0;
@@ -101,19 +101,31 @@ final class Polecenia {
             for (int i = 0; i < trafia.length; i++) { double p = podobne(slowa.get(i), x); if (p > trafia[i]) trafia[i] = p; if (p == 1) q = waga[i]; }
             suma += WTRACENIA.contains(x) ? .08 : q;
         }
-        double naj = 0; int nr = -1; double drugi = 0;
+        double naj = 0; int nr = -1, nr2 = -1; double drugi = 0;
         for (Zwrot z : zwroty) {
             double h = 0;
             for (int n : z.s) h += waga[n] * trafia[n];
             if (h == 0) continue;
             double f = 2 * h / (suma + z.waga);
-            if (f > naj + 1e-9) { if (z.nr != nr) drugi = naj; naj = f; nr = z.nr; }
-            else if (z.nr != nr && f > drugi) drugi = f;
+            if (f > naj + 1e-9) { if (z.nr != nr) { drugi = naj; nr2 = nr; } naj = f; nr = z.nr; }
+            else if (z.nr != nr && f > drugi) { drugi = f; nr2 = z.nr; }
         }
         if (nr < 0) return w;
-        w.id = id.get(nr); w.nazwa = nazwy.get(nr); w.pewnosc = Math.min(1, naj); w.remis = naj - drugi < 0.02;
+        w.id = id.get(nr); w.nazwa = nazwy.get(nr); w.pewnosc = Math.min(1, naj); w.remis = naj - drugi < 0.02; if (nr2 >= 0) { w.id2 = id.get(nr2); w.nazwa2 = nazwy.get(nr2); w.pewnosc2 = drugi; }
         return w;
     }
+
+    /** Cele, które X5 zna z nazwy („domu”, „biedronki”, „stacji paliw”) – do drugiego słuchania zdań „jedź do…”. */
+    List<String> cele() {
+        Set<String> w = new LinkedHashSet<>();
+        for (int i = 0; i < teksty.size(); i++) { String t = teksty.get(i); for (String p : new String[] { "jedź do ", "jedź na ", "prowadź do " }) if (t.startsWith(p) && t.length() > p.length()) w.add(t.substring(p.length())); }
+        w.remove("miasta"); w.remove("ulicę");
+        return new ArrayList<>(w);
+    }
+
+    /** O jeździe albo dzwonieniu mówi już pierwsze słowo – reszty zdania X5 słucha drugi raz, wśród nazw. */
+    static boolean oJezdzie(String t) { return (" " + prosto(t)).matches(".* (jedz|jedziemy|prowadz|zawiez|trasa|jechac|nawigacja)( .*)?") && !prosto(t).matches("(wylacz|zakoncz|koniec|skoncz|wycisz|przerwij|anuluj|omijaj|omin|inna|szybsza|jak|pokaz|otworz|wlacz|ile).*"); }
+    static boolean oDzwonieniu(String t) { return (" " + prosto(t)).matches(".* (zadzwon|dzwon|polacz|polaczyc|telefon) (do|z|mnie).*"); }
 
     int ile() { return id.size(); }
     boolean zna(String i) { return id.contains(i); }

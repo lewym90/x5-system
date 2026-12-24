@@ -438,12 +438,16 @@ final class Nawigacja {
             tts.setSpeechRate(Math.max(0.5f, Math.min(2f, tempo)));
             tts.setPitch(Math.max(0.5f, Math.min(2f, ton)));
             Bundle b = new Bundle();
-            b.putFloat(TextToSpeech.Engine.KEY_PARAM_VOLUME, Math.max(0f, Math.min(1f, glosnosc)));
+            b.putFloat(TextToSpeech.Engine.KEY_PARAM_VOLUME, Math.max(0f, Math.min(1f, glosnosc)) * Glosnosci.mnoznik(g));
+            if (ttsSesja == 0) ttsSesja = ((android.media.AudioManager) g.getSystemService(android.content.Context.AUDIO_SERVICE)).generateAudioSessionId();
+            if (ttsSesja > 0) b.putInt(TextToSpeech.Engine.KEY_PARAM_SESSION_ID, ttsSesja);
+            Glosnosci.zwolnij(ttsWzm); ttsWzm = Glosnosci.wzmacniacz(g, ttsSesja);
             if (tts.speak(t, TextToSpeech.QUEUE_FLUSH, b, id) != TextToSpeech.SUCCESS) { koniecMowy(id); bledyMowy++; zdarzenieMowy(id, "error"); }
         } catch (Throwable e) { koniecMowy(id); bledyMowy++; zdarzenieMowy(id, "error"); }
     }
 
     /** Komunikat X5 System (SMS z iPhone'a) głosem telefonu – ze ściszeniem muzyki jak wskazówka nawigacji. */
+    private int ttsSesja = 0; private android.media.audiofx.LoudnessEnhancer ttsWzm;
     void powiedz(String t) {
         ttsStart();
         if (tts == null) return;

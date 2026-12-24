@@ -89,12 +89,12 @@ final class StartZegary extends StartNowy {
         tvData = t("", 19, SUB, b4);
         Ui.w(e, tvData, 41, 118, 300, 24);
         tvTemp = t("", 34, TXT, b4);
-        Ui.w(e, tvTemp, 330, 62, 200, 40);
+        Ui.w(e, tvTemp, 366, 62, 200, 40);
         tvPog = Ui.auto(t("", 17, SUB, b4), 14);
-        Ui.w(e, tvPog, 331, 106, 440, 22);
+        Ui.w(e, tvPog, 367, 106, 404, 22);
         View dot = new View(g);   // całe pole pogody – większe niż same litery
         g.doPogody(dot);
-        Ui.w(e, dot, 320, 52, 440, 84);
+        Ui.w(e, dot, 356, 52, 404, 84);
 
         predk = new Tarcza(g, b5, jasny);
         Ui.w(e, predk, 40, 150, 352, 352);

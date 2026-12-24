@@ -59,7 +59,7 @@ final class Glos {
     private final List<MediaController> grali = new ArrayList<>();
     private boolean muzykaGrala = false;
     private long tKoniec = 0;
-    private MediaPlayer gracz;
+    private MediaPlayer gracz; private android.media.audiofx.LoudnessEnhancer wzm;
     private Koniec graczKoniec;
 
     /** Skąd brać listę odtwarzaczy i jak je włączać (w testach podmieniane). */
@@ -219,6 +219,7 @@ final class Glos {
             mp.setDataSource(plik.getPath());
             mp.setOnPreparedListener(p -> {
                 if (gracz != p) return;
+                Glosnosci.ustaw(p, c); Glosnosci.zwolnij(wzm); wzm = Glosnosci.wzmacniacz(c, p.getAudioSessionId());
                 zacznij();
                 // chwila na ściszenie muzyki, zanim padnie pierwsze słowo
                 h.postDelayed(() -> { if (gracz == p) try { p.start(); } catch (Throwable e) { koniecGracza(p, false); } }, maFokus ? 180 : 0);
@@ -232,7 +233,7 @@ final class Glos {
     private void koniecGracza(MediaPlayer p, boolean ok) {
         if (gracz != p) return;
         Koniec k = graczKoniec;
-        gracz = null; graczKoniec = null;
+        gracz = null; graczKoniec = null; Glosnosci.zwolnij(wzm); wzm = null;
         try { p.release(); } catch (Throwable ignored) { }
         skoncz();
         if (k != null) k.koniec(ok);
@@ -243,7 +244,7 @@ final class Glos {
         MediaPlayer p = gracz;
         if (p == null) return;
         Koniec k = graczKoniec;
-        gracz = null; graczKoniec = null;
+        gracz = null; graczKoniec = null; Glosnosci.zwolnij(wzm); wzm = null;
         try { p.stop(); } catch (Throwable ignored) { }
         try { p.release(); } catch (Throwable ignored) { }
         skoncz();

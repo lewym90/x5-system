@@ -249,6 +249,7 @@ public class Glowna extends Activity {
         naWierzchu = false; zszedl = System.currentTimeMillis();
         widoczna = false;
         Rozmowa.x5(false);
+        Asystent.przerwij(this); Haslo.stop();
         nawi.powiedzCzyPod();
         Klawisze.przechwyt = null;
         if (zewnetrzna && !isFinishing()) pokazPowrot();
@@ -269,6 +270,7 @@ public class Glowna extends Activity {
         if (Sprawdzian.czesc >= 0 && !naWierzchu) return;  // wrócił domkiem z radia – test czeka w tym samym miejscu
         if (EkranGlowny.autoZgaszone(this)) return;        // to radio przed snem, nie kierowca – ekran zostaje jak był
         if (telefon != null && telefon.otwartaNakladka()) telefon.zamknijNakladke();
+        if (Asystent.zajety()) { Asystent.zamknij(this); return; }
         if (szybkie != null && szybkie.wygaszony()) { szybkie.obudz(); return; }
         if (szybkie != null && szybkie.otwarty()) { szybkie.zamknij(); return; }
         if (otwarte != null && otwarte.otwarty()) { otwarte.zamknijPanel(); return; }
@@ -311,10 +313,12 @@ public class Glowna extends Activity {
         if (kod == 4 || kod == 2) { Telefon.wczytano = 0; Telefon.kontakty = null; }
         if ((kod == 4 || kod == 5) && biezacy.equals("telefon")) zbuduj();
         if (kod == 6 || kod == 8) Jazda.start(this);
+        if (kod == 9 && Haslo.mikrofon(this)) Asystent.zacznij(this, "przycisk");
         if (biezacy.equals("ustawienia") || biezacy.equals("sprawdzian")) zbuduj();
     }
 
     @Override public void onBackPressed() {
+        if (Asystent.zajety()) { Asystent.zamknij(this); return; }
         if (szybkie != null && szybkie.wygaszony()) { szybkie.obudz(); return; }
         if (szybkie != null && szybkie.otwarty()) { szybkie.zamknij(); return; }
         if (otwarte != null && otwarte.otwarty()) { otwarte.zamknijPanel(); return; }
@@ -371,6 +375,8 @@ public class Glowna extends Activity {
             RadioFm.tik(fm);
             if (biezacy.equals("radio") || biezacy.equals("start") || biezacy.equals("muzyka")) RadioInternet.tytuly(Glowna.this, fm || RadioInternet.aktywne() ? RadioEkran.teraz() : null);
             if (radioEkran != null) radioEkran.odswiez();
+            if (Asystent.zajety() && (rozmowa() || Rozmowa.stan != Rozmowa.BRAK)) Asystent.przerwij(Glowna.this);
+            Haslo.sprawdz(Glowna.this); if (t / 1000 % 10 == 0) Adresy.przygotuj(Glowna.this);
             if (sprawdzian != null) sprawdzian.tik();
             h.postDelayed(this, 1000 - (t % 1000) + 5);
         }
@@ -436,6 +442,7 @@ public class Glowna extends Activity {
         SzybkieUstawienia.zastosuj(this);
         if (wierzch == null) wierzch = new Wierzch(this);
         wierzch.doEkranu();
+        Asystent.odswiez(this); Haslo.sprawdz(this);
     }
 
     /** Panel „Otwarte aplikacje” (przycisk przy zegarze). */
@@ -495,7 +502,7 @@ public class Glowna extends Activity {
         zeg.addView(tvData, Ui.lpM(Ui.WRAP, Ui.WRAP, 2, 10, 0, 0));
         zeg.addView(Ui.kreska(this, m.akcent), Ui.lpM(46, 2, 2, 12, 0, 0));
         rzad.addView(zeg, Ui.lp(Ui.WRAP, Ui.WRAP));
-        rzad.addView(new View(this), Ui.lp(54, 1));   // miejsce na ikonki przy zegarze (Wi-Fi, jazda służbowa)
+        rzad.addView(new View(this), Ui.lp(96, 1));   // miejsce na ikonki przy zegarze
         status.przy(tvZegar, false, true);
         rzad.addView(Ui.kreska(this, pasCiemny ? 0x24FFFFFF : 0x24000000), Ui.lpM(1, 104, 30, 0, 30, 0));
 
@@ -999,7 +1006,8 @@ public class Glowna extends Activity {
     /** Stuknięcie prędkości na Starcie. */
     void otworzKomputer() { KomputerEkran.form = null; KomputerEkran.karta = 0; pokaz("komputer"); }
     /** „Tankuję” z paska przy stacji. */
-    void tankuje() { KomputerEkran.karta = 1; KomputerEkran.form = null; biezacy = "komputer"; new KomputerEkran(this).tankuje(null); }
+    void tankuje() { tankuje(""); }
+    void tankuje(String litry) { KomputerEkran.karta = 1; KomputerEkran.form = null; biezacy = "komputer"; new KomputerEkran(this).tankuje(null, litry); }
     /** km/h; na postoju 0 (GPS „pływa”), bez sygnału -1. */
     float predkoscTeraz() { return !maFix ? -1 : predkosc * 3.6f < 3 ? 0 : predkosc * 3.6f; }
 
@@ -1417,7 +1425,10 @@ public class Glowna extends Activity {
         zad(l, EkranGlowny.wlaczone(this), "ekran główny", "Ustaw X5 jako ekran główny radia", "domek na radiu i powrót radia prowadzą do X5 · Android zapyta o zgodę",
                 "Włącz", () -> { EkranGlowny.wlacz(this); zbuduj(); }, false);
         zad(l, Sprawdzian.wszystko(this), "sprawdzenie mikrofonu", "Sprawdź w aucie, czy X5 Cię rozumie",
-                "6 krótkich zdań, około 3 minut · z tego powstanie „Hej BMW”", "Otwórz", this::otworzSprawdzian, false);
+                "6 krótkich zdań, około 3 minut · z nagrań Claude dostroi „Hej BMW”", "Otwórz", this::otworzSprawdzian, false);
+        zad(l, Mowa.jest(this), "rozumienie mowy", Mowa.pobiera ? "Pobieram rozumienie mowy – " + Math.max(0, Mowa.procent) + "%" : "Pobierz rozumienie mowy dla „Hej BMW”", "53 MB raz, potem działa bez internetu",
+                Mowa.pobiera ? "Odśwież" : "Pobierz", () -> { if (!Mowa.pobiera) Mowa.pobierz(this); h.postDelayed(this::zbuduj, 1500); }, false);
+        zad(l, Haslo.mikrofon(this), "mikrofon", "Zezwól na mikrofon", "do „Hej BMW” i przycisku mikrofonu przy zegarze", "Zezwól", () -> requestPermissions(new String[] { Manifest.permission.RECORD_AUDIO }, 10), false);
         for (Komputer.Serwis s : Komputer.serwis(this)) {   // zbliżający się albo spóźniony serwis z Komputera
             Komputer.Termin t = Komputer.termin(s, Komputer.przebieg(this), System.currentTimeMillis());
             if (t.alarm > 0) zad(l, false, "", s.nazwa + ": " + t.kiedy, t.opis, "Otwórz", () -> { KomputerEkran.karta = 2; pokaz("komputer"); }, false);
@@ -1841,6 +1852,11 @@ public class Glowna extends Activity {
         wiersz(p, "Dostęp do powiadomień", pow ? "włączony – tytuły muzyki, manewry, muzyka gra po komunikatach" : "wyłączony – brak tytułów muzyki",
                 pow ? OK : UWAGA, pow ? "Otwórz" : "Włącz",
                 () -> { try { startActivity(new Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)); } catch (Throwable e) { toast("Nie udało się otworzyć"); } });
+
+        tytulSekcji(p, "Asystent „Hej BMW”", "głos zostaje w radiu, nic nie idzie do internetu");
+        boolean hw = Haslo.wlaczone(this), hg = Haslo.gotowe(this);
+        wiersz(p, "Reaguj na „Hej BMW”", !hw ? "wyłączone – zostaje przycisk mikrofonu przy zegarze" : !hg ? "brakuje mikrofonu albo rozumienia mowy – patrz „Do zrobienia”" : !Haslo.blad.isEmpty() && !Haslo.slucha() ? "włączone, ale " + Haslo.blad : "włączone – słucha, gdy X5 jest na ekranie",
+                !hw ? INFO : hg ? OK : UWAGA, hw ? "Wyłącz" : "Włącz", () -> { Motyw.prefs(this).edit().putBoolean(Haslo.P_WL, !hw).apply(); zbuduj(); });
 
         tytulSekcji(p, "Muzyka", "");
         boolean ip = IphonePierwszy.wlaczone(this);
