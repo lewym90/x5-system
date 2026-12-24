@@ -69,7 +69,7 @@ final class RadioEkran {
 
     private boolean slabo(Stacje.Stacja s) { return !internetem() && graFm() && s != null && s.internet() && RadioFm.slaboOd() > 8000 && StatusIkony.internet(g) == 2 && Motyw.prefs(g).getBoolean(RadioInternet.P_PODPOWIEDZ, true); }
     private static boolean cofnij() { return usunieta != null && System.currentTimeMillis() - usunietaKiedy < 8000; }
-    private static String uwaga() { return System.currentTimeMillis() - uwagaKiedy < 6000 ? uwaga : ""; }
+    private static String uwaga() { return System.currentTimeMillis() - uwagaKiedy < 6000 ? uwaga : RadioFm.przeszlo(); }
     private void uwaga(String t) { uwaga = t; uwagaKiedy = System.currentTimeMillis(); odswiez(); g.h.postDelayed(this::odswiez, 6100); }
 
     // ================================================================== główny
@@ -246,7 +246,7 @@ final class RadioEkran {
         TextView o = tekst(!u.isEmpty() ? u : szuka ? "" : mi != null ? "Od najlepiej odbieranej. Serduszko dodaje do ulubionych." : l.isEmpty() ? "Tu jeszcze nie znam stacji." : "Stacje, które radio usłyszało w tej okolicy.", 19, m.sub, false);
         Ui.w(k, Ui.auto(o, 14), 112, 56, w - 440, 28);
         if (szuka) postep = o;
-        TextView b = tekst(szuka ? "Przerwij" : mi != null ? "Sprawdź odbiór, ok. 1 min" : "Szukaj stacji, ok. 6 min", 20, m.txt, false); b.setGravity(Gravity.CENTER); b.setBackground(Ui.kafel(m));
+        TextView b = tekst(szuka ? "Przerwij" : mi != null ? "Sprawdź odbiór, ok. " + Math.max(1, Math.round(l.size() * 3.2f / 60)) + " min" : "Szukaj stacji, ok. 6 min", 20, m.txt, false); b.setGravity(Gravity.CENTER); b.setBackground(Ui.kafel(m));
         b.setOnClickListener(v -> {
             if (RadioFm.szuka) { RadioFm.szukanieStop = true; return; }
             RadioInternet.zatrzymaj();
@@ -285,7 +285,7 @@ final class RadioEkran {
     private void odbior() {
         FrameLayout k = panel("Odbiór radia");
         String[][] o = {
-                { "Trzymaj moją stację", "Gdy przy słabym sygnale radio samo przeskoczy na inną, X5 wróci.", RadioFm.P_TRZYMAJ },
+                { "Trzymaj moją stację", "W trasie X5 przejdzie na mocniejszy nadajnik tej samej stacji i nie da jej zgubić.", RadioFm.P_TRZYMAJ },
                 { "Dobieraj antenę do stacji", "Przy trzaskach X5 sprawdzi drugie ustawienie anteny i zostawi lepsze.", RadioFm.P_ANTENA },
                 { "Podpowiadaj internet", "Gdy odbiór słabnie, pojawi się przycisk „Słuchaj przez internet”.", RadioInternet.P_PODPOWIEDZ },
                 { "Pokazuj, co teraz gra", "Tytuł i wykonawca z internetu, ok. 5 MB na godzinę.", RadioInternet.P_TYTULY } };

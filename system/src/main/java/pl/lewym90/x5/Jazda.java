@@ -200,7 +200,7 @@ public class Jazda extends Service implements LocationListener {
             } else if (teraz - ostatniPunkt >= 120000) punkt(l, 0, teraz);
         }
         Fotoradary.pozycja(this, l, v);
-        if (System.currentTimeMillis() - pktSpr > 10 * 60_000L) { pktSpr = System.currentTimeMillis(); Punkty.pobierzWTle(this, false, null); }
+        if (System.currentTimeMillis() - pktSpr > 10 * 60_000L) { pktSpr = System.currentTimeMillis(); Punkty.pobierzWTle(this, false, null); Stacje.wczytaj(this); Stacje.pobierzWykaz(this); }
     }
 
     @Override public void onStatusChanged(String p, int s, Bundle b) { }

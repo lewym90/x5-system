@@ -188,10 +188,41 @@ final class RadioFm {
         if (j < 0) return;
         if (j <= 3) { if (slaboOd == 0) slaboOd = t; } else slaboOd = 0;
         if (t - strojone > 15_000) Stacje.zmierzono(app, f, j, nazwaDoZapisu());
-        antena(j, t);
+        if (!nadajnik(j, t)) antena(j, t);
     }
 
     private static String nazwaDoZapisu() { List<String> n = nazwyRds(); for (int i = n.size() - 1; i >= 0; i--) { Stacje.Stacja s = Stacje.poRds(n.get(i)); if (s != null) return n.get(i); } return n.size() == 1 ? n.get(0) : ""; }
+
+    // ================================================================== ta sama stacja z mocniejszego nadajnika (od 1.24)
+    private static int nadZ = 0, nadNa = 0; private static long nadOd = 0; private static double nadBylo; private static String nadId = "";
+    private static final java.util.Map<String, Long> NAD_NIE = new java.util.HashMap<>();
+    private static String przeszlo = ""; private static long przeszloKiedy = 0;
+    /** „RMF FM z mocniejszego nadajnika…” – przez 8 s po przejściu. */
+    static String przeszlo() { return teraz() - przeszloKiedy < 8000 ? przeszlo : ""; }
+
+    /**
+     * To radio nie ma w menu przełączania nadajników (AF), a X5 zna wszystkie z wykazu UKE. Gdy stacja słabnie od 8 s, a tutaj mocniejszy jest inny jej nadajnik,
+     * przechodzi na niego i po 7 s sprawdza: ta sama stacja i lepiej – zostaje, inaczej wraca i przez 10 minut już nie próbuje. true = próba trwa.
+     */
+    private static boolean nadajnik(int j, long t) {
+        if (nadNa != 0) {
+            if (f != nadNa) { if (t - nadOd < 4000) return true; nadNa = 0; return false; }   // kierowca zmienił stację
+            if (t - nadOd < 7500) return true;
+            double[] u = udzialy(strojone + 2000); Stacje.Stacja s = null; List<String> n = nazwyRds();
+            for (int i = n.size() - 1; i >= 0 && s == null; i--) s = Stacje.poRds(n.get(i));
+            boolean ta = s == null || s.id.equals(nadId), ok = ta && u[2] >= 3 && u[0] + .5 * u[1] > nadBylo + .1;
+            log("nadajnik " + Stacje.mhz(nadZ) + " → " + Stacje.mhz(nadNa) + ": było " + Math.round(nadBylo * 100) + ", jest " + Math.round((u[0] + .5 * u[1]) * 100) + (ta ? "" : ", inna stacja") + (ok ? " – zostaje" : " – wracam"));
+            if (ok) { Stacje.Stacja k = stacja(); przeszlo = (k == null ? "" : k.nazwa) + " z mocniejszego nadajnika, " + Stacje.mhz(nadNa) + " MHz"; przeszloKiedy = t; zmienione(); }
+            else { NAD_NIE.put(nadZ + ">" + nadNa, t); nastaw(nadZ); }
+            nadNa = 0; return !ok;
+        }
+        if (j > 3 || slaboOd == 0 || t - slaboOd < 8000 || proba == 1 || !Motyw.prefs(app).getBoolean(P_TRZYMAJ, true)) return false;
+        Stacje.Stacja s = stacja(); if (s == null || !s.znana()) return false;
+        int na = Stacje.lepszyNadajnik(s.id, f); if (na == 0) return false;
+        Long nie = NAD_NIE.get(f + ">" + na); if (nie != null && t - nie < 10 * 60_000L) return false;
+        double[] u = udzialy(strojone + 2500); nadBylo = u[0] + .5 * u[1]; nadZ = f; nadNa = na; nadId = s.id; nadOd = t;
+        nastaw(na); return true;
+    }
 
     // ================================================================== antena
     /** Wzmocnienie anteny raz pomaga, raz przeszkadza (test 23.12: 89,9 lepiej bez, 92,9 lepiej z) – przy słabym odbiorze X5 sprawdza drugie ustawienie. */
@@ -302,12 +333,12 @@ final class RadioFm {
     }
 
     /** Testy: czysty stan. */
-    static void wyczysc() { f = 0; synchronized (PROBKI) { PROBKI.clear(); } NAZWY.clear(); psPrzed = psTeraz = ""; strojone = moje = ostPaczka = slaboOd = 0; proba = 0; szuka = false; POWROTY.clear(); zegar = -1; }
+    static void wyczysc() { f = 0; synchronized (PROBKI) { PROBKI.clear(); } NAZWY.clear(); psPrzed = psTeraz = ""; strojone = moje = ostPaczka = slaboOd = 0; proba = 0; szuka = false; POWROTY.clear(); nadNa = 0; NAD_NIE.clear(); przeszlo = ""; zegar = -1; }
 
     static String raport() {
         StringBuilder s = new StringBuilder("\n=== RADIO FM (od 1.22) ===\n");
         double[] u = udzialy(strojone + 2500); Stacje.Stacja st = stacja();
-        s.append("teraz ").append(f == 0 ? "?" : Stacje.mhz(f)).append(" MHz ").append(st == null ? "" : st.nazwa).append(", RDS ").append(nazwyRds()).append(", odbiór ").append(jakosc()).append(" (stereo ").append(Math.round(u[0] * 100)).append("%, RDS ").append(Math.round(u[1] * 100)).append("%, próbek ").append((int) u[2]).append("), okolica ").append(Stacje.miasto()).append('\n');
+        s.append("teraz ").append(f == 0 ? "?" : Stacje.mhz(f)).append(" MHz ").append(st == null ? "" : st.nazwa).append(", RDS ").append(nazwyRds()).append(", odbiór ").append(jakosc()).append(" (stereo ").append(Math.round(u[0] * 100)).append("%, RDS ").append(Math.round(u[1] * 100)).append("%, próbek ").append((int) u[2]).append("), okolica ").append(Stacje.miasto()).append(", wykaz UKE z ").append(Stacje.wykazZ).append('\n');
         synchronized (HIST) { for (String h : HIST) s.append("  ").append(h).append('\n'); }
         return s.append(RadioInternet.raport()).toString();
     }

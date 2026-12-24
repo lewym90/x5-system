@@ -30,7 +30,8 @@ import java.util.Map;
 import java.util.Set;
 
 /**
- * Stacje radiowe (od 1.22): katalog (assets/radio/stacje.json: nazwy, RDS, strumienie; nadajniki Lublina i Krakowa), rozpoznawanie po RDS,
+ * Stacje radiowe (od 1.22): katalog (assets/radio/stacje.json: nazwy, RDS, strumienie), rozpoznawanie po RDS,
+ * od 1.24 wszystkie nadajniki FM w Polsce z wykazu UKE (radio/nadajniki.json) – X5 sam liczy, co słychać tam, gdzie jest auto,
  * ulubione, to, co radio samo usłyszało w trasie, logo i adresy strumieni z Radio Browser (darmowy, bez konta).
  * Ulubiona to STACJA, nie częstotliwość: w Lublinie RMF FM to 89,3, w Krakowie to samo stuknięcie włączy 96,0.
  */
@@ -43,17 +44,22 @@ final class Stacje {
         boolean znana() { return !id.startsWith("#"); }
         boolean internet() { return znana() && (!url.isEmpty() || !szukaj.isEmpty()); }
     }
-    private static final class Region { String n; double lat, lon; final List<int[]> fm = new ArrayList<>(); final List<String> id = new ArrayList<>(); }
+    /** Nadajnik z wykazu UKE: moc w dBkW, wysokość anteny nad okolicą, osłabienie co 10° (null = dookoła równo). */
+    private static final class Nadajnik { int f, h; String id, miasto; double lat, lon, p; String tl; }
+    /** Co słychać w jednym miejscu: częstotliwość → najsilniejszy nadajnik i jego siła w dBµV/m. */
+    private static final class Slychac { final java.util.TreeMap<Integer, Nadajnik> n = new java.util.TreeMap<>(); final Map<Integer, Double> e = new HashMap<>(); String miasto; }
     /** Ostatni pomiar odbioru: częstotliwość → {jakość 1–5, chwila}. */
     static final class Pomiar { int jakosc; long t; double lat, lon; String nazwa = ""; }
 
     static final int ILE_ULUBIONYCH = 7;
     private static final String P_ULUB = "radio_ulubione", P_POM = "radio_pomiary";
-    private static final double PROMIEN = 60_000;            // tak daleko od miasta lista jego nadajników ma sens
+    private static final double PROG = 46, MIEJSKI = 54, DUZY = 68;   // od ilu dBµV/m stacja bywa słyszalna, jest słyszalna, jest mocna
     private static final List<Stacja> KATALOG = new ArrayList<>();
-    private static final List<Region> REGIONY = new ArrayList<>();
+    private static List<Stacja> dodatkowe = new ArrayList<>();        // stacje lokalne z wykazu, spoza katalogu
+    private static List<Nadajnik> nadajniki = new ArrayList<>();
+    static String wykazZ = "";                               // data wykazu UKE
     static volatile double lat = Double.NaN, lon = Double.NaN;
-    private static Region region;
+    private static Slychac slychac;
     private static double rLat = Double.NaN, rLon;
 
     private Stacje() { }
@@ -71,15 +77,9 @@ final class Stacje {
                 lista(x.getJSONArray("rds"), s.rds); lista(x.getJSONArray("szukaj"), s.szukaj); lista(x.getJSONArray("url"), s.url);
                 KATALOG.add(s);
             }
-            a = j.getJSONArray("regiony");
-            for (int i = 0; i < a.length(); i++) {
-                JSONObject x = a.getJSONObject(i); Region r = new Region();
-                r.n = x.getString("n"); r.lat = x.getDouble("lat"); r.lon = x.getDouble("lon");
-                JSONArray f = x.getJSONArray("fm");
-                for (int k = 0; k < f.length(); k++) { JSONArray w = f.getJSONArray(k); r.fm.add(new int[] { w.getInt(0), w.getInt(2) }); r.id.add(w.getString(1)); }
-                REGIONY.add(r);
-            }
         } catch (Exception e) { throw new IllegalStateException("radio/stacje.json", e); }
+        try (InputStream in = c.getAssets().open("radio/nadajniki.json")) { wykaz(new String(Badanie.wszystko(in, 0), StandardCharsets.UTF_8)); } catch (Exception e) { throw new IllegalStateException("radio/nadajniki.json", e); }
+        try { File f = plikWykazu(c); if (f.length() > 0) { String t = Zagrozenia.tekst(f); if (new JSONObject(t).getString("data").compareTo(wykazZ) > 0) wykaz(t); } } catch (Throwable ignored) { }   // zepsuty pobrany plik – zostaje wbudowany
         // gdzie byliśmy ostatnio – zanim GPS złapie pozycję po odpaleniu
         String[] g = Motyw.prefs(c).getString("radio_miejsce", "").split(";");
         if (Double.isNaN(lat) && g.length == 2) try { lat = Double.parseDouble(g[0]); lon = Double.parseDouble(g[1]); } catch (NumberFormatException ignored) { }
@@ -93,23 +93,92 @@ final class Stacje {
         if (!Double.isNaN(rLat) && Zagrozenia.odl(rLat, rLon, la, lo) < 3000) return false;
         rLat = la; rLon = lo;
         Motyw.prefs(c).edit().putString("radio_miejsce", String.format(Locale.ROOT, "%.3f;%.3f", la, lo)).apply();
-        Region r = szukajRegionu();
-        boolean zm = r != region; region = r;
-        return zm;
+        Slychac bylo = slychac; slychac = null;
+        return bylo == null || !bylo.miasto.equals(slychac().miasto) || !zestaw(bylo).equals(zestaw(slychac()));
     }
 
-    private static Region szukajRegionu() {
-        if (Double.isNaN(lat)) return null;
-        Region n = null; double d0 = PROMIEN;
-        for (Region r : REGIONY) { double d = Zagrozenia.odl(r.lat, r.lon, lat, lon); if (d < d0) { d0 = d; n = r; } }
-        return n;
+    private static String zestaw(Slychac s) { StringBuilder b = new StringBuilder(); for (Map.Entry<Integer, Nadajnik> e : s.n.entrySet()) if (s.e.get(e.getKey()) >= MIEJSKI) b.append(e.getKey()).append(e.getValue().id).append(' '); return b.toString(); }
+
+    // ================================================================== wykaz nadajników UKE
+    private static File plikWykazu(Context c) { return new File(new File(c.getFilesDir(), "radio"), "nadajniki.json"); }
+
+    /** Podmienia wykaz dopiero, gdy cały plik jest dobry. */
+    static synchronized void wykaz(String tekst) throws Exception {
+        JSONObject j = new JSONObject(tekst); List<Stacja> d = new ArrayList<>(); List<Nadajnik> n = new ArrayList<>(); Set<String> znane = new HashSet<>();
+        JSONArray a = j.getJSONArray("stacje");
+        for (int i = 0; i < a.length(); i++) { JSONObject x = a.getJSONObject(i); Stacja s = new Stacja(); s.id = x.getString("id"); s.nazwa = x.getString("n"); s.kafel = x.getString("k").replace('|', '\n'); lista(x.getJSONArray("rds"), s.rds); lista(x.getJSONArray("szukaj"), s.szukaj); d.add(s); znane.add(s.id); }
+        for (Stacja s : KATALOG) znane.add(s.id);
+        a = j.getJSONArray("fm");
+        for (int i = 0; i < a.length(); i++) {
+            JSONArray x = a.getJSONArray(i); Nadajnik t = new Nadajnik();
+            t.f = x.getInt(0); t.id = x.getString(1); t.lat = x.getDouble(2); t.lon = x.getDouble(3); t.p = x.getDouble(4); t.h = Math.max(10, x.getInt(5)); t.miasto = x.getString(6); t.tl = x.getString(7).length() == 36 ? x.getString(7) : null;
+            if (znane.contains(t.id)) n.add(t);
+        }
+        if (n.size() < 1000) throw new IllegalStateException("za krótki wykaz: " + n.size());
+        dodatkowe = d; nadajniki = n; wykazZ = j.getString("data"); slychac = null;
     }
-    private static Region region() { if (region == null) region = szukajRegionu(); return region; }
-    static synchronized String miasto() { Region r = region(); return r == null ? null : r.n; }
+
+    /** Siła sygnału w miejscu auta: bliżej wzór dla wolnej przestrzeni, dalej fala nad ziemią, za horyzontem spadek 0,25 dB na km. */
+    private static double sila(Nadajnik t, double la, double lo) {
+        double dx = (lo - t.lon) * 111.2 * Math.cos(Math.toRadians(t.lat)), dy = (la - t.lat) * 111.2, r = Math.max(.3, Math.hypot(dx, dy)), p = t.p;
+        if (r > 250) return -99;
+        if (t.tl != null) p -= Character.digit(t.tl.charAt((int) Math.round((Math.toDegrees(Math.atan2(dx, dy)) + 360) % 360 / 10) % 36), 36);
+        double wolna = 106.9 + p - 20 * Math.log10(r), ziemia = 20 * Math.log10(88 * Math.sqrt(1000) * t.h * 10 / (30000.0 / t.f * r * r * 1e6) * 1e6) + p - 10, hor = 4.12 * (Math.sqrt(t.h) + Math.sqrt(10));
+        return Math.min(wolna, ziemia) - (r > hor ? .25 * (r - hor) : 0);
+    }
+
+    private static synchronized Slychac slychac() {
+        if (slychac != null) return slychac;
+        Slychac s = new Slychac(); s.miasto = "";
+        if (Double.isNaN(lat)) return s;
+        double m = 1e9;
+        for (Nadajnik t : nadajniki) {
+            double e = sila(t, lat, lon); if (e < PROG) continue;
+            Double b = s.e.get(t.f); if (b == null || e > b) { s.n.put(t.f, t); s.e.put(t.f, e); }
+            double d = Zagrozenia.odl(t.lat, t.lon, lat, lon) - 4000 * t.p; if (d < m) { m = d; s.miasto = t.miasto.split(" ")[0]; }
+        }
+        // mocna stacja zagłusza słabe tuż obok
+        for (Integer f : new ArrayList<>(s.n.keySet())) for (int o : new int[] { -20, -10, 10, 20 }) { Double x = s.e.get(f + o); if (x != null && x - s.e.get(f) > (Math.abs(o) == 10 ? 12 : 30)) { s.n.remove(f); break; } }
+        return slychac = s;
+    }
+
+    private static int klasa(double e) { return e >= DUZY ? 3 : e >= MIEJSKI ? 2 : 1; }
+
+    /** Inny, wyraźnie mocniejszy tutaj nadajnik tej samej stacji (radio nie umie samo przełączać się w trasie); 0 = nie ma. */
+    static synchronized int lepszyNadajnik(String id, int teraz) {
+        Slychac s = slychac(); double jest = -99, naj = MIEJSKI; int f = 0;
+        for (Map.Entry<Integer, Nadajnik> x : s.n.entrySet()) if (Math.abs(x.getKey() - teraz) <= 5 && x.getValue().id.equals(id)) jest = s.e.get(x.getKey());
+        for (Map.Entry<Integer, Nadajnik> x : s.n.entrySet()) { double e = s.e.get(x.getKey()); if (x.getValue().id.equals(id) && Math.abs(x.getKey() - teraz) > 5 && e >= naj && e > jest + 3) { naj = e; f = x.getKey(); } }
+        return f;
+    }
+
+    static final String ADRES = "https://raw.githubusercontent.com/lewym90/x5-system/main/pobierz/nadajniki.json";
+    private static volatile boolean pobiera = false;
+    /** Raz na 2 tygodnie: świeży wykaz (na GitHubie odnawia się sam raz w miesiącu). */
+    static void pobierzWykaz(Context c) {
+        final Context a = c.getApplicationContext() != null ? c.getApplicationContext() : c;
+        if (pobiera || "robolectric".equals(android.os.Build.FINGERPRINT) || System.currentTimeMillis() - Motyw.prefs(a).getLong("radio_wykaz_proba", 0) < 14 * 86_400_000L) return;
+        pobiera = true;
+        new Thread(() -> {
+            try {
+                String t = new String(Zagrozenia.http(ADRES), StandardCharsets.UTF_8);
+                if (new JSONObject(t).getString("data").compareTo(wykazZ) > 0) {
+                    wykaz(t); File f = plikWykazu(a), n = new File(f.getPath() + ".tmp"); f.getParentFile().mkdirs();
+                    try (FileOutputStream o = new FileOutputStream(n)) { o.write(t.getBytes(StandardCharsets.UTF_8)); }
+                    n.renameTo(f);
+                }
+                Motyw.prefs(a).edit().putLong("radio_wykaz_proba", System.currentTimeMillis()).apply();
+            } catch (Throwable e) { RadioFm.log("wykaz nadajników: " + e.getClass().getSimpleName()); }
+            pobiera = false;
+        }, "x5-nadajniki").start();
+    }
+
+    /** Najbliższe miasto z nadajnikiem; null = nie wiadomo, gdzie jest auto. */
+    static synchronized String miasto() { Slychac s = slychac(); return s.n.isEmpty() ? null : s.miasto; }
     /** Testy i zmiana miejsca. */
-    static synchronized void zapomnijMiejsce() { lat = Double.NaN; rLat = Double.NaN; region = null; }
+    static synchronized void zapomnijMiejsce() { lat = Double.NaN; rLat = Double.NaN; slychac = null; }
 
-    static Stacja katalog(String id) { for (Stacja s : KATALOG) if (s.id.equals(id)) return s; return null; }
+    static Stacja katalog(String id) { for (Stacja s : KATALOG) if (s.id.equals(id)) return s; for (Stacja s : dodatkowe) if (s.id.equals(id)) return s; return null; }
 
     static Stacja katalogDo(Context c, String id) { wczytaj(c); return katalog(id); }
 
@@ -138,13 +207,14 @@ final class Stacje {
         String k = klucz(ps);
         if (k.length() < 3) return null;
         for (Stacja s : KATALOG) for (String w : s.rds) if (w.endsWith("*") ? k.startsWith(w.substring(0, w.length() - 1)) : k.equals(w)) return s;
+        for (Stacja s : dodatkowe) if (s.rds.contains(k)) return s;
         return null;
     }
 
     /** Stacja na częstotliwości: najpierw RDS, potem wykaz nadajników okolicy, potem to, co X5 już tu słyszał, na końcu sama liczba. */
     static Stacja stacja(Context c, int f, List<String> ps) {
-        Region r = region(); Stacja wyk = null;
-        if (r != null) for (int i = 0; i < r.fm.size(); i++) if (Math.abs(r.fm.get(i)[0] - f) <= 5) { Stacja k = katalog(r.id.get(i)); if (k != null) wyk = kopia(k, f, r.fm.get(i)[1]); }
+        Slychac r = slychac(); Stacja wyk = null;
+        for (Map.Entry<Integer, Nadajnik> e : r.n.subMap(f - 5, true, f + 5, true).entrySet()) { Stacja k = katalog(e.getValue().id); if (k != null) wyk = kopia(k, f, klasa(r.e.get(e.getKey()))); }
         if (ps != null) for (int i = ps.size() - 1; i >= 0; i--) { Stacja k = poRds(ps.get(i)); if (k != null) return kopia(k, f, wyk != null && wyk.id.equals(k.id) ? wyk.sila : 0); }
         if (wyk != null) return wyk;
         Pomiar p = pomiar(c, f);
@@ -158,6 +228,7 @@ final class Stacje {
         for (Stacja s : wOkolicy(c)) {
             if (!s.id.equals(id)) continue;
             Pomiar p = pomiar(c, s.f);
+            if (s.sila == 1 && (p == null || p.jakosc < 2)) continue;     // daleki nadajnik, którego radio tu nie słyszało
             int w = s.sila * 10 + (p == null ? 0 : p.jakosc * 4);
             if (w > s0) { s0 = w; naj = s.f; }
         }
@@ -167,8 +238,13 @@ final class Stacje {
     /** Wszystkie stacje w okolicy: wykaz nadajników + usłyszane; najlepiej odbierane najpierw. */
     static List<Stacja> wOkolicy(Context c) {
         List<Stacja> l = new ArrayList<>(); Set<Integer> byly = new HashSet<>();
-        Region r = region();
-        if (r != null) for (int i = 0; i < r.fm.size(); i++) { Stacja k = katalog(r.id.get(i)); if (k == null) continue; l.add(kopia(k, r.fm.get(i)[0], r.fm.get(i)[1])); byly.add(r.fm.get(i)[0]); }
+        Slychac r = slychac(); Set<String> mocne = new HashSet<>();
+        for (Map.Entry<Integer, Nadajnik> e : r.n.entrySet()) if (r.e.get(e.getKey()) >= MIEJSKI) mocne.add(e.getValue().id);
+        for (Map.Entry<Integer, Nadajnik> e : r.n.entrySet()) {
+            Stacja k = katalog(e.getValue().id); if (k == null) continue;
+            int kl = klasa(r.e.get(e.getKey())); if (kl == 1 && mocne.contains(k.id) && pomiar(c, e.getKey()) == null) continue;   // dalekie powtórki tej samej stacji
+            l.add(kopia(k, e.getKey(), kl)); byly.add(e.getKey());
+        }
         for (Map.Entry<Integer, Pomiar> e : pomiary(c).entrySet()) {
             Pomiar p = e.getValue(); int f = e.getKey();
             if (p.jakosc < 2 || !blisko(p)) continue;

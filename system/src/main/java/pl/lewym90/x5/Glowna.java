@@ -171,6 +171,7 @@ public class Glowna extends Activity {
             pobierzKalendarz();
             if (biezacy.equals("ustawienia")) zbuduj();
         });
+        serwer.kod = () -> KodDzwieku.raport(this);
         serwer.start();
         Sluch.posprzataj(this);
         RadioFm.zmiana = this::radioZmiana;
@@ -190,6 +191,7 @@ public class Glowna extends Activity {
         MapaView.dlugie = () -> Fotoradary.zglos(this, nawi.prowadzi ? limitNawi() : 0);
         Zagrozenia.pobierzWTle(this, false);
         Punkty.pobierzWTle(this, false, null);
+        Stacje.pobierzWykaz(this);
         Jazda.odbiorca = (kto, nr, tekst) -> h.post(() -> { if (wierzch != null) wierzch.sms(kto, nr, tekst); });
         Komputer.sluchacz = () -> h.post(() -> { if (ekran != null) pasekStacji(); });
         Kilometrowka.sluchacz = () -> h.post(() -> {

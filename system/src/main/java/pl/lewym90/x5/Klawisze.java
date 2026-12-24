@@ -48,6 +48,7 @@ public class Klawisze extends AccessibilityService {
         if (p.equals("com.android.systemui") || p.contains("inputmethod")) return;
         if (p.equals(KameraCofania.PAKIET)) try { KameraCofania.zablokuj(this, "okno kamery na ekranie"); } catch (Throwable ignored) { }
         if (p.equals("com.imotor.dialer") && e.getText() != null) tekstOkna = e.getText().toString();
+        if (p.equals("com.imotor.soundequalizer") && KodDzwieku.okno.isEmpty()) new android.os.Handler(android.os.Looper.getMainLooper()).postDelayed(() -> { try { if ("com.imotor.soundequalizer".equals(naEkranie)) KodDzwieku.zapamietaj(getRootInActiveWindow()); } catch (Throwable ignored) { } }, 1500);
         if (p.equals(naEkranie)) return;
         naEkranie = p;
         try { Rozmowa.okno(p); } catch (Throwable ignored) { }

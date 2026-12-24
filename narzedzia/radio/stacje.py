@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Katalog stacji do ekranu Radio FM → system/src/main/assets/radio/stacje.json
-Częstotliwości: radiomap.eu (Lublin), radiolista.pl (Kraków), stan 23.12.2026. Strumienie i logo: Radio Browser (domena publiczna);
+Strumienie i logo: Radio Browser (domena publiczna);
 X5 i tak sam szuka w Radio Browser nowszych adresów, te są na start i na zapas."""
 import json
 RB='http://31.192.216.8/'; PR='http://stream3.polskieradio.pl:'
@@ -37,12 +37,7 @@ S={
 'pogoda':('Radio Pogoda','Radio|Pogoda','rpogoda radiopogoda pogoda',['Radio Pogoda'],['http://stream30.radiostream.pl/tuba138-1.mp3'],''),
 'rock':('Rock Radio','Rock|Radio','rockradi*',['Rock Radio'],['https://radiostream.pl/tuba8-1.mp3'],''),
 }
-# region: środek i [częstotliwość ×100, stacja, siła nadajnika: 3 duży, 2 miejski, 1 daleki]
-R=[('Lublin',51.2465,22.5684,"""9080 jedynka 3|10220 lublin 3|10420 trojka 3|10700 zet 3|8930 rmf 3|8990 freee 2|10360 eska 2|9560 zlote 2|9700 maryja 2|10610 vox 2|10760 classic 2|10110 wnet 2|9380 tok 2|9180 dwojka 2|9900 pr24 2|9820 centrum 2|9290 radio929 2|8790 plus 2|8830 jedynka 1|8870 dwojka 1|9050 trojka 1|9160 zet 1|10170 krp 1|10310 lublin 1|10340 rdc 1|10510 jedynka 1|10540 zet 1|10790 maryja 1"""),
-   ('Kraków',50.0614,19.9366,"""9600 rmf 3|10410 zet 3|8940 jedynka 3|9940 trojka 3|10160 krakow 3|10610 plus 3|9670 maxx 2|9770 eska 2|10490 eskarock 2|8880 eska2 2|9250 zlote 2|8780 classic 2|9060 maryja 2|9370 chilli 2|9520 wnet 2|9720 pr24 2|10050 famka 2|10100 antyradio 2|10130 melo 2|10200 dwojka 2|10240 pogoda 2|10290 tok 2|10380 rock 2|10700 vox 2""")]
-o={'stacje':[{'id':i,'n':a[0],'k':a[1],'rds':a[2].split(),'szukaj':a[3],'url':a[4],'logo':a[5]} for i,a in S.items()],
-   'regiony':[{'n':n,'lat':la,'lon':lo,'fm':[[int(x.split()[0]),x.split()[1],int(x.split()[2])] for x in t.split('|')]} for n,la,lo,t in R]}
-for r in o['regiony']:
-    assert all(f[1] in S for f in r['fm']); assert len({f[0] for f in r['fm']})==len(r['fm'])
+# Nadajniki: narzedzia/radio/uke.py (wykaz UKE, cała Polska)
+o={'stacje':[{'id':i,'n':a[0],'k':a[1],'rds':a[2].split(),'szukaj':a[3],'url':a[4],'logo':a[5]} for i,a in S.items()]}
 json.dump(o,open('../../system/src/main/assets/radio/stacje.json','w'),ensure_ascii=False,separators=(',',':'))
-print(len(S),[len(r['fm']) for r in o['regiony']])
+print(len(S))

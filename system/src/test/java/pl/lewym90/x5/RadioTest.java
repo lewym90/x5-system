@@ -69,13 +69,45 @@ public class RadioTest {
         assertEquals(8930, ulub("rmf").f); assertEquals(0, ulub("maxx").f);
         assertTrue(Stacje.pozycja(c, 50.06, 19.95));
         assertEquals(9600, ulub("rmf").f); assertEquals(9670, ulub("maxx").f); assertEquals(10490, ulub("eskarock").f); assertEquals(0, ulub("freee").f);
-        assertTrue(Stacje.pozycja(c, 50.87, 20.63)); assertNull(Stacje.miasto()); assertTrue(Stacje.wOkolicy(c).isEmpty()); assertEquals(0, ulub("rmf").f);
-        // w trasie zapamiętuje, co usłyszał
+        assertTrue(Stacje.pozycja(c, 50.87, 20.63)); assertEquals("Kielce", Stacje.miasto()); assertEquals(8820, ulub("rmf").f); assertEquals("Radio Kielce", Stacje.stacja(c, 10140, new ArrayList<>()).nazwa);
+        // za granicą nie zna nadajników, ale zapamiętuje, co usłyszał
+        assertTrue(Stacje.pozycja(c, 48.21, 16.37)); assertNull(Stacje.miasto()); assertTrue(Stacje.wOkolicy(c).isEmpty()); assertEquals(0, ulub("rmf").f);
         Stacje.zmierzono(c, 8820, 5, "RMF FM"); assertEquals(8820, ulub("rmf").f); assertEquals(1, Stacje.wOkolicy(c).size());
         Stacje.pozycja(c, 51.24, 22.55); assertEquals(8930, ulub("rmf").f);
         Stacje.zapomnijPomiary(c);
     }
     private Stacje.Stacja ulub(String id) { for (Stacje.Stacja s : Stacje.ulubione(c)) if (s.id.equals(id)) return s; throw new AssertionError(id); }
+
+    /** Wykaz UKE ma wszystko, co wcześniej było wpisane ręcznie z radiomap.eu i radiolista.pl – jako stacje dobrze słyszalne w mieście. */
+    @Test public void calaPolska() throws Exception {
+        Stacje.wczytaj(c);
+        Object[][] m = { { 51.2465, 22.5684, "9080 jedynka|10220 lublin|10420 trojka|10700 zet|8930 rmf|8990 freee|10360 eska|9560 zlote|9700 maryja|10610 vox|10760 classic|10110 wnet|9380 tok|9180 dwojka|9900 pr24|9820 centrum|9290 radio929|8790 plus" },
+                { 50.0614, 19.9366, "9600 rmf|10410 zet|8940 jedynka|9940 trojka|10160 krakow|10610 plus|9670 maxx|9770 eska|10490 eskarock|8880 eska2|9250 zlote|8780 classic|9060 maryja|9370 chilli|9520 wnet|9720 pr24|10050 famka|10100 antyradio|10130 melo|10200 dwojka|10240 pogoda|10290 tok|10380 rock|10700 vox" } };
+        for (Object[] x : m) { Stacje.zapomnijMiejsce(); Stacje.pozycja(c, (Double) x[0], (Double) x[1]); java.util.Map<Integer, Stacje.Stacja> l = new java.util.HashMap<>(); for (Stacje.Stacja s : Stacje.wOkolicy(c)) l.put(s.f, s); for (String q : ((String) x[2]).split("\\|")) { Stacje.Stacja s = l.get(Integer.parseInt(q.split(" ")[0])); assertNotNull(q, s); assertEquals(q, q.split(" ")[1], s.id); assertTrue(q, s.sila >= 2); } }
+        // duże miasta: RMF, ZET i Jedynka wszędzie na FM
+        double[][] g = { { 52.23, 21.01 }, { 54.35, 18.65 }, { 51.11, 17.03 }, { 52.41, 16.93 }, { 53.43, 14.55 }, { 53.13, 23.16 }, { 50.04, 22.0 }, { 49.3, 19.95 }, { 53.78, 20.48 }, { 51.77, 19.46 } };
+        for (double[] p : g) { Stacje.zapomnijMiejsce(); Stacje.pozycja(c, p[0], p[1]); for (String id : new String[] { "rmf", "zet", "jedynka" }) assertTrue(id + " " + Stacje.miasto(), Stacje.czestotliwosc(c, id) > 0); assertTrue(Stacje.miasto(), Stacje.wOkolicy(c).size() > 12); }
+        String przed = Stacje.wykazZ; try { Stacje.wykaz("{\"data\":\"2027-01-01\",\"stacje\":[],\"fm\":[]}"); fail(); } catch (IllegalStateException ok) { } assertEquals("zepsuty wykaz nie zastępuje dobrego", przed, Stacje.wykazZ);
+    }
+
+    /** Do raportu idzie tylko kod z obsługą korektora i da się go odtworzyć. */
+    @Test public void kodDzwieku() throws Exception {
+        java.io.File f = java.io.File.createTempFile("x5kod", ".jar"); byte[] a = "dex\n035 ... clw_eq_bass ...".getBytes(), b = "dex\n035 nic".getBytes();
+        try (java.util.zip.ZipOutputStream z = new java.util.zip.ZipOutputStream(new java.io.FileOutputStream(f))) { z.putNextEntry(new java.util.zip.ZipEntry("classes.dex")); z.write(a); z.putNextEntry(new java.util.zip.ZipEntry("classes2.dex")); z.write(b); }
+        StringBuilder s = new StringBuilder(); KodDzwieku.dodaj(f, s); String[] w = s.toString().trim().split("\n"); assertEquals(1, w.length);
+        assertArrayEquals(a, Badanie.wszystko(new java.util.zip.GZIPInputStream(new java.io.ByteArrayInputStream(android.util.Base64.decode(w[0].split(" ")[2], 0))), 0));
+        String r = KodDzwieku.raport(c); assertTrue(r, r.contains("com.imotor.services.jar: nie do odczytu"));
+    }
+
+    @Test public void mocniejszyNadajnikWTrasie() {
+        RadioFm.wyczysc(); RadioFm.zegar = 1_000_000; RadioFm.start(c); Stacje.pozycja(c, 50.88, 20.9);
+        strojenie(8930); for (int i = 0; i < 40 && RadioFm.f == 8930; i++) { nadaje("RMF FM", 1, 1); RadioFm.tik(true); }
+        for (int i = 0; i < 9; i++) { nadaje("RMF FM", 1, 1); RadioFm.tik(true); }
+        assertEquals("tu mocniejszy jest Święty Krzyż", 8820, Stacje.lepszyNadajnik("rmf", 8930)); assertEquals(0, Stacje.lepszyNadajnik("rmf", 8820));
+        strojenie(8820); RadioFm.zegar += 2500; for (int i = 0; i < 12; i++) { nadaje("RMF FM", 1, 0); RadioFm.tik(true); }
+        assertTrue(RadioFm.przeszlo(), RadioFm.przeszlo().startsWith("RMF FM z mocniejszego nadajnika, 88,2"));
+        RadioFm.stop();
+    }
 
     @Test public void odbiorZeZnacznikow() {
         RadioFm.wyczysc(); RadioFm.zegar = 1_000_000; Stacje.wczytaj(c); Stacje.pozycja(c, 51.24, 22.55);
@@ -182,7 +214,7 @@ public class RadioTest {
             wywolaj(a, "pokaz", "muzyka"); ma(a, "Północna Strona"); zrob(a, pf + "9-muzyka");
         }
         // trasa: nieznana okolica
-        Stacje.pozycja(a, 50.87, 20.63); RadioEkran.widok = RadioEkran.STACJE; wywolaj(a, "pokaz", "radio"); ma(a, "Szukaj stacji"); zrob(a, "n122-trasa");
+        Stacje.pozycja(a, 48.21, 16.37); RadioEkran.widok = RadioEkran.STACJE; wywolaj(a, "pokaz", "radio"); ma(a, "Szukaj stacji"); zrob(a, "n122-trasa");
         // skrajne: długa nazwa, wielkie logo
         Stacje.pozycja(a, 51.24, 22.55); RadioEkran.widok = 0; strojenie(10170); nadaje("KRP", 24, 0); RadioInternet.ustawTytul("krp", "Bardzo długi tytuł audycji o wszystkim i o niczym, część dwunasta (powtórka z zeszłego tygodnia)", "Wykonawca z bardzo długą nazwą i jego przyjaciele z całej okolicy, gościnnie orkiestra"); a.radioEkran.odswiez(); zrob(a, "n122-dlugie");
         List<String> r = new ArrayList<>(SkrajneTest.RAPORT);

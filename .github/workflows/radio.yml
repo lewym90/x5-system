@@ -1,0 +1,28 @@
+# Nadajniki FM w całej Polsce dla ekranu Radio FM w X5 System.
+# Raz w miesiącu bierze wykaz pozwoleń radiowych ze strony UKE (dane publiczne, bez konta) i zapisuje pobierz/nadajniki.json.
+# Podejrzany albo zmieniony wykaz = błąd i zostaje poprzedni plik.
+name: Nadajniki radiowe (UKE)
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '41 3 18 * *'
+permissions:
+  contents: write
+concurrency:
+  group: radio
+jobs:
+  uke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+      - name: Wykaz UKE
+        run: python3 narzedzia/radio/uke.py
+      - name: Zapis
+        run: |
+          git add pobierz/nadajniki.json
+          git diff --cached --quiet && { echo "Bez zmian"; exit 0; }
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "Nadajniki radiowe z wykazu UKE"
+          git pull --rebase origin main && git push origin HEAD:main

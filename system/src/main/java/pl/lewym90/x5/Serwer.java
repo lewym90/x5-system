@@ -26,6 +26,7 @@ final class Serwer {
     private ServerSocket gniazdo;
     volatile String raport = "";
     volatile String nagrania = "";                  // próbki głosu z testu – tylko za zgodą i tylko w pobieranym pliku
+    volatile java.util.function.Supplier<String> kod; // kod obsługi dźwięku radia, pod własny Korektor (od 1.24)
     volatile Kalendarz kalendarz;
     /** null = działa; inaczej opis problemu (np. port zajęty) – pokazywany w Ustawieniach. */
     static volatile String blad = null;
@@ -84,7 +85,8 @@ final class Serwer {
             } else komunikat = "<p style='color:#ff8a78;font-size:18px'>To nie wygląda na adres Kalendarza (powinien zawierać „/widget/”). Spróbuj jeszcze raz.</p>";
         }
         if (pierwsza.contains("/raport.txt")) {
-            wyslij(s.getOutputStream(), "text/plain; charset=utf-8\r\nContent-Disposition: attachment; filename=\"x5-diagnostyka.txt\"", (raport + nagrania).getBytes(StandardCharsets.UTF_8));
+            String k = ""; try { if (kod != null) k = kod.get(); } catch (Throwable ignored) { }
+            wyslij(s.getOutputStream(), "text/plain; charset=utf-8\r\nContent-Disposition: attachment; filename=\"x5-diagnostyka.txt\"", (raport + nagrania + k).getBytes(StandardCharsets.UTF_8));
             return;
         }
         String r = raport;
